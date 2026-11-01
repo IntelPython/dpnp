@@ -20,6 +20,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added implementation of `dpnp.scipy.special.ndtri` [#3223](https://github.com/IntelPython/dpnp/pull/3223)
 * Added the continuous distributions of `numpy.random.Generator`, such as `gamma`, `beta` and `vonmises`, to `dpnp.random.Generator` [#3158](https://github.com/IntelPython/dpnp/pull/3158)
 * Added a guide to build `dpnp` from source for Conda, editable, and custom SYCL target configurations [#3259](https://github.com/IntelPython/dpnp/pull/3259)
+* Added support for `pickle` and `copy.deepcopy` of `dpnp.ndarray`; an unpickled array is allocated on the default device with its original USM type and data type [#3142](https://github.com/IntelPython/dpnp/pull/3142)
 
 ### Changed
 
