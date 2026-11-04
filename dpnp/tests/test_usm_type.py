@@ -1929,6 +1929,18 @@ class TestLinAlgebra:
     [
         pytest.param("beta", [2.0, 3.0], {"size": 3, "dtype": "f4"}),
         pytest.param("chisquare", [2.0], {"size": 3}),
+        pytest.param("choice", [5], {"size": 3}),
+        pytest.param(
+            "choice", [5], {"size": 3, "p": [0.1, 0.2, 0.3, 0.2, 0.2]}
+        ),
+        pytest.param("choice", [5], {"size": 3, "replace": False}),
+        pytest.param(
+            "choice",
+            [5],
+            {"size": 3, "replace": False, "p": [0.1, 0.2, 0.3, 0.2, 0.2]},
+        ),
+        pytest.param("dirichlet", [[0.05, 0.05]], {"size": 3}),
+        pytest.param("dirichlet", [[0.5, 1.5]], {"size": 3}),
         pytest.param("exponential", [], {"size": 3}),
         pytest.param("f", [2.0, 3.0], {"size": 3}),
         pytest.param("gamma", [2.0], {"size": 3}),
@@ -1938,6 +1950,11 @@ class TestLinAlgebra:
         pytest.param("laplace", [], {"size": 3}),
         pytest.param("logistic", [], {"size": 3}),
         pytest.param("lognormal", [], {"size": 3}),
+        pytest.param("multinomial", [5, [0.2, 0.8]], {"size": 3}),
+        pytest.param("multivariate_hypergeometric", [[3, 4], 2], {"size": 3}),
+        pytest.param(
+            "multivariate_normal", [[0.0, 0.0], [[1.0, 0.0], [0.0, 1.0]]], {}
+        ),
         pytest.param("normal", [[1.0, 2.0]], {}),
         pytest.param("pareto", [2.0], {"size": 3}),
         pytest.param("poisson", [3.0], {"size": 3}),
@@ -1969,9 +1986,14 @@ def test_generator(func, args, kwargs, usm_type):
 def test_generator_array_params(usm_type):
     rng = dpnp.random.default_rng(1)
     x = dpnp.full(4, 2.0, usm_type=usm_type)
+    p = dpnp.full(4, 0.25, usm_type=usm_type)
 
     assert rng.normal(x, usm_type=usm_type).usm_type == usm_type
     assert rng.normal(x).usm_type == usm_type
+    assert rng.choice(x, 3, p=p, usm_type=usm_type).usm_type == usm_type
+    assert rng.multinomial(5, p, usm_type=usm_type).usm_type == usm_type
+    assert rng.choice(x, 3, p=p).usm_type == usm_type
+    assert rng.multinomial(5, p).usm_type == usm_type
 
 
 @pytest.mark.parametrize("func", ["normal", "uniform"])
@@ -1984,6 +2006,20 @@ def test_generator_coerced_usm_type(func, usm_type_x, usm_type_y):
 
     res = getattr(rng, func)(x, y)
     assert res.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
+
+
+@pytest.mark.parametrize("usm_type", list_of_usm_types)
+def test_generator_permutations(usm_type):
+    rng = dpnp.random.default_rng(1)
+    x = dpnp.arange(12, usm_type=usm_type).reshape(3, 4)
+
+    assert rng.permutation(x).usm_type == usm_type
+    assert rng.permutation(x, axis=1).usm_type == usm_type
+    assert rng.permuted(x).usm_type == usm_type
+    assert rng.permuted(x, axis=1).usm_type == usm_type
+
+    rng.shuffle(x)
+    assert x.usm_type == usm_type
 
 
 @pytest.mark.parametrize("bit_generator", [dpnp.random.Philox4x3210])
