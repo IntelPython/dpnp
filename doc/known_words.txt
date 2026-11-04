@@ -51,9 +51,11 @@ Hanning
 histogrammed
 Hypergeometric
 kwargs
+Kelton
 iaxis
 iinfo
 Infs
+L'Ecuyer
 intp
 ints
 iterable
@@ -104,6 +106,7 @@ reentrant
 representable
 resampling
 rng
+RngStreams
 rocBLAS
 rocFFT
 rocSOLVER
@@ -113,11 +116,14 @@ se
 SeedSequence
 signbit
 signum
+Simard
 sinc
 strided
 subarray
 subarrays
 subclasses
+substream
+substreams
 subtype
 SyclDevice
 SyclQueue
