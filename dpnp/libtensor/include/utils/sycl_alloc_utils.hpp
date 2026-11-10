@@ -38,11 +38,14 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include <sycl/sycl.hpp>
+
+#include "dpctl4pybind11.hpp"
 
 namespace dpnp::tensor::alloc_utils
 {
@@ -181,7 +184,50 @@ struct all_valid_smart_ptrs<Arg, RestArgs...>
 };
 } // end of namespace detail
 
-/*! @brief Submit host_task and transfer ownership from smart pointers to it */
+/*!
+ * @brief Keep `objs` alive until the work covered by `depends` completes.
+ *
+ * `objs` are moved into a release deferred with `dpctl::utils::defer_release`,
+ * which destroys them with the GIL held once that work is done. Unlike a
+ * `host_task`, the release may free USM. Returns the event of the empty kernel
+ * the release waits for.
+ */
+template <typename... Ts>
+sycl::event async_release(sycl::queue &exec_q,
+                          const std::vector<sycl::event> &depends,
+                          Ts &&...objs)
+{
+    static_assert(sizeof...(Ts) > 0,
+                  "async_release requires at least one object to release");
+
+    using held_t = std::tuple<std::decay_t<Ts>...>;
+    auto held = std::make_unique<held_t>(std::forward<Ts>(objs)...);
+
+    sycl::event marker_ev;
+    try {
+        marker_ev = ::dpctl::utils::defer_release(
+            exec_q, depends, [](void *p) { delete static_cast<held_t *>(p); },
+            held.get());
+    } catch (...) {
+        // what is held is destroyed on unwinding, so the work using it must be
+        // done first
+        sycl::event::wait(depends);
+        throw;
+    }
+
+    // the deferred release owns what is held now
+    held.release();
+
+    return marker_ev;
+}
+
+/*!
+ * @brief Free the USM allocations owned by `unique_pointers` once the work
+ * covered by `depends` completes, taking ownership from them.
+ *
+ * Returns the event of the empty kernel the free waits for, see
+ * `async_release`.
+ */
 template <typename... UniquePtrTs>
 sycl::event async_smart_free(sycl::queue &exec_q,
                              const std::vector<sycl::event> &depends,
@@ -195,29 +241,6 @@ sycl::event async_smart_free(sycl::queue &exec_q,
         detail::all_valid_smart_ptrs<UniquePtrTs...>::value,
         "async_smart_free requires unique_ptr created with smart_malloc");
 
-    std::vector<void *> ptrs;
-    ptrs.reserve(n);
-    (ptrs.push_back(reinterpret_cast<void *>(unique_pointers.get())), ...);
-
-    std::vector<USMDeleter> dels;
-    dels.reserve(n);
-    (dels.emplace_back(unique_pointers.get_deleter()), ...);
-
-    sycl::event ht_e = exec_q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(depends);
-
-        cgh.host_task([ptrs = std::move(ptrs), dels = std::move(dels)]() {
-            for (std::size_t i = 0; i < ptrs.size(); ++i) {
-                dels[i](ptrs[i]);
-            }
-        });
-    });
-
-    // Upon successful submission of host_task, USM allocations are owned
-    // by the host_task. Release smart pointer ownership to avoid double
-    // deallocation
-    (unique_pointers.release(), ...);
-
-    return ht_e;
+    return async_release(exec_q, depends, std::move(unique_pointers)...);
 }
 } // namespace dpnp::tensor::alloc_utils

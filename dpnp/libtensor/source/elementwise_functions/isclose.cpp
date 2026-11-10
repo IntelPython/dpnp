@@ -237,10 +237,10 @@ std::pair<sycl::event, sycl::event>
 
         auto comp_ev = contig_fn(exec_q, nelems, py_rtol, py_atol, py_equal_nan,
                                  a_data, b_data, res_data, depends);
-        sycl::event ht_ev =
+        sycl::event keep_args_alive_ev =
             dpnp::utils::keep_args_alive(exec_q, {a, b, res}, {comp_ev});
 
-        return std::make_pair(ht_ev, comp_ev);
+        return std::make_pair(keep_args_alive_ev, comp_ev);
     }
 
     // simplify iteration space
@@ -280,11 +280,11 @@ std::pair<sycl::event, sycl::event>
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
 
-    std::vector<sycl::event> host_tasks{};
-    host_tasks.reserve(2);
+    std::vector<sycl::event> cleanup_events{};
+    cleanup_events.reserve(2);
 
     auto ptr_size_event_triple_ = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_tasks, simplified_shape, simplified_a_strides,
+        exec_q, cleanup_events, simplified_shape, simplified_a_strides,
         simplified_b_strides, simplified_res_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_triple_));
     const sycl::event &copy_shape_ev = std::get<2>(ptr_size_event_triple_);
@@ -303,10 +303,11 @@ std::pair<sycl::event, sycl::event>
     sycl::event tmp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {comp_ev}, shape_strides_owner);
 
-    host_tasks.push_back(tmp_cleanup_ev);
+    cleanup_events.push_back(tmp_cleanup_ev);
 
     return std::make_pair(
-        dpnp::utils::keep_args_alive(exec_q, {a, b, res}, host_tasks), comp_ev);
+        dpnp::utils::keep_args_alive(exec_q, {a, b, res}, cleanup_events),
+        comp_ev);
 }
 
 /**
