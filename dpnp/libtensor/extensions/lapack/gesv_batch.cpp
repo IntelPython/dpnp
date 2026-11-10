@@ -27,6 +27,7 @@
 //*****************************************************************************
 
 #include <exception>
+#include <memory>
 #include <stdexcept>
 
 #include <pybind11/pybind11.h>
@@ -35,6 +36,7 @@
 #include "ext/common.hpp"
 
 // dpnp tensor headers
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/type_utils.hpp"
 
 #include "common_helpers.hpp"
@@ -299,22 +301,22 @@ static sycl::event gesv_batch_impl(sycl::queue &exec_q,
         throw std::runtime_error(error_msg.str());
     }
 
-    sycl::event ht_ev = exec_q.submit([&](sycl::handler &cgh) {
 #if defined(USE_ONEMATH)
-        cgh.depends_on(comp_event);
+    const std::vector<sycl::event> all_comp_evs{comp_event};
 #else
-        for (const auto &ev : comp_evs) {
-            cgh.depends_on(ev);
-        }
+    std::vector<sycl::event> all_comp_evs;
+    for (const auto &evs : comp_evs) {
+        all_comp_evs.insert(all_comp_evs.end(), evs.begin(), evs.end());
+    }
 #endif // USE_ONEMATH
-        auto ctx = exec_q.get_context();
-        cgh.host_task([ctx, scratchpad, ipiv]() {
-            sycl_free_noexcept(scratchpad, ctx);
-            sycl_free_noexcept(ipiv, ctx);
-        });
-    });
 
-    return ht_ev;
+    using dpnp::tensor::alloc_utils::USMDeleter;
+    sycl::event cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, all_comp_evs,
+        std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)),
+        std::unique_ptr<std::int64_t, USMDeleter>(ipiv, USMDeleter(exec_q)));
+
+    return cleanup_ev;
 }
 
 std::pair<sycl::event, sycl::event>
@@ -409,10 +411,10 @@ std::pair<sycl::event, sycl::event>
                             dependent_vals_data, depends);
 #endif // USE_ONEMATH
 
-    sycl::event ht_ev = dpnp::utils::keep_args_alive(
+    sycl::event keep_args_alive_ev = dpnp::utils::keep_args_alive(
         exec_q, {coeff_matrix, dependent_vals}, {gesv_ev});
 
-    return std::make_pair(ht_ev, gesv_ev);
+    return std::make_pair(keep_args_alive_ev, gesv_ev);
 }
 
 template <typename fnT, typename T>

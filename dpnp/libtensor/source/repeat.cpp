@@ -230,7 +230,7 @@ std::pair<sycl::event, sycl::event>
     auto reps_strides_vec = reps.get_strides_vector();
 
     sycl::event repeat_ev;
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     if (axis == 0 && src_nd < 2) {
         // empty orthogonal directions
 
@@ -246,7 +246,7 @@ std::pair<sycl::event, sycl::event>
 
         using dpnp::tensor::offset_utils::device_allocate_and_pack;
         auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events, src_shape_vec, src_strides_vec);
+            exec_q, cleanup_events, src_shape_vec, src_strides_vec);
         auto packed_src_shape_strides_owner =
             std::move(std::get<0>(ptr_size_event_tuple1));
         sycl::event copy_shapes_strides_ev = std::get<2>(ptr_size_event_tuple1);
@@ -269,7 +269,7 @@ std::pair<sycl::event, sycl::event>
         sycl::event cleanup_tmp_allocations_ev =
             dpnp::tensor::alloc_utils::async_smart_free(
                 exec_q, {repeat_ev}, packed_src_shape_strides_owner);
-        host_task_events.push_back(cleanup_tmp_allocations_ev);
+        cleanup_events.push_back(cleanup_tmp_allocations_ev);
     }
     else {
         // non-empty orthogonal directions
@@ -317,7 +317,7 @@ std::pair<sycl::event, sycl::event>
 
         using dpnp::tensor::offset_utils::device_allocate_and_pack;
         auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events, simplified_orthog_shape,
+            exec_q, cleanup_events, simplified_orthog_shape,
             simplified_orthog_src_strides, simplified_orthog_dst_strides);
         auto packed_shapes_strides_owner =
             std::move(std::get<0>(ptr_size_event_tuple1));
@@ -347,13 +347,13 @@ std::pair<sycl::event, sycl::event>
         sycl::event cleanup_tmp_allocations_ev =
             dpnp::tensor::alloc_utils::async_smart_free(
                 exec_q, {repeat_ev}, packed_shapes_strides_owner);
-        host_task_events.push_back(cleanup_tmp_allocations_ev);
+        cleanup_events.push_back(cleanup_tmp_allocations_ev);
     }
 
-    sycl::event py_obj_management_host_task_ev = dpnp::utils::keep_args_alive(
-        exec_q, {src, reps, cumsum, dst}, host_task_events);
+    sycl::event keep_args_alive_ev = dpnp::utils::keep_args_alive(
+        exec_q, {src, reps, cumsum, dst}, cleanup_events);
 
-    return std::make_pair(py_obj_management_host_task_ev, repeat_ev);
+    return std::make_pair(keep_args_alive_ev, repeat_ev);
 }
 
 std::pair<sycl::event, sycl::event>
@@ -461,13 +461,13 @@ std::pair<sycl::event, sycl::event>
     auto reps_shape_vec = reps.get_shape_vector();
     auto reps_strides_vec = reps.get_strides_vector();
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
 
     auto fn = repeat_by_sequence_1d_dispatch_vector[src_typeid];
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, src_shape_vec, src_strides_vec);
+        exec_q, cleanup_events, src_shape_vec, src_strides_vec);
     auto packed_src_shapes_strides_owner =
         std::move(std::get<0>(ptr_size_event_tuple1));
     sycl::event copy_shapes_strides_ev = std::get<2>(ptr_size_event_tuple1);
@@ -489,12 +489,12 @@ std::pair<sycl::event, sycl::event>
     sycl::event cleanup_tmp_allocations_ev =
         dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {repeat_ev}, packed_src_shapes_strides_owner);
-    host_task_events.push_back(cleanup_tmp_allocations_ev);
+    cleanup_events.push_back(cleanup_tmp_allocations_ev);
 
-    sycl::event py_obj_management_host_task_ev = dpnp::utils::keep_args_alive(
-        exec_q, {src, reps, cumsum, dst}, host_task_events);
+    sycl::event keep_args_alive_ev = dpnp::utils::keep_args_alive(
+        exec_q, {src, reps, cumsum, dst}, cleanup_events);
 
-    return std::make_pair(py_obj_management_host_task_ev, repeat_ev);
+    return std::make_pair(keep_args_alive_ev, repeat_ev);
 }
 
 std::pair<sycl::event, sycl::event>
@@ -586,7 +586,7 @@ std::pair<sycl::event, sycl::event>
     auto dst_strides_vec = dst.get_strides_vector();
 
     sycl::event repeat_ev;
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     if (axis == 0 && src_nd < 2) {
         // empty orthogonal directions
 
@@ -602,7 +602,7 @@ std::pair<sycl::event, sycl::event>
 
         using dpnp::tensor::offset_utils::device_allocate_and_pack;
         auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events, src_shape_vec, src_strides_vec);
+            exec_q, cleanup_events, src_shape_vec, src_strides_vec);
         auto packed_src_shape_strides_owner =
             std::move(std::get<0>(ptr_size_event_tuple1));
         sycl::event copy_shapes_strides_ev = std::get<2>(ptr_size_event_tuple1);
@@ -624,7 +624,7 @@ std::pair<sycl::event, sycl::event>
             dpnp::tensor::alloc_utils::async_smart_free(
                 exec_q, {repeat_ev}, packed_src_shape_strides_owner);
 
-        host_task_events.push_back(cleanup_tmp_allocations_ev);
+        cleanup_events.push_back(cleanup_tmp_allocations_ev);
     }
     else {
         // non-empty orthogonal directions
@@ -673,7 +673,7 @@ std::pair<sycl::event, sycl::event>
 
         using dpnp::tensor::offset_utils::device_allocate_and_pack;
         auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events, simplified_orthog_shape,
+            exec_q, cleanup_events, simplified_orthog_shape,
             simplified_orthog_src_strides, simplified_orthog_dst_strides);
         auto packed_shapes_strides_owner =
             std::move(std::get<0>(ptr_size_event_tuple1));
@@ -701,13 +701,13 @@ std::pair<sycl::event, sycl::event>
         sycl::event cleanup_tmp_allocations_ev =
             dpnp::tensor::alloc_utils::async_smart_free(
                 exec_q, {repeat_ev}, packed_shapes_strides_owner);
-        host_task_events.push_back(cleanup_tmp_allocations_ev);
+        cleanup_events.push_back(cleanup_tmp_allocations_ev);
     }
 
-    sycl::event py_obj_management_host_task_ev =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+    sycl::event keep_args_alive_ev =
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
-    return std::make_pair(py_obj_management_host_task_ev, repeat_ev);
+    return std::make_pair(keep_args_alive_ev, repeat_ev);
 }
 
 std::pair<sycl::event, sycl::event>
@@ -779,13 +779,13 @@ std::pair<sycl::event, sycl::event>
     auto dst_shape_vec = dst.get_shape_vector();
     auto dst_strides_vec = dst.get_strides_vector();
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
 
     auto fn = repeat_by_scalar_1d_dispatch_vector[src_typeid];
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, src_shape_vec, src_strides_vec);
+        exec_q, cleanup_events, src_shape_vec, src_strides_vec);
     auto packed_src_shape_strides_owner =
         std::move(std::get<0>(ptr_size_event_tuple1));
     sycl::event copy_shapes_strides_ev = std::get<2>(ptr_size_event_tuple1);
@@ -806,12 +806,12 @@ std::pair<sycl::event, sycl::event>
     sycl::event cleanup_tmp_allocations_ev =
         dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {repeat_ev}, packed_src_shape_strides_owner);
-    host_task_events.push_back(cleanup_tmp_allocations_ev);
+    cleanup_events.push_back(cleanup_tmp_allocations_ev);
 
-    sycl::event py_obj_management_host_task_ev =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+    sycl::event keep_args_alive_ev =
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
-    return std::make_pair(py_obj_management_host_task_ev, repeat_ev);
+    return std::make_pair(keep_args_alive_ev, repeat_ev);
 }
 
 } // namespace dpnp::tensor::py_internal

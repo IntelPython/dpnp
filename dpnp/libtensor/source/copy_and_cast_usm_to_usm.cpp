@@ -245,12 +245,12 @@ std::pair<sycl::event, sycl::event> copy_usm_ndarray_into_usm_ndarray(
     auto copy_and_cast_fn =
         copy_and_cast_generic_dispatch_table[dst_type_id][src_type_id];
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, simplified_shape, simplified_src_strides,
+        exec_q, cleanup_events, simplified_shape, simplified_src_strides,
         simplified_dst_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     const sycl::event &copy_shape_ev = std::get<2>(ptr_size_event_tuple);
@@ -264,9 +264,9 @@ std::pair<sycl::event, sycl::event> copy_usm_ndarray_into_usm_ndarray(
     const auto &temporaries_cleanup_ev =
         dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {copy_and_cast_generic_ev}, shape_strides_owner);
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
-    return std::make_pair(keep_args_alive(exec_q, {src, dst}, host_task_events),
+    return std::make_pair(keep_args_alive(exec_q, {src, dst}, cleanup_events),
                           copy_and_cast_generic_ev);
 }
 

@@ -176,10 +176,10 @@ std::pair<sycl::event, sycl::event>
                 fn(exec_q, offset, src_nelems, src_data, zero_offset, dst_data,
                    zero_offset, depends);
 
-            sycl::event ht_ev =
+            sycl::event keep_args_alive_ev =
                 keep_args_alive(exec_q, {src, dst}, {copy_for_roll_ev});
 
-            return std::make_pair(ht_ev, copy_for_roll_ev);
+            return std::make_pair(keep_args_alive_ev, copy_for_roll_ev);
         }
     }
 
@@ -212,22 +212,22 @@ std::pair<sycl::event, sycl::event>
                 fn(exec_q, offset, src_nelems, src_data, src_offset, dst_data,
                    dst_offset, depends);
 
-            sycl::event ht_ev =
+            sycl::event keep_args_alive_ev =
                 keep_args_alive(exec_q, {src, dst}, {copy_for_roll_ev});
 
-            return std::make_pair(ht_ev, copy_for_roll_ev);
+            return std::make_pair(keep_args_alive_ev, copy_for_roll_ev);
         }
     }
 
     auto fn = copy_for_roll_strided_dispatch_vector[type_id];
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     // shape_strides = [src_shape, src_strides, dst_strides]
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, simplified_shape, simplified_src_strides,
+        exec_q, cleanup_events, simplified_shape, simplified_src_strides,
         simplified_dst_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     sycl::event copy_shape_ev = std::get<2>(ptr_size_event_tuple);
@@ -245,9 +245,9 @@ std::pair<sycl::event, sycl::event>
     sycl::event temporaries_cleanup_ev =
         dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {copy_for_roll_event}, shape_strides_owner);
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
-    return std::make_pair(keep_args_alive(exec_q, {src, dst}, host_task_events),
+    return std::make_pair(keep_args_alive(exec_q, {src, dst}, cleanup_events),
                           copy_for_roll_event);
 }
 
@@ -345,13 +345,13 @@ std::pair<sycl::event, sycl::event>
 
     auto fn = copy_for_roll_ndshift_dispatch_vector[type_id];
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     // shape_strides = [src_shape, src_strides, dst_strides]
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, common_shape, src_strides, dst_strides,
+        exec_q, cleanup_events, common_shape, src_strides, dst_strides,
         normalized_shifts);
     auto shape_strides_shifts_owner =
         std::move(std::get<0>(ptr_size_event_tuple));
@@ -369,9 +369,9 @@ std::pair<sycl::event, sycl::event>
 
     auto temporaries_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {copy_for_roll_event}, shape_strides_shifts_owner);
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
-    return std::make_pair(keep_args_alive(exec_q, {src, dst}, host_task_events),
+    return std::make_pair(keep_args_alive(exec_q, {src, dst}, cleanup_events),
                           copy_for_roll_event);
 }
 
