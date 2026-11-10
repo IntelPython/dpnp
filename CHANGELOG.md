@@ -36,6 +36,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Changed the install instructions in `README.md` and the quick start guide to conda-forge and PyPI [#3151](https://github.com/IntelPython/dpnp/pull/3151)
 * Changed the conda recipe's tests to `pip check`, the import and `python -m dpctl -f`, as in the conda-forge feedstock, so `conda build` and `conda build --test` no longer run the test suites and no longer read `SKIP_TENSOR_TESTS`; run the suites with `ci/hooks.py`, or with `python -m pytest --pyargs dpnp.tests` in an environment with dpnp installed [#3151](https://github.com/IntelPython/dpnp/pull/3151)
 * Changed `dpnp::utils::keep_args_alive` in `dpnp4pybind11.hpp` to defer the release of its arguments with `dpctl::utils::defer_release` instead of submitting a `host_task`, so the returned event is now for an empty kernel and its completion means that the arguments are no longer in use rather than that they have been released [#3224](https://github.com/IntelPython/dpnp/pull/3224)
+* Changed libtensor and the `lapack` and `sparse` extensions to free temporaries and keep host data alive with releases deferred through `dpctl::utils::defer_release` instead of with `host_task`, and added `async_release` to the libtensor header `utils/sycl_alloc_utils.hpp` for that. `async_smart_free` and `device_allocate_and_pack` now return the event of an empty kernel, and `utils/sycl_alloc_utils.hpp` and `utils/offset_utils.hpp` now include `dpctl4pybind11.hpp` [#3224](https://github.com/IntelPython/dpnp/pull/3224)
 
 ### Deprecated
 

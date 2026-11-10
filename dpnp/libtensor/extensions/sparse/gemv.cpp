@@ -28,6 +28,7 @@
 
 #include <complex>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -42,6 +43,7 @@
 // dpnp tensor headers
 #include "utils/memory_overlap.hpp"
 #include "utils/output_validation.hpp"
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/type_utils.hpp"
 
 #include "gemv.hpp"
@@ -84,8 +86,7 @@ typedef std::pair<std::uintptr_t, sycl::event> (*gemv_init_fn_ptr_t)(
 
 /**
  * compute_impl: fires a single sparse matrix-vector product using a
- * pre-built handle. Returns the kernel event directly -- no host_task
- * wrapping.
+ * pre-built handle. Returns the kernel event directly.
  */
 typedef sycl::event (*gemv_compute_fn_ptr_t)(
     sycl::queue &,
@@ -604,18 +605,22 @@ sycl::event sparse_gemv_release(sycl::queue &exec_q,
 
     // Free the USM workspace and delete the cache only after all
     // releases complete (the spec forbids freeing the workspace before
-    // the spmv using it has finished). A host_task orders this without
-    // blocking the caller.
-    sycl::event cleanup_ev = exec_q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(rel_evs);
-        cgh.host_task([cache, exec_q]() {
-            if (cache->workspace != nullptr)
-                sycl::free(cache->workspace, exec_q);
-            delete cache;
-        });
-    });
+    // the spmv using it has finished), without blocking the caller.
+    struct CacheDeleter
+    {
+        sycl::queue q;
 
-    return cleanup_ev;
+        void operator()(SpmvCache *c) const
+        {
+            if (c->workspace != nullptr)
+                dpnp::tensor::alloc_utils::sycl_free_noexcept(c->workspace, q);
+            delete c;
+        }
+    };
+
+    return dpnp::tensor::alloc_utils::async_release(
+        exec_q, rel_evs,
+        std::unique_ptr<SpmvCache, CacheDeleter>(cache, CacheDeleter{exec_q}));
 }
 
 #else // legacy oneMKL sparse API (v1)

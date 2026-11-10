@@ -156,7 +156,7 @@ void copy_numpy_ndarray_into_usm_ndarray(
 
             {
                 // wait for copy_ev to complete
-                // release GIL to allow other threads (host_tasks)
+                // release GIL to allow other threads (such as dpctl's releases)
                 // a chance to acquire GIL
                 py::gil_scoped_release lock{};
                 copy_ev.wait();
@@ -270,7 +270,7 @@ void copy_numpy_ndarray_into_usm_ndarray(
 
         {
             // wait for copy_ev to complete
-            // release GIL to allow other threads (host_tasks)
+            // release GIL to allow other threads (such as dpctl's releases)
             // a chance to acquire GIL
             py::gil_scoped_release lock{};
 
@@ -309,13 +309,13 @@ void copy_numpy_ndarray_into_usm_ndarray(
         return;
     }
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(1);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(1);
 
     // Copy shape strides into device memory
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, simplified_shape, simplified_src_strides,
+        exec_q, cleanup_events, simplified_shape, simplified_src_strides,
         simplified_dst_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     const sycl::event &copy_shape_ev = std::get<2>(ptr_size_event_tuple);

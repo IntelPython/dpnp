@@ -671,7 +671,7 @@ sycl::event inclusive_scan_iter_1d(sycl::queue &exec_q,
                                    const std::size_t s1,
                                    const IndexerT &indexer,
                                    const TransformerT &transformer,
-                                   std::vector<sycl::event> &host_tasks,
+                                   std::vector<sycl::event> &cleanup_events,
                                    const std::vector<sycl::event> &depends = {})
 {
     static constexpr ScanOpT scan_op{};
@@ -764,7 +764,7 @@ sycl::event inclusive_scan_iter_1d(sycl::queue &exec_q,
         sycl::event free_ev = dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {dependent_event}, temp_owner);
 
-        host_tasks.push_back(free_ev);
+        cleanup_events.push_back(free_ev);
     }
 
     return dependent_event;
@@ -788,7 +788,7 @@ sycl::event
                               std::size_t n_elems,
                               const char *src,
                               char *dst,
-                              std::vector<sycl::event> &host_tasks,
+                              std::vector<sycl::event> &cleanup_events,
                               const std::vector<sycl::event> &depends = {})
 {
     const srcT *src_data_ptr = reinterpret_cast<const srcT *>(src);
@@ -810,7 +810,7 @@ sycl::event
                                          transformerT, AccumulateOpT,
                                          include_initial>(
             q, wg_size, n_elems, src_data_ptr, dst_data_ptr, s0, s1,
-            flat_indexer, transformer, host_tasks, depends);
+            flat_indexer, transformer, cleanup_events, depends);
     }
     else {
         static constexpr nwiT n_wi_for_gpu = 4;
@@ -822,7 +822,7 @@ sycl::event
                                          transformerT, AccumulateOpT,
                                          include_initial>(
             q, wg_size, n_elems, src_data_ptr, dst_data_ptr, s0, s1,
-            flat_indexer, transformer, host_tasks, depends);
+            flat_indexer, transformer, cleanup_events, depends);
     }
     return comp_ev;
 }
@@ -966,7 +966,7 @@ sycl::event inclusive_scan_iter(sycl::queue &exec_q,
                                 const InpIndexerT &inp_indexer,
                                 const OutIndexerT &out_indexer,
                                 const TransformerT &transformer,
-                                std::vector<sycl::event> &host_tasks,
+                                std::vector<sycl::event> &cleanup_events,
                                 const std::vector<sycl::event> &depends = {})
 {
     static constexpr ScanOpT scan_op{};
@@ -1122,7 +1122,7 @@ sycl::event inclusive_scan_iter(sycl::queue &exec_q,
 
         sycl::event free_ev = dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {dependent_event}, temp_owner);
-        host_tasks.push_back(free_ev);
+        cleanup_events.push_back(free_ev);
     }
 
     return dependent_event;
@@ -1160,7 +1160,7 @@ sycl::event
                             int acc_nd,
                             const ssize_t *acc_shape_strides,
                             char *dst,
-                            std::vector<sycl::event> &host_tasks,
+                            std::vector<sycl::event> &cleanup_events,
                             const std::vector<sycl::event> &depends = {})
 {
     const srcT *src_data_ptr = reinterpret_cast<const srcT *>(src);
@@ -1194,7 +1194,7 @@ sycl::event
                                 transformerT, AccumulateOpT, include_initial>(
                 q, wg_size, iter_nelems, acc_nelems, src_data_ptr, dst_data_ptr,
                 s0, s1, inp_iter_indexer, out_iter_indexer, inp_axis_indexer,
-                out_axis_indexer, transformer, host_tasks, depends);
+                out_axis_indexer, transformer, cleanup_events, depends);
     }
     else {
         static constexpr nwiT n_wi_for_gpu = 4;
@@ -1208,7 +1208,7 @@ sycl::event
                                 transformerT, AccumulateOpT, include_initial>(
                 q, wg_size, iter_nelems, acc_nelems, src_data_ptr, dst_data_ptr,
                 s0, s1, inp_iter_indexer, out_iter_indexer, inp_axis_indexer,
-                out_axis_indexer, transformer, host_tasks, depends);
+                out_axis_indexer, transformer, cleanup_events, depends);
     }
 
     return comp_ev;
@@ -1227,7 +1227,7 @@ std::size_t cumsum_val_contig_impl(sycl::queue &q,
                                    std::size_t n_elems,
                                    const char *mask,
                                    char *cumsum,
-                                   std::vector<sycl::event> &host_tasks,
+                                   std::vector<sycl::event> &cleanup_events,
                                    const std::vector<sycl::event> &depends = {})
 {
     const maskT *mask_data_ptr = reinterpret_cast<const maskT *>(mask);
@@ -1251,7 +1251,7 @@ std::size_t cumsum_val_contig_impl(sycl::queue &q,
                                          NoOpIndexerT, transformerT,
                                          AccumulateOpT, include_initial>(
             q, wg_size, n_elems, mask_data_ptr, cumsum_data_ptr, s0, s1,
-            flat_indexer, transformer, host_tasks, depends);
+            flat_indexer, transformer, cleanup_events, depends);
     }
     else {
         static constexpr nwiT n_wi_for_gpu = 4;
@@ -1263,7 +1263,7 @@ std::size_t cumsum_val_contig_impl(sycl::queue &q,
                                          NoOpIndexerT, transformerT,
                                          AccumulateOpT, include_initial>(
             q, wg_size, n_elems, mask_data_ptr, cumsum_data_ptr, s0, s1,
-            flat_indexer, transformer, host_tasks, depends);
+            flat_indexer, transformer, cleanup_events, depends);
     }
     cumsumT *last_elem = cumsum_data_ptr + (n_elems - 1);
 
@@ -1346,7 +1346,7 @@ std::size_t
                             int nd,
                             const ssize_t *shape_strides,
                             char *cumsum,
-                            std::vector<sycl::event> &host_tasks,
+                            std::vector<sycl::event> &cleanup_events,
                             const std::vector<sycl::event> &depends = {})
 {
     const maskT *mask_data_ptr = reinterpret_cast<const maskT *>(mask);
@@ -1370,7 +1370,7 @@ std::size_t
                                          StridedIndexerT, transformerT,
                                          AccumulateOpT, include_initial>(
             q, wg_size, n_elems, mask_data_ptr, cumsum_data_ptr, s0, s1,
-            strided_indexer, transformer, host_tasks, depends);
+            strided_indexer, transformer, cleanup_events, depends);
     }
     else {
         static constexpr nwiT n_wi_for_gpu = 4;
@@ -1382,7 +1382,7 @@ std::size_t
                                          StridedIndexerT, transformerT,
                                          AccumulateOpT, include_initial>(
             q, wg_size, n_elems, mask_data_ptr, cumsum_data_ptr, s0, s1,
-            strided_indexer, transformer, host_tasks, depends);
+            strided_indexer, transformer, cleanup_events, depends);
     }
 
     cumsumT *last_elem = cumsum_data_ptr + (n_elems - 1);

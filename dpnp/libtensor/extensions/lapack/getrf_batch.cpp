@@ -27,6 +27,7 @@
 //*****************************************************************************
 
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
 
 #include <pybind11/pybind11.h>
@@ -78,7 +79,7 @@ static sycl::event getrf_batch_impl(sycl::queue &exec_q,
                                     std::int64_t stride_ipiv,
                                     std::int64_t batch_size,
                                     py::list dev_info,
-                                    std::vector<sycl::event> &host_task_events,
+                                    std::vector<sycl::event> &cleanup_events,
                                     const std::vector<sycl::event> &depends)
 {
     type_utils::validate_type_for_device<T>(exec_q);
@@ -176,14 +177,11 @@ static sycl::event getrf_batch_impl(sycl::queue &exec_q,
         throw std::runtime_error(error_msg.str());
     }
 
-    sycl::event clean_up_event = exec_q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(getrf_batch_event);
-        auto ctx = exec_q.get_context();
-        cgh.host_task([ctx, scratchpad]() {
-            dpnp::tensor::alloc_utils::sycl_free_noexcept(scratchpad, ctx);
-        });
-    });
-    host_task_events.push_back(clean_up_event);
+    using dpnp::tensor::alloc_utils::USMDeleter;
+    sycl::event clean_up_event = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, {getrf_batch_event},
+        std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)));
+    cleanup_events.push_back(clean_up_event);
     return getrf_batch_event;
 }
 
@@ -279,13 +277,13 @@ std::pair<sycl::event, sycl::event>
     char *ipiv_array_data = ipiv_array.get_data();
     std::int64_t *d_ipiv = reinterpret_cast<std::int64_t *>(ipiv_array_data);
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
     sycl::event getrf_batch_ev = getrf_batch_fn(
         exec_q, m, n, a_array_data, lda, stride_a, d_ipiv, stride_ipiv,
-        batch_size, dev_info, host_task_events, depends);
+        batch_size, dev_info, cleanup_events, depends);
 
     sycl::event args_ev = dpnp::utils::keep_args_alive(
-        exec_q, {a_array, ipiv_array}, host_task_events);
+        exec_q, {a_array, ipiv_array}, cleanup_events);
 
     return std::make_pair(args_ev, getrf_batch_ev);
 }

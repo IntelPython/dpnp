@@ -1148,12 +1148,11 @@ sycl::event dot_product_tree_impl(sycl::queue &exec_q,
                 remaining_reduction_nelems, reductions_per_wi, reduction_groups,
                 in_out_iter_indexer, reduction_indexer, {dependent_ev});
 
-        // transfer ownership of USM allocation to host_task
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, partially_reduced_tmp_owner);
+        // free the temporary once the reduction completes
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, partially_reduced_tmp_owner);
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -1385,11 +1384,10 @@ sycl::event
                 remaining_reduction_nelems, reductions_per_wi, reduction_groups,
                 in_out_iter_indexer, reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, partially_reduced_tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, partially_reduced_tmp_owner);
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 

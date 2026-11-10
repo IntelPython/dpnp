@@ -111,9 +111,9 @@ std::pair<sycl::event, sycl::event>
     sycl::event evd_ev = evd_fn(exec_q, jobz_val, uplo_val, n, eig_vecs_data,
                                 eig_vals_data, depends);
 
-    sycl::event ht_ev =
+    sycl::event keep_args_alive_ev =
         dpnp::utils::keep_args_alive(exec_q, {eig_vecs, eig_vals}, {evd_ev});
 
-    return std::make_pair(ht_ev, evd_ev);
+    return std::make_pair(keep_args_alive_ev, evd_ev);
 }
 } // namespace dpnp::extensions::lapack::evd
