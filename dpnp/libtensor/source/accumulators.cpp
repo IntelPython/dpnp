@@ -167,7 +167,7 @@ std::size_t py_mask_positions(const dpnp::tensor::usm_ndarray &mask,
 
     const bool use_i32 = (cumsum_typeid == int32_typeid);
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
 
     if (mask.is_c_contiguous()) {
         auto fn = (use_i32)
@@ -180,9 +180,9 @@ std::size_t py_mask_positions(const dpnp::tensor::usm_ndarray &mask,
             py::gil_scoped_release release;
 
             total_set = fn(exec_q, mask_size, mask_data, cumsum_data,
-                           host_task_events, depends);
+                           cleanup_events, depends);
 
-            sycl::event::wait(host_task_events);
+            sycl::event::wait(cleanup_events);
         }
         return total_set;
     }
@@ -207,7 +207,7 @@ std::size_t py_mask_positions(const dpnp::tensor::usm_ndarray &mask,
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, compact_shape, compact_strides);
+        exec_q, cleanup_events, compact_shape, compact_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     sycl::event copy_shape_ev = std::get<2>(ptr_size_event_tuple);
     const py::ssize_t *shape_strides = shape_strides_owner.get();
@@ -217,7 +217,7 @@ std::size_t py_mask_positions(const dpnp::tensor::usm_ndarray &mask,
             py::gil_scoped_release release;
 
             copy_shape_ev.wait();
-            sycl::event::wait(host_task_events);
+            sycl::event::wait(cleanup_events);
 
             // ensure deleter of smart pointer is invoked with GIL released
             shape_strides_owner.reset(nullptr);
@@ -237,9 +237,9 @@ std::size_t py_mask_positions(const dpnp::tensor::usm_ndarray &mask,
         py::gil_scoped_release release;
 
         total_set = strided_fn(exec_q, mask_size, mask_data, nd, shape_strides,
-                               cumsum_data, host_task_events, dependent_events);
+                               cumsum_data, cleanup_events, dependent_events);
 
-        sycl::event::wait(host_task_events);
+        sycl::event::wait(cleanup_events);
         // ensure deleter of smart pointer is invoked with GIL released
         shape_strides_owner.reset(nullptr);
     }
@@ -324,7 +324,7 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
             "Cumulative sum array must have int64 data-type.");
     }
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
 
     if (src.is_c_contiguous()) {
         auto fn = cumsum_1d_contig_dispatch_vector[src_typeid];
@@ -334,10 +334,10 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
                 std::to_string(src_typeid));
         }
         std::size_t total = fn(exec_q, src_size, src_data, cumsum_data,
-                               host_task_events, depends);
+                               cleanup_events, depends);
         {
             py::gil_scoped_release release;
-            sycl::event::wait(host_task_events);
+            sycl::event::wait(cleanup_events);
         }
         return total;
     }
@@ -365,7 +365,7 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, compact_shape, compact_strides);
+        exec_q, cleanup_events, compact_shape, compact_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     sycl::event copy_shape_ev = std::get<2>(ptr_size_event_tuple);
     const py::ssize_t *shape_strides = shape_strides_owner.get();
@@ -375,7 +375,7 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
             py::gil_scoped_release release;
 
             copy_shape_ev.wait();
-            sycl::event::wait(host_task_events);
+            sycl::event::wait(cleanup_events);
 
             // ensure USM deleter is called with GIL released
             shape_strides_owner.reset(nullptr);
@@ -391,11 +391,11 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
 
     std::size_t total =
         strided_fn(exec_q, src_size, src_data, nd, shape_strides, cumsum_data,
-                   host_task_events, dependent_events);
+                   cleanup_events, dependent_events);
 
     {
         py::gil_scoped_release release;
-        sycl::event::wait(host_task_events);
+        sycl::event::wait(cleanup_events);
 
         // ensure USM deleter is called with GIL released
         shape_strides_owner.reset(nullptr);

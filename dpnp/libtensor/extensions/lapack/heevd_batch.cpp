@@ -26,6 +26,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
 
+#include <memory>
 #include <stdexcept>
 
 #include <pybind11/pybind11.h>
@@ -39,6 +40,7 @@
 #include "ext/common.hpp"
 
 // dpnp tensor headers
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/type_utils.hpp"
 
 namespace dpnp::extensions::lapack
@@ -144,17 +146,17 @@ static sycl::event heevd_batch_impl(sycl::queue &exec_q,
         throw std::runtime_error(error_msg.str());
     }
 
-    sycl::event ht_ev = exec_q.submit([&](sycl::handler &cgh) {
-        for (const auto &ev : comp_evs) {
-            cgh.depends_on(ev);
-        }
-        auto ctx = exec_q.get_context();
-        cgh.host_task([ctx, scratchpad]() {
-            dpnp::tensor::alloc_utils::sycl_free_noexcept(scratchpad, ctx);
-        });
-    });
+    std::vector<sycl::event> all_comp_evs;
+    for (const auto &evs : comp_evs) {
+        all_comp_evs.insert(all_comp_evs.end(), evs.begin(), evs.end());
+    }
 
-    return ht_ev;
+    using dpnp::tensor::alloc_utils::USMDeleter;
+    sycl::event cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, all_comp_evs,
+        std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)));
+
+    return cleanup_ev;
 }
 
 template <typename fnT, typename T, typename RealT>

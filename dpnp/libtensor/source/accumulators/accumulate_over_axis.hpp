@@ -143,7 +143,7 @@ std::pair<sycl::event, sycl::event>
     bool is_src_c_contig = src.is_c_contiguous();
     bool is_dst_c_contig = dst.is_c_contiguous();
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
 
     if ((is_src_c_contig && is_dst_c_contig) && iter_nd == 0) {
         auto fn = contig_dispatch_table[src_typeid][dst_typeid];
@@ -151,8 +151,8 @@ std::pair<sycl::event, sycl::event>
             throw std::runtime_error("Datatypes are not supported");
         }
 
-        sycl::event acc_ev = fn(exec_q, acc_nelems, src_data, dst_data,
-                                host_task_events, depends);
+        sycl::event acc_ev =
+            fn(exec_q, acc_nelems, src_data, dst_data, cleanup_events, depends);
 
         return std::make_pair(
             dpnp::utils::keep_args_alive(exec_q, {src, dst}, {acc_ev}), acc_ev);
@@ -210,7 +210,7 @@ std::pair<sycl::event, sycl::event>
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, simplified_iter_shape,
+        exec_q, cleanup_events, simplified_iter_shape,
         simplified_iter_src_strides, simplified_iter_dst_strides, acc_shape,
         acc_src_strides, acc_dst_strides);
     auto packed_shapes_and_strides_owner =
@@ -231,14 +231,14 @@ std::pair<sycl::event, sycl::event>
     sycl::event acc_ev = strided_fn(
         exec_q, iter_nelems, acc_nelems, src_data, iter_nd,
         iter_shape_and_strides, iter_src_offset, iter_dst_offset, acc_nd,
-        acc_shapes_and_strides, dst_data, host_task_events, all_deps);
+        acc_shapes_and_strides, dst_data, cleanup_events, all_deps);
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {acc_ev}, packed_shapes_and_strides_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     return std::make_pair(
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events),
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events),
         acc_ev);
 }
 
@@ -322,7 +322,7 @@ std::pair<sycl::event, sycl::event> py_accumulate_final_axis_include_initial(
     bool is_src_c_contig = src.is_c_contiguous();
     bool is_dst_c_contig = dst.is_c_contiguous();
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
 
     if ((is_src_c_contig && is_dst_c_contig) && iter_nd == 0) {
         auto fn = contig_dispatch_table[src_typeid][dst_typeid];
@@ -330,8 +330,8 @@ std::pair<sycl::event, sycl::event> py_accumulate_final_axis_include_initial(
             throw std::runtime_error("Datatypes are not supported");
         }
 
-        sycl::event acc_ev = fn(exec_q, acc_nelems, src_data, dst_data,
-                                host_task_events, depends);
+        sycl::event acc_ev =
+            fn(exec_q, acc_nelems, src_data, dst_data, cleanup_events, depends);
 
         return std::make_pair(
             dpnp::utils::keep_args_alive(exec_q, {src, dst}, {acc_ev}), acc_ev);
@@ -387,7 +387,7 @@ std::pair<sycl::event, sycl::event> py_accumulate_final_axis_include_initial(
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, simplified_iter_shape,
+        exec_q, cleanup_events, simplified_iter_shape,
         simplified_iter_src_strides, simplified_iter_dst_strides, acc_shape,
         acc_src_strides, acc_dst_strides);
     auto packed_shapes_and_strides_owner =
@@ -408,14 +408,14 @@ std::pair<sycl::event, sycl::event> py_accumulate_final_axis_include_initial(
     sycl::event acc_ev = strided_fn(
         exec_q, iter_nelems, acc_nelems, src_data, iter_nd,
         iter_shape_and_strides, iter_src_offset, iter_dst_offset, acc_nd,
-        acc_shapes_and_strides, dst_data, host_task_events, all_deps);
+        acc_shapes_and_strides, dst_data, cleanup_events, all_deps);
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {acc_ev}, packed_shapes_and_strides_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     return std::make_pair(
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events),
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events),
         acc_ev);
 }
 

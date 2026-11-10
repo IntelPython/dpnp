@@ -197,10 +197,10 @@ std::pair<sycl::event, sycl::event>
 
         auto comp_ev = contig_fn(exec_q, nelems, dst_p, mask_p, values_p,
                                  values_size, depends);
-        sycl::event ht_ev = dpnp::utils::keep_args_alive(
+        sycl::event keep_args_alive_ev = dpnp::utils::keep_args_alive(
             exec_q, {dst, mask, values}, {comp_ev});
 
-        return std::make_pair(ht_ev, comp_ev);
+        return std::make_pair(keep_args_alive_ev, comp_ev);
     }
 
     // strided path: the iteration space is intentionally not simplified, so
@@ -223,11 +223,11 @@ std::pair<sycl::event, sycl::event>
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
 
-    std::vector<sycl::event> host_tasks;
-    host_tasks.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     auto pack = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_tasks, common_shape, s_dst_strides, s_mask_strides);
+        exec_q, cleanup_events, common_shape, s_dst_strides, s_mask_strides);
 
     auto shape_strides_owner = std::move(std::get<0>(pack));
     const py::ssize_t *shape_strides_dev = shape_strides_owner.get();
@@ -242,12 +242,12 @@ std::pair<sycl::event, sycl::event>
 
     sycl::event cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {comp_ev}, shape_strides_owner);
-    host_tasks.push_back(cleanup_ev);
+    cleanup_events.push_back(cleanup_ev);
 
-    sycl::event ht_ev =
-        dpnp::utils::keep_args_alive(exec_q, {dst, mask, values}, host_tasks);
+    sycl::event keep_args_alive_ev = dpnp::utils::keep_args_alive(
+        exec_q, {dst, mask, values}, cleanup_events);
 
-    return std::make_pair(ht_ev, comp_ev);
+    return std::make_pair(keep_args_alive_ev, comp_ev);
 }
 
 template <typename fnT, typename T>

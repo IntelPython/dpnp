@@ -39,6 +39,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Improved performance of filling an array with a nonzero value on a CPU device, e.g. in `dpnp.full`, `dpnp.tensor.full` and `x[...] = 1` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of `dpnp.ptp`, `dpnp.bincount`, `dpnp.histogram`, `dpnp.histogram_bin_edges`, `dpnp.histogram2d`, `dpnp.histogramdd`, `dpnp.insert`, `dpnp.trim_zeros` and indexing of `dpnp.ndarray.flat` with an integer array by computing the minimum and the maximum in a single pass with `dpnp.minmax` [#3214](https://github.com/IntelPython/dpnp/pull/3214)
 * Changed `dpnp::utils::keep_args_alive` in `dpnp4pybind11.hpp` to defer the release of its arguments with `dpctl::utils::defer_release` instead of submitting a `host_task`, so the returned event is now for an empty kernel and its completion means that the arguments are no longer in use rather than that they have been released [#3224](https://github.com/IntelPython/dpnp/pull/3224)
+* Changed libtensor and the `lapack` and `sparse` extensions to free temporaries and keep host data alive with releases deferred through `dpctl::utils::defer_release` instead of with `host_task`, and added `async_release` to the libtensor header `utils/sycl_alloc_utils.hpp` for that. `async_smart_free` and `device_allocate_and_pack` now return the event of an empty kernel, and `utils/sycl_alloc_utils.hpp` and `utils/offset_utils.hpp` now include `dpctl4pybind11.hpp` [#3224](https://github.com/IntelPython/dpnp/pull/3224)
 
 ### Deprecated
 

@@ -338,7 +338,7 @@ std::size_t validate_and_compute_ind_nelems(int ind_nd,
 
 std::vector<sycl::event>
     _populate_kernel_params(sycl::queue &exec_q,
-                            std::vector<sycl::event> &host_task_events,
+                            std::vector<sycl::event> &cleanup_events,
                             char **device_ind_ptrs,
                             py::ssize_t *device_ind_sh_st,
                             py::ssize_t *device_ind_offsets,
@@ -397,20 +397,15 @@ std::vector<sycl::event>
         exec_q, host_along_sh_st_shp->data(), device_along_sh_st,
         host_along_sh_st_shp->size());
 
-    const sycl::event shared_ptr_cleanup_ev =
-        exec_q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on({device_along_sh_st_copy_ev,
-                            device_orthog_sh_st_copy_ev,
-                            device_ind_offsets_copy_ev,
-                            device_ind_sh_st_copy_ev, device_ind_ptrs_copy_ev});
-            cgh.host_task(
-                [host_ind_offsets_shp = std::move(host_ind_offsets_shp),
-                 host_ind_sh_st_shp = std::move(host_ind_sh_st_shp),
-                 host_ind_ptrs_shp = std::move(host_ind_ptrs_shp),
-                 host_orthog_sh_st_shp = std::move(host_orthog_sh_st_shp),
-                 host_along_sh_st_shp = std::move(host_along_sh_st_shp)] {});
-        });
-    host_task_events.push_back(shared_ptr_cleanup_ev);
+    // keep the host data alive until the copies complete
+    cleanup_events.push_back(dpnp::tensor::alloc_utils::async_release(
+        exec_q,
+        {device_along_sh_st_copy_ev, device_orthog_sh_st_copy_ev,
+         device_ind_offsets_copy_ev, device_ind_sh_st_copy_ev,
+         device_ind_ptrs_copy_ev},
+        std::move(host_ind_offsets_shp), std::move(host_ind_sh_st_shp),
+        std::move(host_ind_ptrs_shp), std::move(host_orthog_sh_st_shp),
+        std::move(host_along_sh_st_shp)));
 
     return {device_ind_ptrs_copy_ev, device_ind_sh_st_copy_ev,
             device_ind_offsets_copy_ev, device_orthog_sh_st_copy_ev,
@@ -571,11 +566,11 @@ std::pair<sycl::event, sycl::event>
     auto src_strides = src.get_strides_vector();
     auto dst_strides = dst.get_strides_vector();
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     std::vector<sycl::event> pack_deps = _populate_kernel_params(
-        exec_q, host_task_events, packed_ind_ptrs_owner.get(),
+        exec_q, cleanup_events, packed_ind_ptrs_owner.get(),
         packed_ind_shapes_strides_owner.get(), packed_ind_offsets_owner.get(),
         packed_shapes_strides_owner.get(),
         packed_axes_shapes_strides_owner.get(), src_shape, dst_shape,
@@ -592,7 +587,7 @@ std::pair<sycl::event, sycl::event>
                    : take_wrap_dispatch_table[src_type_id][ind_type_id];
 
     if (fn == nullptr) {
-        sycl::event::wait(host_task_events);
+        sycl::event::wait(cleanup_events);
         throw std::runtime_error("Indices must be integer type, got " +
                                  std::to_string(ind_type_id));
     }
@@ -611,11 +606,11 @@ std::pair<sycl::event, sycl::event>
             exec_q, {take_generic_ev}, packed_shapes_strides_owner,
             packed_axes_shapes_strides_owner, packed_ind_shapes_strides_owner,
             packed_ind_ptrs_owner, packed_ind_offsets_owner);
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
     using dpnp::utils::keep_args_alive;
     sycl::event arg_cleanup_ev =
-        keep_args_alive(exec_q, {src, py_ind, dst}, host_task_events);
+        keep_args_alive(exec_q, {src, py_ind, dst}, cleanup_events);
 
     return std::make_pair(arg_cleanup_ev, take_generic_ev);
 }
@@ -738,11 +733,11 @@ std::pair<sycl::event, sycl::event>
     auto dst_strides = dst.get_strides_vector();
     auto val_strides = val.get_strides_vector();
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     std::vector<sycl::event> pack_deps = _populate_kernel_params(
-        exec_q, host_task_events, packed_ind_ptrs_owner.get(),
+        exec_q, cleanup_events, packed_ind_ptrs_owner.get(),
         packed_ind_shapes_strides_owner.get(), packed_ind_offsets_owner.get(),
         packed_shapes_strides_owner.get(),
         packed_axes_shapes_strides_owner.get(), dst_shape, val_shape,
@@ -759,7 +754,7 @@ std::pair<sycl::event, sycl::event>
                    : put_wrap_dispatch_table[dst_type_id][ind_type_id];
 
     if (fn == nullptr) {
-        sycl::event::wait(host_task_events);
+        sycl::event::wait(cleanup_events);
         throw std::runtime_error("Indices must be integer type, got " +
                                  std::to_string(ind_type_id));
     }
@@ -778,11 +773,11 @@ std::pair<sycl::event, sycl::event>
             exec_q, {put_generic_ev}, packed_shapes_strides_owner,
             packed_axes_shapes_strides_owner, packed_ind_shapes_strides_owner,
             packed_ind_ptrs_owner, packed_ind_offsets_owner);
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
     using dpnp::utils::keep_args_alive;
     sycl::event arg_cleanup_ev =
-        keep_args_alive(exec_q, {dst, py_ind, val}, host_task_events);
+        keep_args_alive(exec_q, {dst, py_ind, val}, cleanup_events);
 
     return std::make_pair(arg_cleanup_ev, put_generic_ev);
 }
