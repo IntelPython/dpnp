@@ -90,6 +90,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.ndarray.to_device` and `dpnp.tensor.usm_ndarray.to_device` returning a view on a queue that wasn't ordered after the work queued on the original queue, so a write or read through the view could run before that work [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
+* Fixed `geometric`, `pareto` and `laplace` of `dpnp.random` and `dpnp.random.RandomState` to give NumPy's distributions: `geometric` counted the failures instead of the trials, `pareto` drew from the Pareto I distribution instead of the Lomax one, and `laplace` with `scale=0` returned 0 instead of `loc` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
 
 ### Security
 
