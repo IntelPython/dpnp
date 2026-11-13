@@ -14,7 +14,7 @@ build:
   number: {{ GIT_DESCRIBE_NUMBER }}
   ignore_run_exports:
     - dpctl
-    # Pulls in oneMKL's datafitting and stats, which dpnp doesn't use
+    # Pulls in oneMKL's datafitting, rng and stats, which dpnp doesn't use
     - mkl-dpcpp
     - python
     # building with Intel DPC++ and do not import the MSVC runtime DLLs
