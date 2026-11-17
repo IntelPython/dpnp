@@ -91,6 +91,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
 * Fixed `geometric`, `pareto` and `laplace` of `dpnp.random` and `dpnp.random.RandomState` to give NumPy's distributions: `geometric` counted the failures instead of the trials, `pareto` drew from the Pareto I distribution instead of the Lomax one, and `laplace` with `scale=0` returned 0 instead of `loc` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
+* Fixed `multivariate_normal`, `multinomial` and `shuffle` of `dpnp.random` and `dpnp.random.RandomState`, which copied every input to a new queue, so that `multivariate_normal` raised `ValueError` and each call of the others left a queue alive [#3162](https://github.com/IntelPython/dpnp/pull/3162)
 
 ### Security
 
