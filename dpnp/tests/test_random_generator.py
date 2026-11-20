@@ -1739,6 +1739,8 @@ class TestChecks:
             ("hypergeometric", (5, 3, -1)),
             ("hypergeometric", ([5], [3], [-1])),
             ("hypergeometric", (nan, 3, 1)),
+            ("binomial", ([nan], 0.5)),
+            ("hypergeometric", (5, [nan], 1)),
             ("poisson", (None,)),
             ("normal", (0.0, None)),
             ("uniform", (None, 1.0)),
@@ -1800,6 +1802,23 @@ class TestChecks:
         mode = dpnp.asarray(1.0)
         with pytest.raises(ValueError, match="left > right"):
             default_rng(0).triangular(3.0, mode, 0.0)
+
+    @pytest.mark.parametrize(
+        "name, args",
+        [
+            ("binomial", (2**63, 0.5)),
+            ("binomial", ([2**63], 0.5)),
+            ("binomial", (numpy.float64(2**63), 0.5)),
+            ("hypergeometric", (2**63, 1, 1)),
+            ("hypergeometric", (1, 1, [-(2**63) - 1])),
+        ],
+    )
+    def test_int64_overflow_as_numpy(self, name, args):
+        # the text names a C type, which depends on the platform
+        with pytest.raises(OverflowError):
+            getattr(numpy.random.default_rng(0), name)(*args)
+        with pytest.raises(OverflowError):
+            getattr(default_rng(0), name)(*args)
 
     @pytest.mark.parametrize(
         "name, args",
