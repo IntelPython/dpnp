@@ -344,8 +344,6 @@ endforeach()
 # An inline function with FP math that both instantiate gets the flags of the
 # copy the linker keeps (the dpnp one, see above), so keep such helpers out of
 # shared headers or give them the same flags in both groups.
-# dpnp sources of the modules with the libtensor radix select kernels
-set(_dpnp_radix_select_sources ${_dpnp_sorting_sources} ${_statistics_impl_sources})
 foreach(_src_fn ${_dpnp_sources})
     get_source_file_property(_cmpl_options_prop ${_src_fn} COMPILE_OPTIONS)
     set(_combined_options_prop
@@ -353,10 +351,13 @@ foreach(_src_fn ${_dpnp_sources})
         "${_clang_prefix}-fno-approx-func"
         "${_clang_prefix}-fno-finite-math-only"
     )
-    if(DPNP_GENERATE_COVERAGE AND NOT _src_fn IN_LIST _dpnp_radix_select_sources)
+    if(DPNP_GENERATE_COVERAGE)
+        # host only, as PROFILE_FLAGS in the top-level CMakeLists.txt
         list(
             APPEND _combined_options_prop
+            -Xarch_host
             -fprofile-instr-generate
+            -Xarch_host
             -fcoverage-mapping
             -fno-sycl-use-footer
         )
@@ -370,16 +371,11 @@ endforeach()
 if(DPNP_GENERATE_COVERAGE)
     # libtensor code the dpnp functions use, measured like the dpnp sources.
     # Host only: their device coverage records break sycl-link
-    # (a source property, unlike target options, keeps the repeated -Xarch_host).
-    # The radix select modules are host only too: every kernel image of a module
-    # gets all its device counters as device globals, and their init events
-    # crash the OpenCL CPU runtime at random in the kernel bundle launches.
-    # The device counts never reach the profile anyway
+    # (a source property, unlike target options, keeps the repeated -Xarch_host)
     set_property(
         SOURCE
             ${_static_lib_sources}
             ${CMAKE_CURRENT_SOURCE_DIR}/elementwise_functions/elementwise_functions_type_utils.cpp
-            ${_dpnp_radix_select_sources}
         APPEND
         PROPERTY
             COMPILE_OPTIONS
@@ -426,7 +422,9 @@ foreach(python_module_name ${_py_trgts})
         if(DPNP_TENSOR_GENERATE_COVERAGE_FOR_PYBIND11_EXTENSIONS)
             target_compile_options(
                 ${python_module_name}
-                PRIVATE -fprofile-instr-generate -fcoverage-mapping
+                PRIVATE
+                    "SHELL:-Xarch_host -fprofile-instr-generate"
+                    "SHELL:-Xarch_host -fcoverage-mapping"
             )
         endif()
         target_link_options(
