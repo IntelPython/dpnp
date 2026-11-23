@@ -30,7 +30,6 @@ dpnp*_pytest.*
 # Build examples
 example3
 
-dpnp/*dpnp_backend_c.*
 dpnp/include/dpnp/tensor/*.h
 dpnp/**/*.pyd
 *~
