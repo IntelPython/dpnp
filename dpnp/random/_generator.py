@@ -1791,20 +1791,13 @@ class Generator:
 
         """
 
-        self._check_queues(shape, out)
-        _check_constraint(
-            shape,
-            "shape",
-            _CONS_NON_NEGATIVE,
-            _is_scalar_path(shape),
-        )
-        return self._float_sample(
+        return self._cont(
             ri._gamma,
-            (shape,),
+            "standard_gamma",
             size,
             dtype,
             usm_type,
-            "standard_gamma",
+            (shape, "shape", _CONS_NON_NEGATIVE),
             out=out,
             kernel_params=(shape, 1.0),
         )
