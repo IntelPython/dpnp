@@ -376,7 +376,8 @@ mark_as_advanced(
 
 if(DPNP_GENERATE_COVERAGE)
     # Host only: device counters become device globals in every kernel image of
-    # their module, which crash the OpenCL CPU runtime, and never reach the profile
+    # their module and crash the OpenCL CPU runtime. Their counts are lost anyway:
+    # libsycl, loaded by dpctl first, never binds __sycl_increment_profile_counters
     string(
         CONCAT PROFILE_FLAGS
         "-Xarch_host -fprofile-instr-generate "
