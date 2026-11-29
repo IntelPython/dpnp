@@ -693,6 +693,16 @@ class TestFloatMethods:
         res = getattr(rng, name)(*params, size=10**4, dtype=dpnp.float32)
         assert not dpnp.isnan(res).any()
 
+    def test_beta_tiny_and_zero_uniform_float32(self):
+        # the first words give U = 0.0015 and V = 0, so log(U) / a is -inf
+        # for the tiny a, and so is log(V) / b
+        bitgen = Philox4x3210(key=0, counter=1202041481)
+        u = Generator(bitgen).random(2, dtype=dpnp.float32)
+        assert 0 < u[0] < 0.01 and u[1] == 0
+        bitgen = Philox4x3210(key=0, counter=1202041481)
+        res = Generator(bitgen).beta(1e-40, 0.5, size=1, dtype=dpnp.float32)
+        assert dpnp.asnumpy(res)[0] == 1
+
     def test_array_params(self):
         rng = default_rng(3)
         loc = dpnp.arange(4.0)[:, None] * 10
