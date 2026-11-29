@@ -149,15 +149,25 @@ def _check_arrays(params, dtype=None):
     """
     `params` as arrays of `dtype` to check, with the module to check them
     by, which is ``None`` when some are on the device, as the check would
-    wait for the device.
+    wait for the device. The host parameters are returned then, and
+    ``None`` for those on the device.
 
     """
 
-    if any(dpnp.is_supported_array_type(p) for p in params):
-        return None, [None] * len(params)
     for p in params:
-        _check_host_cast(p)
-    return numpy, [numpy.asarray(p, dtype) for p in params]
+        if not dpnp.is_supported_array_type(p):
+            _check_host_cast(p)
+    host = [
+        None if dpnp.is_supported_array_type(p) else numpy.asarray(p, dtype)
+        for p in params
+    ]
+    if any(h is None for h in host):
+        return None, host
+    return numpy, host
+
+
+def _both_given(x, y):
+    return x is not None and y is not None
 
 
 def _raise_to_float32_tiny(value, tiny=_FLOAT32_TINY):
@@ -1649,16 +1659,18 @@ class Generator:
         params = (left, mode, right)
         self._check_queues(*params)
         xp, (fleft, fmode, fright) = _check_arrays(params, numpy.float64)
-        if xp is not None:
-            if xp is numpy and _is_scalar_path(*params):
-                for p in params:
-                    _check_real(p)
-            if xp.any(fleft > fmode):
-                raise ValueError("left > mode")
-            if xp.any(fmode > fright):
-                raise ValueError("mode > right")
-            if xp.any(fleft == fright):
-                raise ValueError("left == right")
+        if xp is numpy and _is_scalar_path(*params):
+            for p in params:
+                _check_real(p)
+        # with a parameter on the device, the comparisons of the host ones
+        # still run
+        xp = xp or numpy
+        if _both_given(fleft, fmode) and xp.any(fleft > fmode):
+            raise ValueError("left > mode")
+        if _both_given(fmode, fright) and xp.any(fmode > fright):
+            raise ValueError("mode > right")
+        if _both_given(fleft, fright) and xp.any(fleft == fright):
+            raise ValueError("left == right")
         return self._float_sample(
             ri._triangular, params, size, dtype, usm_type, "triangular"
         )
