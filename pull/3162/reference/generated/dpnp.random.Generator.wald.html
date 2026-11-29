@@ -1178,7 +1178,9 @@ parameters, or <code class="docutils literal notranslate"><span class="pre">&quo
 </dd>
 </dl>
 <p class="rubric">Limitations</p>
-<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature.</p>
+<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature. In single
+precision, a positive <cite>mean</cite> on the host below the smallest normal
+<code class="docutils literal notranslate"><span class="pre">float32</span></code> value is raised to it.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">dpnp</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
