@@ -904,10 +904,12 @@ class TestFloatMethods:
         # host parameters alone give a device array
         assert rng.normal([1.0, 2.0]).usm_type == "device"
 
-    def test_standard_exponential_method(self):
+    @pytest.mark.parametrize("method", ["zig", "inv", "x", None])
+    def test_standard_exponential_method(self, method):
+        # as in NumPy, method is not checked, and both draw by inversion
         rng = default_rng(0)
-        rng.standard_exponential(3, method="inv")
-        assert_raises(ValueError, rng.standard_exponential, 3, method="x")
+        res = rng.standard_exponential(3, method=method)
+        assert_array_equal(res, default_rng(0).standard_exponential(3))
 
     def test_out_overlapping_param(self):
         # a parameter overlapping `out` is read before `out` is written

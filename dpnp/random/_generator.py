@@ -1040,7 +1040,7 @@ class Generator:
         self,
         size=None,
         dtype=None,
-        method="zig",
+        method="zig",  # pylint: disable=unused-argument
         out=None,
         *,
         usm_type=None,
@@ -1099,9 +1099,6 @@ class Generator:
         (True, True)
 
         """
-
-        if method not in ("zig", "inv"):
-            raise ValueError("method must be either 'inv' or 'zig'")
         return self._float_sample(
             ri._exponential,
             (),
