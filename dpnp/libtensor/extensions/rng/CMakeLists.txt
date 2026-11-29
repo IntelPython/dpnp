@@ -29,12 +29,13 @@
 
 set(python_module_name _rng_impl)
 set(_module_src
-    ${CMAKE_CURRENT_SOURCE_DIR}/exponential.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/gamma.cpp
+    # normal.cpp first: the device link takes shared engine helpers from the first source
     ${CMAKE_CURRENT_SOURCE_DIR}/normal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rng_py.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/uniform.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/exponential.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/gamma.cpp
 )
 
 # a launch takes one work-item per 8 elements, which can exceed INT_MAX
