@@ -559,6 +559,16 @@ class TestFloatMethods:
         assert (dpnp.asnumpy(res) > 0).all()
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("dfnum, dfden", [(2e19, 2e19), (3e38, 3e38)])
+    def test_f_large_df(self, dfnum, dfden, dtype):
+        # the products of a chi-square and the other degrees of freedom
+        # overflowed to inf / inf in single precision
+        res = default_rng(0).f(dfnum, dfden, size=10**4, dtype=dtype)
+        res = dpnp.asnumpy(res)
+        assert numpy.isfinite(res).all()
+        assert abs(numpy.median(res) - 1) < 0.01
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
         n = 10**6
