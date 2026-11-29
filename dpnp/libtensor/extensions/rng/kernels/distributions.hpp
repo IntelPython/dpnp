@@ -271,8 +271,10 @@ T standard_t(BitGenT &bg, StandardNormal<T> &normal, const T df)
 template <typename T, typename BitGenT>
 T f(BitGenT &bg, StandardNormal<T> &normal, const T dfnum, const T dfden)
 {
-    const T num = chisquare<T>(bg, normal, dfnum) * dfden;
-    return num / (chisquare<T>(bg, normal, dfden) * dfnum);
+    // dividing each by its own degrees of freedom first keeps large ones
+    // from overflowing
+    const T num = chisquare<T>(bg, normal, dfnum) / dfnum;
+    return num / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
 template <typename T, typename BitGenT>
