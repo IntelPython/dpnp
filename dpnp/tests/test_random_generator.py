@@ -17,7 +17,7 @@ import dpnp.libtensor._rng_impl as ri
 from dpnp.random import Generator, Philox4x3210, default_rng
 from dpnp.random._generator import _repeats_along_samples
 
-from .helper import get_float_dtypes, has_support_aspect64
+from .helper import get_float_dtypes, has_support_aspect64, numpy_version
 
 float_dtypes = get_float_dtypes(no_float16=True)
 
@@ -580,7 +580,9 @@ class TestFloatMethods:
         # E[cos(x - mu)] is I1(kappa) / I0(kappa)
         t = numpy.linspace(0, numpy.pi, 20001)
         w = numpy.exp(kappa * (numpy.cos(t) - 1))
-        expected = numpy.trapezoid(numpy.cos(t) * w, t) / numpy.trapezoid(w, t)
+        # trapezoid is new in NumPy 2.0
+        trapz = numpy.trapz if numpy_version() < "2.0.0" else numpy.trapezoid
+        expected = trapz(numpy.cos(t) * w, t) / trapz(w, t)
         assert abs(numpy.cos(res - mu).mean() - expected) < 5 / numpy.sqrt(n)
         # the angles are symmetric around mu
         assert abs(numpy.sin(res - mu).mean()) < 5 / numpy.sqrt(n)
