@@ -490,6 +490,26 @@ class TestPyIntScalar:
         ia = dpnp.array([1, 2, 3])
         assert_raises(OverflowError, getattr(dpnp, op), ia, 2**64, dtype="i8")
 
+    @pytest.mark.parametrize("op", COMPARISON_OPS)
+    @pytest.mark.parametrize("val", [-(2**64), 2**64])
+    @pytest.mark.parametrize(
+        "kwargs", [{"casting": "no"}, {"where": False}, {"subok": False}]
+    )
+    def test_comparison_out_of_range_unsupported_args(self, op, val, kwargs):
+        ia = dpnp.array([1, 2, 3])
+        msg = f"function={op} with"
+        with pytest.raises(NotImplementedError, match=msg):
+            getattr(dpnp, op)(ia, val, **kwargs)
+        with pytest.raises(NotImplementedError, match=msg):
+            getattr(dpnp, op)(val, ia, **kwargs)
+
+    @pytest.mark.parametrize("op", COMPARISON_OPS)
+    def test_comparison_out_of_range_dtype_none(self, op):
+        a = numpy.array([1, 2, 3])
+        ia = dpnp.array(a)
+        expected = getattr(numpy, op)(a, 2**64)
+        assert_equal(getattr(dpnp, op)(ia, 2**64, dtype=None), expected)
+
     @pytest.mark.parametrize("xp", [dpnp, numpy])
     @pytest.mark.parametrize("op", COMPARISON_OPS)
     def test_comparison_out_of_range_bool(self, xp, op):

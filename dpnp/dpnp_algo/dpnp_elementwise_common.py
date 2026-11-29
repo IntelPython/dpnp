@@ -671,26 +671,7 @@ class DPNPBinaryFunc(BinaryElementwiseFunc):
         dpnp.check_supported_arrays_type(
             x1, x2, scalar_type=True, all_scalars=False
         )
-        if kwargs:
-            raise NotImplementedError(
-                f"Requested function={self.name_} with kwargs={kwargs} "
-                "isn't currently supported."
-            )
-        elif where is not True:
-            raise NotImplementedError(
-                f"Requested function={self.name_} with where={where} "
-                "isn't currently supported."
-            )
-        elif subok is not True:
-            raise NotImplementedError(
-                f"Requested function={self.name_} with subok={subok} "
-                "isn't currently supported."
-            )
-        elif dtype is not None and out is not None:
-            raise TypeError(
-                f"Requested function={self.name_} only takes `out` or `dtype` "
-                "as an argument, but both were provided."
-            )
+        self._check_args(out, where, dtype, subok, kwargs)
 
         if self.py_int_converter_ is not None:
             if _is_py_int(x1):
@@ -754,6 +735,29 @@ class DPNPBinaryFunc(BinaryElementwiseFunc):
         if out is not None and isinstance(out, dpnp_array):
             return out
         return dpnp_array._create_from_usm_ndarray(res_usm)
+
+    def _check_args(self, out, where, dtype, subok, kwargs):
+        """Raise for arguments of a call that this function does not support."""
+        if kwargs:
+            raise NotImplementedError(
+                f"Requested function={self.name_} with kwargs={kwargs} "
+                "isn't currently supported."
+            )
+        elif where is not True:
+            raise NotImplementedError(
+                f"Requested function={self.name_} with where={where} "
+                "isn't currently supported."
+            )
+        elif subok is not True:
+            raise NotImplementedError(
+                f"Requested function={self.name_} with subok={subok} "
+                "isn't currently supported."
+            )
+        elif dtype is not None and out is not None:
+            raise TypeError(
+                f"Requested function={self.name_} only takes `out` or `dtype` "
+                "as an argument, but both were provided."
+            )
 
     def outer(
         self,
@@ -904,19 +908,32 @@ class DPNPBinaryComparisonFunc(DPNPBinaryFunc):
         if kwargs.get("dtype") is None:
             if _is_out_of_int_range(x1) and _is_int_array(x2):
                 signs = (1 if x1 > 0 else -1, 0)
-                return self._same_for_all(x2, signs, out, kwargs)
+                return self._same_for_all(x2, signs, out, **kwargs)
             if _is_out_of_int_range(x2) and _is_int_array(x1):
                 signs = (0, 1 if x2 > 0 else -1)
-                return self._same_for_all(x1, signs, out, kwargs)
+                return self._same_for_all(x1, signs, out, **kwargs)
         return super().__call__(x1, x2, out, **kwargs)
 
-    def _same_for_all(self, a, signs, out, kwargs):
+    def _same_for_all(
+        self,
+        a,
+        signs,
+        out,
+        *,
+        where=True,
+        order="K",
+        dtype=None,
+        subok=True,
+        **kwargs,
+    ):
+        # check here, so an error names this function, not `func` below
+        self._check_args(out, where, dtype, subok, kwargs)
         # the integer's sign compared with 0 stands for any element of `a`
         value = getattr(numpy, self.name_)(*signs)
         # every element of `a` is `<=` its maximum and none is `>`; unlike
         # dpnp.full, a comparison checks `out` and lays out the result as usual
         func = dpnp.less_equal if value else dpnp.greater
-        return func(a, numpy.iinfo(a.dtype).max, out=out, **kwargs)
+        return func(a, numpy.iinfo(a.dtype).max, out=out, order=order)
 
 
 class DPNPBinaryTwoOutputsFunc(BinaryElementwiseFunc):
