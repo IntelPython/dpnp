@@ -1047,6 +1047,16 @@ class TestFloatMethods:
         assert dpnp.isnan(res).all()
         rng.standard_t(shape)
 
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_triangular_device_param(self, dtype):
+        left = dpnp.asarray([0.0, 1.0], dtype=dtype)
+        res = default_rng(0).triangular(
+            left, 1.0, 3.0, size=(10**4, 2), dtype=dtype
+        )
+        assert ((res >= left) & (res <= 3.0)).all()
+        mean = dpnp.asnumpy(res).astype(numpy.float64).mean(axis=0)
+        assert_allclose(mean, [4 / 3, 5 / 3], atol=0.03)
+
     def test_host_params_terminate(self):
         # valid parameters on which rounding in single precision made every
         # draw of the rejection sampler fail
