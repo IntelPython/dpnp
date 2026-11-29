@@ -1154,6 +1154,24 @@ class TestChecks:
         )
 
     @pytest.mark.parametrize(
+        "args, device",
+        [
+            ((1.0, 0.0, 2.0), 2),
+            ((0.0, 2.0, 1.0), 0),
+            ((1.0, 1.0, 1.0), 1),
+            (([0.0, 1.0], 1.0, [2.0, 1.0]), 1),
+        ],
+    )
+    def test_triangular_host_checks_with_device_param(self, args, device):
+        # the host parameters are compared even with one on the device
+        dp_args = list(args)
+        dp_args[device] = dpnp.asarray(args[device])
+        _assert_same_error(
+            lambda: numpy.random.default_rng(0).triangular(*args),
+            lambda: default_rng(0).triangular(*dp_args),
+        )
+
+    @pytest.mark.parametrize(
         "name, args",
         [
             ("normal", (None, [1.0, 2.0])),
