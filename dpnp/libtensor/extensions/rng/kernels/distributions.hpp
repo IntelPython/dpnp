@@ -312,16 +312,18 @@ T logistic(BitGenT &bg, const T loc, const T scale)
     }
 }
 
-// NumPy's random_wald() takes X = mean + mean/(2*scale)*(Y - sqrt(4*scale*Y +
-// Y*Y)), which cancels, and overflows in float, for large Y. This is the same
-// value as mean*4*scale/(sqrt(Y) + sqrt(Y + 4*scale))**2.
+// NumPy's random_wald() takes X = mean*(1 - 2/(1 + sqrt(1 + 4*scale/Y))),
+// which cancels to 0 for large Y. This is the same value as
+// mean/(sqrt(t) + sqrt(t + 1))**2 with t = Y/(4*scale), which doesn't
+// overflow for a large scale and gives mean for an infinite one, as NumPy.
 template <typename T, typename BitGenT>
 T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
 {
     const T n = normal(bg);
     const T Y = mean * n * n;
-    const T s = sycl::sqrt(Y) + sycl::sqrt(Y + T(4) * scale);
-    const T X = mean * (T(4) * scale / (s * s));
+    const T t = Y / scale * T(0.25);
+    const T r = sycl::sqrt(t) + sycl::sqrt(t + T(1));
+    const T X = mean / (r * r);
     const T U = bg.template next_uniform<T>();
     if (U <= mean / (mean + X)) {
         return X;
