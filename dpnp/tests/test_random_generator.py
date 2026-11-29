@@ -1057,6 +1057,14 @@ class TestFloatMethods:
         mean = dpnp.asnumpy(res).astype(numpy.float64).mean(axis=0)
         assert_allclose(mean, [4 / 3, 5 / 3], atol=0.03)
 
+    def test_beta_device_param_float32(self):
+        # only host parameters are raised to float32 tiny
+        a = dpnp.asarray([0.5, 2.0, 1e-30], dtype=dpnp.float32)
+        res = default_rng(0).beta(a, 1.0, size=(10**4, 3), dtype=dpnp.float32)
+        assert not dpnp.isnan(res).any()
+        mean = dpnp.asnumpy(res).astype(numpy.float64).mean(axis=0)
+        assert_allclose(mean, [1 / 3, 2 / 3, 0], atol=0.01)
+
     def test_host_params_terminate(self):
         # valid parameters on which rounding in single precision made every
         # draw of the rejection sampler fail
