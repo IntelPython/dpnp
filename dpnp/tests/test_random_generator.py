@@ -536,6 +536,19 @@ class TestFloatMethods:
         assert abs(q1 + 1) < 0.01 and abs(q2) < 0.01 and abs(q3 - 1) < 0.01
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_wald_limits(self, dtype):
+        rng = default_rng(0)
+        # the limit of the distribution, as NumPy gives
+        res = rng.wald(1.0, numpy.inf, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) == 1).all()
+        # 4 * scale overflowed to inf / inf
+        res = rng.wald(1.0, 3e38, size=10**4, dtype=dtype)
+        assert dpnp.isfinite(res).all()
+        # NumPy's form cancels to 0 here in about half of the draws
+        res = rng.wald(1e8, 1e-8, size=10**5, dtype=dtype)
+        assert (dpnp.asnumpy(res) > 0).all()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
         n = 10**6
