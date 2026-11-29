@@ -1532,7 +1532,7 @@ def py_int_for_divide(x, other):
 
     """
 
-    if not _INT64_MIN <= x <= _UINT64_MAX and other.dtype.kind in "iu":
+    if _is_out_of_int_range(x) and _is_int_array(other):
         return float(x)
     return x
 
