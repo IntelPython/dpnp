@@ -535,6 +535,16 @@ class TestFloatMethods:
         q1, q2, q3 = numpy.quantile(dpnp.asnumpy(res), [0.25, 0.5, 0.75])
         assert abs(q1 + 1) < 0.01 and abs(q2) < 0.01 and abs(q3 - 1) < 0.01
 
+    def test_standard_cauchy_float32_pair(self):
+        # the first word rounds to 2**32 in float32, which made both normal
+        # values of the pair 0, and the ratio 0 / 0
+        bitgen = Philox4x3210(key=0, counter=50893511 << 64)
+        res = Generator(bitgen).standard_cauchy(2, dtype=dpnp.float32)
+        assert dpnp.isfinite(res).all()
+        bitgen = Philox4x3210(key=0, counter=50893511 << 64)
+        res = Generator(bitgen).standard_normal(2, dtype=dpnp.float32)
+        assert (res != 0).all()
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     def test_wald_limits(self, dtype):
         rng = default_rng(0)
