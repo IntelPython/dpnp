@@ -220,6 +220,14 @@ T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
                 if ((X >= min_normal) && (Y >= min_normal)) {
                     res = X / XpY;
                 }
+                // log(U) / a can be -inf for a tiny a in float, and the
+                // difference of the logarithms below NaN
+                else if (V == T(0)) {
+                    res = T(1);
+                }
+                else if (U == T(0)) {
+                    res = T(0);
+                }
                 else {
                     // X or Y underflowed, so work with logarithms
                     const T logX = sycl::log(U) / a;
