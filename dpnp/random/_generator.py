@@ -65,6 +65,8 @@ _CONS_POSITIVE = 2
 # Python scalars, the most common parameters, skip the NumPy checks
 _PY_SCALARS = (float, int, bool)
 
+_FLOAT32_TINY = float(numpy.finfo(numpy.float32).tiny)
+
 
 def _is_array(x):
     if type(x) in _PY_SCALARS:
@@ -158,16 +160,16 @@ def _check_arrays(params, dtype=None):
     return numpy, [numpy.asarray(p, dtype) for p in params]
 
 
-def _raise_to_float32_tiny(value):
+def _raise_to_float32_tiny(value, tiny=_FLOAT32_TINY):
     """
-    Raise a positive host parameter below the smallest normal ``float32``
-    value to it, as one that is 0 in ``float32`` would be invalid.
+    Raise a positive host parameter below `tiny`, the smallest normal
+    ``float32`` value by default, to it, as one that is 0 in ``float32``
+    would be invalid.
 
     """
 
     if dpnp.is_supported_array_type(value):
         return value
-    tiny = numpy.finfo(numpy.float32).tiny
     val = _as_host_float(value)
     val = numpy.where((val > 0) & (val < tiny), tiny, val)
     return val if val.ndim else float(val)
@@ -269,6 +271,12 @@ class Generator:
     Parameters given as lists or NumPy arrays are copied to the device
     first, which waits for the work already submitted to the queue.
     Scalars and parameters on the device don't wait.
+
+    In single precision, the parameters are rounded to ``float32``, so one
+    above its range is inf, and one below its smallest normal value can be
+    0. The samples can then be NaN, inf or 0 where NumPy's are finite. The
+    positive host parameters of ``beta``, ``f``, ``standard_t`` and the
+    `mean` of ``wald`` are raised to the smallest normal value instead.
 
     """
 
@@ -1001,7 +1009,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. In single
+        precision, a positive `mean` on the host below the smallest normal
+        ``float32`` value is raised to it.
 
         Examples
         --------
@@ -1012,6 +1022,9 @@ class Generator:
         (True, True)
 
         """
+        kernel_params = None
+        if self._float_dtype(dtype, "wald") == numpy.float32:
+            kernel_params = (_raise_to_float32_tiny(mean), scale)
         return self._cont(
             ri._wald,
             "wald",
@@ -1020,6 +1033,7 @@ class Generator:
             usm_type,
             (mean, "mean", _CONS_POSITIVE),
             (scale, "scale", _CONS_POSITIVE),
+            kernel_params=kernel_params,
         )
 
     def standard_exponential(
@@ -1941,7 +1955,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. In single
+        precision, a positive `df` on the host below twice the smallest
+        normal ``float32`` value is raised to it.
 
         Examples
         --------
@@ -1952,6 +1968,10 @@ class Generator:
         (True, True)
 
         """
+        kernel_params = None
+        if self._float_dtype(dtype, "standard_t") == numpy.float32:
+            # the kernel takes df / 2, which must not be 0 either
+            kernel_params = (_raise_to_float32_tiny(df, 2 * _FLOAT32_TINY),)
         return self._cont(
             ri._standard_t,
             "standard_t",
@@ -1959,6 +1979,7 @@ class Generator:
             dtype,
             usm_type,
             (df, "df", _CONS_POSITIVE),
+            kernel_params=kernel_params,
         )
 
     def f(self, dfnum, dfden, size=None, dtype=None, *, usm_type=None):
@@ -1997,7 +2018,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. In single
+        precision, positive `dfnum` and `dfden` on the host below the
+        smallest normal ``float32`` value are raised to it.
 
         Examples
         --------
@@ -2008,6 +2031,12 @@ class Generator:
         (True, True)
 
         """
+        kernel_params = None
+        if self._float_dtype(dtype, "f") == numpy.float32:
+            kernel_params = (
+                _raise_to_float32_tiny(dfnum),
+                _raise_to_float32_tiny(dfden),
+            )
         return self._cont(
             ri._f,
             "f",
@@ -2016,6 +2045,7 @@ class Generator:
             usm_type,
             (dfnum, "dfnum", _CONS_POSITIVE),
             (dfden, "dfden", _CONS_POSITIVE),
+            kernel_params=kernel_params,
         )
 
     def beta(self, a, b, size=None, dtype=None, *, usm_type=None):

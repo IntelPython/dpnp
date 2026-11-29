@@ -674,6 +674,23 @@ class TestFloatMethods:
         assert not numpy.isnan(res).any()
         assert abs(res.mean() - mean) < 0.01
 
+    @pytest.mark.parametrize(
+        "name, params",
+        [
+            ("f", (1e-300, 7.0)),
+            ("f", (5.0, 1e-300)),
+            ("f", (5.0, 1e-45)),
+            ("standard_t", (1e-300,)),
+            ("standard_t", (1e-45,)),
+            ("wald", (1e-300, 1.0)),
+        ],
+    )
+    def test_tiny_params_float32(self, name, params):
+        # host parameters that are 0 in float32 gave NaN, as for beta
+        rng = default_rng(0)
+        res = getattr(rng, name)(*params, size=10**4, dtype=dpnp.float32)
+        assert not dpnp.isnan(res).any()
+
     def test_array_params(self):
         rng = default_rng(3)
         loc = dpnp.arange(4.0)[:, None] * 10
