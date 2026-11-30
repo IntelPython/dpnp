@@ -591,6 +591,40 @@ def _copy_rhs(src, dst, conj, exec_q):
         dpnp.conj(dst, out=dst)
 
 
+def _rhs_f(b, a, overwrite_b, conj, res_type, res_usm_type, exec_q):
+    """
+    Return the right-hand side `b` to be solved in place with the matrix or
+    factor `a`: `b` itself or its F-contiguous copy of `res_type`, conjugated
+    if `conj` is ``True``.
+
+    """
+
+    # SciPy-compatible behavior
+    # Copy is required if:
+    # - overwrite_b is False (always copy),
+    # - dtype mismatch,
+    # - not F-contiguous,
+    # - not writeable,
+    # - USM type differs from the result one,
+    # - b overlaps `a` (e.g. `solve_triangular(a, a)`)
+    if (
+        not overwrite_b
+        or b.usm_type != res_usm_type
+        or _is_copy_required(b, res_type)
+        or ti._array_overlap(dpnp.get_usm_ndarray(a), dpnp.get_usm_ndarray(b))
+    ):
+        b_f = dpnp.empty_like(
+            b, order="F", dtype=res_type, usm_type=res_usm_type
+        )
+        _copy_rhs(b, b_f, conj, exec_q)
+    else:
+        # input is suitable for in-place modification
+        b_f = dpnp.get_result_array(b)
+        if conj:
+            dpnp.conj(b_f, out=b_f)
+    return b_f
+
+
 def _is_copy_required(a, res_type, allow_c_contig=False):
     """
     Determine if `a` needs to be copied before LU decomposition.
@@ -814,30 +848,7 @@ def dpnp_cho_solve(c, lower, b, overwrite_b=False, check_finite=True):
     c_f, flipped, c_is_complex = _factor_f(c, res_type)
     uplo, conj = int(lower != flipped), flipped and c_is_complex
 
-    # SciPy-compatible behavior
-    # Copy is required if:
-    # - overwrite_b is False (always copy),
-    # - dtype mismatch,
-    # - not F-contiguous,
-    # - not writeable,
-    # - USM type differs from the result one,
-    # - b overlaps the factor (e.g. `cho_solve((c, lower), c)`)
-    if (
-        not overwrite_b
-        or b.usm_type != res_usm_type
-        or _is_copy_required(b, res_type)
-        or ti._array_overlap(dpnp.get_usm_ndarray(c), dpnp.get_usm_ndarray(b))
-    ):
-        b_h = dpnp.empty_like(
-            b, order="F", dtype=res_type, usm_type=res_usm_type
-        )
-        _copy_rhs(b, b_h, conj, exec_q)
-    else:
-        # input is suitable for in-place modification
-        b_h = dpnp.get_result_array(b)
-        if conj:
-            dpnp.conj(b_h, out=b_h)
-
+    b_h = _rhs_f(b, c, overwrite_b, conj, res_type, res_usm_type, exec_q)
     _potrs(c_f, b_h, uplo, exec_q)
 
     if conj:
@@ -1269,30 +1280,7 @@ def dpnp_solve_triangular(
     a_f, flipped, a_is_complex = _factor_f(a, res_type)
     conj = flipped and trans == 2 and a_is_complex
 
-    # SciPy-compatible behavior
-    # Copy is required if:
-    # - overwrite_b is False (always copy),
-    # - dtype mismatch,
-    # - not F-contiguous,
-    # - not writeable,
-    # - USM type differs from the result one,
-    # - b overlaps `a` (e.g. `solve_triangular(a, a)`)
-    if (
-        not overwrite_b
-        or b.usm_type != res_usm_type
-        or _is_copy_required(b, res_type)
-        or ti._array_overlap(dpnp.get_usm_ndarray(a), dpnp.get_usm_ndarray(b))
-    ):
-        b_f = dpnp.empty_like(
-            b, order="F", dtype=res_type, usm_type=res_usm_type
-        )
-        _copy_rhs(b, b_f, conj, exec_q)
-    else:
-        # input is suitable for in-place modification
-        b_f = dpnp.get_result_array(b)
-        if conj:
-            dpnp.conj(b_f, out=b_f)
-
+    b_f = _rhs_f(b, a, overwrite_b, conj, res_type, res_usm_type, exec_q)
     _trsm(
         a_f,
         dpnp.reshape(b_f, (a.shape[0], -1, 1), order="F"),

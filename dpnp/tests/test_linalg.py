@@ -1028,19 +1028,11 @@ class TestSolveTriangular:
         x = dpnp.scipy.linalg.solve_triangular(a, dpnp.array(b_np), lower=True)
         assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, lower=True))
 
-    # on GPU, a real type with a small batch and at least 16 columns uses
-    # a shared `a` (also f64 with batch <= 8), the rest is folded into one
-    # solve
+    # on GPU, float64 with batch * nrhs > 16 and batch <= 32
+    # uses a shared `a`, the rest is folded into one solve
     @pytest.mark.parametrize(
         "b_shape",
-        [
-            (2, 3, 4, 2),
-            (2, 4, 16),
-            (8, 4, 4),
-            (9, 4, 4),
-            (32, 4, 1),
-            (33, 4, 16),
-        ],
+        [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
     )
     @pytest.mark.parametrize("order", ["C", "F"])
     @pytest.mark.parametrize("a_dtype", get_float_complex_dtypes())
