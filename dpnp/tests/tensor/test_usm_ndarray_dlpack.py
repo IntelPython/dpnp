@@ -928,6 +928,23 @@ def test_copy_via_host_gh_1789():
         dpt.from_dlpack(x_np, device=(14, 0))
 
 
+@pytest.mark.parametrize(
+    "x_np",
+    [np.array([1.5, -2.25, 3.0]), np.array([1.5 - 2j, 0.25j])],
+    ids=["float64", "complex128"],
+)
+def test_copy_via_host_fp64(x_np):
+    q = get_queue_or_skip()
+
+    y = dpt.from_dlpack(x_np, device=q.sycl_device)
+    exp_dt = x_np.dtype
+    if not q.sycl_device.has_aspect_fp64:
+        # cast on the host, as dpnp.tensor.asarray does
+        exp_dt = np.float32 if exp_dt.kind == "f" else np.complex64
+    assert y.dtype == exp_dt
+    assert np.array_equal(dpt.asnumpy(y), x_np)
+
+
 class LegacyContainer:
     "Helper class implementing legacy `__dlpack__` protocol"
 

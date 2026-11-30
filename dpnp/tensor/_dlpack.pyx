@@ -952,6 +952,8 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         Xusm_dtype = (
             "float32" if dt.char == "d" else "complex64"
         )
+        # the bytes are copied as is, so cast on the host first
+        np_ary = np_ary.astype(Xusm_dtype)
     else:
         Xusm_dtype = dt
     usm_mem = dpmem.MemoryUSMDevice(np_ary.nbytes, queue=q)
