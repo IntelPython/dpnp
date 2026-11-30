@@ -1619,11 +1619,9 @@ def ptp(
 
     """
 
-    return dpnp.subtract(
-        dpnp.max(a, axis=axis, keepdims=keepdims, out=out),
-        dpnp.min(a, axis=axis, keepdims=keepdims),
-        out=out,
-    )
+    # the maximum goes to `out`, so the subtraction runs in its data type
+    a_min, a_max = dpnp.minmax(a, axis=axis, keepdims=keepdims, out=(None, out))
+    return dpnp.subtract(a_max, a_min, out=out)
 
 
 # pylint: disable=redefined-outer-name
