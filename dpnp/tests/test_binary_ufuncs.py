@@ -558,6 +558,23 @@ class TestLdexp:
         expected = numpy.ldexp(mant[::stride], exp[::stride], out=out[::stride])
         assert_equal(result, expected)
 
+    @pytest.mark.parametrize("dt", get_float_dtypes())
+    def test_subnormal(self, dt):
+        fi = numpy.finfo(dt)
+        sub, tiny = fi.smallest_subnormal, fi.tiny
+        e_sub = fi.minexp - fi.nmant  # exponent of the smallest subnormal
+
+        # normal mantissas scaled to subnormals, then subnormal mantissas
+        mant = numpy.array([1, 1, 0.75, -1, sub, 3 * sub, tiny - sub], dtype=dt)
+        exp = numpy.array(
+            [e_sub, fi.minexp - 1, fi.minexp, e_sub, fi.nmant, 1, 1], dtype="i"
+        )
+        imant, iexp = dpnp.array(mant), dpnp.array(exp)
+
+        result = dpnp.ldexp(imant, iexp)
+        expected = numpy.ldexp(mant, exp)
+        assert_equal(result, expected)
+
     def test_bool_exp(self):
         result = dpnp.ldexp(3.7, dpnp.array(True))
         expected = numpy.ldexp(3.7, numpy.array(True))
@@ -706,6 +723,19 @@ class TestNextafter:
 
         result = dpnp.nextafter(dpnp.nan, ia)
         expected = numpy.nextafter(numpy.nan, a)
+        assert_equal(result, expected)
+
+    @pytest.mark.parametrize("dt", get_float_dtypes())
+    def test_subnormal(self, dt):
+        fi = numpy.finfo(dt)
+        sub, tiny = fi.smallest_subnormal, fi.tiny
+
+        a = numpy.array([0, 0, sub, sub, tiny, tiny - sub, -tiny], dtype=dt)
+        b = numpy.array([1, -1, 0, 1, 0, numpy.inf, 0], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = dpnp.nextafter(ia, ib)
+        expected = numpy.nextafter(a, b)
         assert_equal(result, expected)
 
     @pytest.mark.skipif(not has_support_aspect16(), reason="no fp16 support")
