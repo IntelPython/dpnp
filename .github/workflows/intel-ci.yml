@@ -89,8 +89,8 @@ jobs:
           name: dpnp ${{ matrix.name }} Python ${{ matrix.python }}
           path: ${{ runner.temp }}/output/*.conda
           if-no-files-found: error
-          # Tags and pushes to master keep them 30 days, pull requests 3.
-          retention-days: ${{ github.event_name == 'push' && 30 || 3 }}
+          # Tags and pushes to master keep them 30 days, pull requests 7.
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   test:
     name: Test ${{ matrix.name }} Python ${{ matrix.python }}
@@ -170,7 +170,7 @@ jobs:
           name: dpnp ${{ matrix.name }} Wheels Python ${{ matrix.python }}
           path: ${{ runner.temp }}/output/*.whl
           if-no-files-found: error
-          retention-days: ${{ github.event_name == 'push' && 30 || 3 }}
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   test-wheel:
     name: Test ${{ matrix.name }} Wheels Python ${{ matrix.python }}
