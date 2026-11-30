@@ -1912,7 +1912,7 @@ class TestLinAlgebra:
     @pytest.mark.parametrize("a_shape", [(2, 2), (1, 2, 2)])
     def test_solve_triangular_diff_queue(self, a_shape, device):
         a = dpnp.full(a_shape, 2.0, device=device)
-        b = dpnp.ones(2, sycl_queue=dpctl.SyclQueue(device))
+        b = dpnp.ones(2, sycl_queue=dpctl.SyclQueue(device.sycl_device))
 
         with assert_raises((ValueError, ExecutionPlacementError)):
             dpnp.scipy.linalg.solve_triangular(a, b)
