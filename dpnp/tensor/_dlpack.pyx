@@ -954,6 +954,14 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         )
     else:
         Xusm_dtype = dt
+    if np_ary.size == 0:
+        # MemoryUSMDevice and copy_from_host reject zero bytes
+        return usm_ndarray(
+            np_ary.shape,
+            dtype=Xusm_dtype,
+            buffer="device",
+            buffer_ctor_kwargs={"queue": q},
+        )
     usm_mem = dpmem.MemoryUSMDevice(np_ary.nbytes, queue=q)
     usm_ary = usm_ndarray(np_ary.shape, dtype=Xusm_dtype, buffer=usm_mem)
     usm_mem.copy_from_host(np.reshape(np_ary.view(dtype="u1"), -1))

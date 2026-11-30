@@ -889,6 +889,19 @@ def test_dlpack_size_0_on_kdlcpu():
     assert y.ctypes.data == x_np.ctypes.data
 
 
+@pytest.mark.parametrize("shape", [(0,), (0, 3), (3, 0)])
+def test_copy_via_host_size_0(shape):
+    q = get_queue_or_skip()
+    x_np = np.ones(shape, dtype="i4")
+
+    y = dpt.from_dlpack(x_np, device=q.sycl_device)
+    assert isinstance(y, dpt.usm_ndarray)
+    assert y.shape == shape
+    assert y.dtype == x_np.dtype
+    assert y.usm_type == "device"
+    assert y.sycl_device == q.sycl_device
+
+
 def test_copy_via_host():
     get_queue_or_skip()
     x = dpt.ones(1, dtype="i4")
