@@ -371,7 +371,7 @@ endforeach()
 if(DPNP_GENERATE_COVERAGE)
     # libtensor code the dpnp functions use, measured like the dpnp sources.
     # Host only: their device coverage records break sycl-link
-    # (a source property, unlike target options, keeps the repeated -Xarch_host)
+    # (a source property keeps the repeated -Xarch_host; target options need SHELL:)
     set_property(
         SOURCE
             ${_static_lib_sources}
