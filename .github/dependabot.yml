@@ -15,6 +15,10 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    # Dependabot would bump `uses:` only, not the `dokimi-ref` input that has to match it;
+    # both are bumped by hand in agent-guidance.yml (a reusable workflow is named by its path)
+    ignore:
+      - dependency-name: "intel/dokimi/*"
 
   # A dpctl release makes this raise the dpctl floor in dpctl_pkg.txt only: don't
   # merge that PR; bump the dev pins to the next dev series and the release-only
