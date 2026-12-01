@@ -1,0 +1,10 @@
+cmake==4.4.5
+cython==3.3.2
+mkl-devel-dpcpp==2026.2.2
+ninja==1.13.2
+numpy==2.5.5
+onedpl-devel==2022.14.0
+pytest==9.2.0
+scikit-build==0.19.1
+setuptools==84.2.1
+versioneer[toml]==0.29

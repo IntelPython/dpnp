@@ -29,6 +29,20 @@ updates:
     rebase-strategy: "disabled"
     labels: ["autoupdate"]
     groups:
+      # os_llvm_sycl_build.txt: a bump that breaks that build blocks no other pin
+      # (an update joins the first group it matches, so keep this before "pip")
+      os-llvm-sycl-build:
+        patterns:
+          - "cmake"
+          - "cython"
+          - "mkl-devel-dpcpp"
+          - "ninja"
+          - "numpy"
+          - "onedpl-devel"
+          - "pytest"
+          - "scikit-build"
+          - "setuptools"
+          - "versioneer"
       pip:
         patterns: ["*"]
 

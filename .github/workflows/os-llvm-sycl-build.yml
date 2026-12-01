@@ -133,9 +133,7 @@ jobs:
           path: ${{ env.dpctl-repo-path }}
 
       - name: Install dpnp dependencies
-        run: |
-          pip install numpy cython setuptools"<80" pytest scikit-build cmake ninja versioneer[toml]==0.29 \
-              mkl-devel-dpcpp onedpl-devel
+        run: pip install -r environments/os_llvm_sycl_build.txt
 
       - name: Create set_allvars.sh
         run: |
