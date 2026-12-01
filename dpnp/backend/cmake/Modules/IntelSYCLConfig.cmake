@@ -126,8 +126,10 @@ if("x${CMAKE_CXX_COMPILER_ID}" STREQUAL "x")
 endif()
 
 # Check for known compiler family that supports SYCL
+# (CMake 4.5 and newer identify the open source DPC++ 7.0 and newer as DPClang)
 
 if( NOT "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xClang" AND
+    NOT "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xDPClang" AND
     NOT "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xIntelLLVM")
    set(IntelSYCL_FOUND False)
    set(SYCL_REASON_FAILURE "Unsupported compiler family ${CMAKE_CXX_COMPILER_ID} and compiler ${CMAKE_CXX_COMPILER}. Also default Intel SYCL compiler not found in the environment!!")
@@ -363,6 +365,7 @@ set(SYCL_LINK_FLAGS "")
 
 # Based on Compiler ID, add support for SYCL
 if( "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xClang" OR
+    "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xDPClang" OR
     "x${CMAKE_CXX_COMPILER_ID}" STREQUAL "xIntelLLVM" OR IntelSYCL_FOUND)
   list(APPEND SYCL_FLAGS "-fsycl")
   list(APPEND SYCL_LINK_FLAGS "-fsycl")
