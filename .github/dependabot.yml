@@ -29,9 +29,9 @@ updates:
     rebase-strategy: "disabled"
     labels: ["autoupdate"]
     groups:
-      # os_llvm_sycl_build.txt: a bump that breaks that build blocks no other pin
+      # os_llvm_sycl_build.txt, coverity.txt: a bump that breaks a build blocks no other pin
       # (an update joins the first group it matches, so keep this before "pip")
-      os-llvm-sycl-build:
+      build:
         patterns:
           - "cmake"
           - "cython"
@@ -43,6 +43,7 @@ updates:
           - "scikit-build"
           - "setuptools"
           - "versioneer"
+          - "wheel"
       pip:
         patterns: ["*"]
 
