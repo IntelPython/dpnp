@@ -709,6 +709,8 @@ def test_asarray_scalar_fp64_on_device_without_fp64():
         (np.float32(2.5), "i4", 2),
         (np.int64(300), "i1", 44),
         (np.array(1.5 - 2j, dtype="c8"), "f4", 1.5),
+        (np.array(1.5, dtype=np.dtype("f4").newbyteorder()), "i4", 1),
+        (np.array(2, dtype=np.dtype("i4").newbyteorder()), "i4", 2),
     ],
 )
 def test_asarray_scalar_with_cast(obj, dt, expected):

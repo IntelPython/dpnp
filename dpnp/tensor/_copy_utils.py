@@ -109,6 +109,8 @@ def _fill_from_numpy_scalar(dst, np_ary, depends):
     rounds them, where the copy kernel rounds them through float32.
     """
     copy_q = dst.sycl_queue
+    # dpt.empty only takes the native byte order
+    np_ary = np_ary.astype(np_ary.dtype.newbyteorder("="), copy=False)
     if copy_q.sycl_device.has_aspect_fp64 is False:
         # out-of-range values become inf without a warning
         with np.errstate(over="ignore"):
