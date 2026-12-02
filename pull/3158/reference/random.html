@@ -1140,8 +1140,10 @@ module-level functions still use the host-side oneMKL RNG.</p>
 <li><p>The streams differ from NumPy's. For a given seed, output size and data
 type, the raw bits and the uniform floats are the same on every device.
 The other distributions use transcendental functions, which may round
-differently on another device: their samples agree to a few ULP, or
-differ when a rejection sampler then takes another candidate.</p></li>
+differently on another device: their samples agree to a few ULP where
+the formula is well conditioned and more loosely where it isn't, and
+where a rejection sampler takes another candidate on one device, some
+of the later samples differ too.</p></li>
 <li><p>The values depend on the output size: a draw is not a prefix of a
 larger one, and two draws of <code class="docutils literal notranslate"><span class="pre">n</span></code> values differ from one draw of
 <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">n</span></code>. Code splitting its draws into chunks gets other values.</p></li>
