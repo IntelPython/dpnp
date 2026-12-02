@@ -820,6 +820,25 @@ def test_setitem_scalar_cast(val, dtype, expected):
     assert dpt.asnumpy(X) == np.asarray(expected, dtype=dtype)
 
 
+@pytest.mark.parametrize("dtype", ["i4", "f4"])
+@pytest.mark.parametrize(
+    "val",
+    [
+        np.array(1.5, dtype=np.dtype("f4").newbyteorder()),
+        np.array(2, dtype=np.dtype("i4").newbyteorder()),
+    ],
+    ids=["swapped_f4", "swapped_i4"],
+)
+def test_setitem_scalar_non_native_byte_order(val, dtype):
+    q = get_queue_or_skip()
+    X = dpt.zeros((), dtype=dtype, sycl_queue=q)
+
+    with no_host_copy():
+        X[...] = val
+
+    assert dpt.asnumpy(X) == val.astype(dtype)
+
+
 # these float to integer casts are undefined in C++, so the fill must give
 # what the copy kernel gives on the same device
 @pytest.mark.parametrize("dtype", _integral_dtypes)
