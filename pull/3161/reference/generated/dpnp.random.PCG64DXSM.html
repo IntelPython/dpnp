@@ -1187,9 +1187,11 @@ samplers need from its own stream, the <code class="docutils literal notranslate
 The streams of <a class="reference internal" href="dpnp.random.PCG64DXSM.jumped.html#dpnp.random.PCG64DXSM.jumped" title="dpnp.random.PCG64DXSM.jumped"><code class="xref py py-meth docutils literal notranslate"><span class="pre">jumped()</span></code></a> do not reach these. The values therefore
 depend on the output size, and are not the same as NumPy's. For a given
 state, output size and data type, the raw bits and the uniform floats
-are the same on every device, while the samplers built on
-transcendental functions agree to a few ULP, or differ where a
-rejection sampler then takes another candidate.</p>
+are the same on every device. The samplers built on transcendental
+functions agree to a few ULP where their formula is well conditioned
+and more loosely where it isn't, and where a rejection sampler takes
+another candidate on one device, the later values of that work-item
+differ.</p>
 </dd></dl>
 
 </section>
