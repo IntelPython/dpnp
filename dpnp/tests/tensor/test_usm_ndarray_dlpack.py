@@ -39,6 +39,7 @@ import dpnp.tensor._usmarray as dpt_arr
 
 from .helper import (
     get_queue_or_skip,
+    queue_long_kernel,
     skip_if_dtype_not_supported,
 )
 from .helper._dlpack_ctypes import (
@@ -381,7 +382,22 @@ def test_from_dlpack_0d_view_is_writable():
 
     y = dpt.from_dlpack(x)
     y[...] = 7
+    # reading through x waits only for the queue of x
+    y.sycl_queue.wait()
     assert int(x) == 7
+
+
+def test_from_dlpack_orders_import_after_exporter():
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 5
+
+    y = dpt.from_dlpack(x)
+    assert y.sycl_queue != x.sycl_queue
+    y[...] = 7
+    y.sycl_queue.wait()
+    assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
 
 
 @pytest.mark.parametrize(
@@ -500,6 +516,17 @@ def test_from_dlpack_kwargs():
 
     z = dpt.from_dlpack(x, device=x.sycl_device)
     assert z._pointer == x._pointer
+
+
+def test_from_dlpack_copy_waits_for_fill():
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 7
+
+    y = dpt.from_dlpack(x, copy=True)
+    assert x._pointer != y._pointer
+    assert np.array_equal(dpt.asnumpy(y), np.full(4, 7, dtype="i4"))
 
 
 def test_dlpack_deleters():

@@ -1121,13 +1121,23 @@ def from_dlpack(x, /, *, device=None, copy=None):
     # First DLPack version supporting dl_device, and copy
     requested_ver = (1, 0)
     cpu_dev = (device_CPU, 0)
+    dlpack_kwargs = {}
+    if isinstance(x, usm_ndarray) and (
+        dl_device is None or dl_device == x.__dlpack_device__()
+    ):
+        # the import goes to the cached queue, so order its work after
+        # the work submitted to the queue of `x`
+        dlpack_kwargs["stream"] = get_device_cached_queue(
+            (x.sycl_context, x.sycl_device,)
+        )
     try:
         # setting max_version to minimal version that supports
         # dl_device/copy keywords
         dlpack_capsule = dlpack_attr(
             max_version=requested_ver,
             dl_device=dl_device,
-            copy=copy
+            copy=copy,
+            **dlpack_kwargs
         )
     except TypeError:
         # exporter does not support max_version keyword

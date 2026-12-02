@@ -43,6 +43,8 @@ from dpnp.tensor._flags import Flags
 from .elementwise.utils import _all_dtypes, _integral_dtypes, _real_fp_dtypes
 from .helper import (
     get_queue_or_skip,
+    no_host_copy,
+    queue_long_kernel,
     skip_if_dtype_not_supported,
 )
 
@@ -532,6 +534,8 @@ def test_ctor_buffer_kwarg():
     Xusm = dpt.usm_ndarray((10, 5), dtype="c8")
     Xusm[...] = 1
     X2 = dpt.usm_ndarray(Xusm.shape, buffer=Xusm, dtype=Xusm.dtype)
+    # copy_to_host does not wait for the fill
+    Xusm.sycl_queue.wait()
     Horig_copy = Xusm.usm_data.copy_to_host()
     H2_copy = X2.usm_data.copy_to_host()
     assert np.array_equal(Horig_copy, H2_copy)
@@ -751,6 +755,126 @@ def test_setitem_scalar(dtype, usm_type):
     )
 
 
+@pytest.mark.parametrize("dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "key",
+    [
+        Ellipsis,
+        2,
+        slice(1, 4),
+        slice(None, None, 2),
+        (slice(None), 1),
+        slice(None, None, -1),
+        (slice(None, None, -1), slice(None, None, 2)),
+        (slice(None, None, -1), slice(None, None, 4)),
+    ],
+    ids=[
+        "ellipsis",
+        "int",
+        "slice",
+        "step",
+        "column",
+        "reversed",
+        "reversed_step",
+        "reversed_nd",
+    ],
+)
+def test_setitem_scalar_no_host_copy(dtype, key):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+    X = dpt.zeros((6, 6), dtype=dtype, sycl_queue=q)
+    expected = np.zeros((6, 6), dtype=dtype)
+    expected[key] = 1
+
+    with no_host_copy():
+        X[key] = 1
+
+    assert np.array_equal(dpt.asnumpy(X), expected)
+
+
+# the copy kernel keeps the real part of complex values and casts
+# out-of-range floats to inf without a warning
+@pytest.mark.parametrize(
+    "val, dtype, expected",
+    [
+        (300, "i1", 44),
+        (1e300, "f4", np.inf),
+        (-1e300, "f2", -np.inf),
+        (2.7, "i4", 2),
+        (-2.7, "i4", -2),
+        (1.5 - 2j, "f4", 1.5),
+        (1.5 - 2j, "i4", 1),
+        (1j, "?", True),
+        (0j, "?", False),
+        (float("nan"), "?", True),
+    ],
+)
+@pytest.mark.filterwarnings("error")
+def test_setitem_scalar_cast(val, dtype, expected):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+    X = dpt.zeros((), dtype=dtype, sycl_queue=q)
+
+    with no_host_copy():
+        X[...] = val
+
+    assert dpt.asnumpy(X) == np.asarray(expected, dtype=dtype)
+
+
+@pytest.mark.parametrize("dtype", ["i4", "f4"])
+@pytest.mark.parametrize(
+    "val",
+    [
+        np.array(1.5, dtype=np.dtype("f4").newbyteorder()),
+        np.array(2, dtype=np.dtype("i4").newbyteorder()),
+    ],
+    ids=["swapped_f4", "swapped_i4"],
+)
+def test_setitem_scalar_non_native_byte_order(val, dtype):
+    q = get_queue_or_skip()
+    X = dpt.zeros((), dtype=dtype, sycl_queue=q)
+
+    with no_host_copy():
+        X[...] = val
+
+    assert dpt.asnumpy(X) == val.astype(dtype)
+
+
+# these float to integer casts are undefined in C++, so the fill must give
+# what the copy kernel gives on the same device
+@pytest.mark.parametrize("dtype", _integral_dtypes)
+@pytest.mark.parametrize(
+    "val",
+    [
+        np.nan,
+        np.inf,
+        -np.inf,
+        1e300,
+        -1e300,
+        1e10,
+        -1.0,
+        np.float32(-1),
+        np.float16(-np.inf),
+        1e10 + 1j,
+    ],
+    ids=repr,
+)
+@pytest.mark.parametrize("key", [Ellipsis, (slice(None), 1)])
+@pytest.mark.filterwarnings("error")
+def test_setitem_scalar_cast_matches_copy(key, val, dtype):
+    q = get_queue_or_skip()
+    if isinstance(val, np.float16):
+        skip_if_dtype_not_supported("f2", q)
+    X = dpt.zeros((3, 3), dtype=dtype, sycl_queue=q)
+
+    with no_host_copy():
+        X[key] = val
+    Y = dpt.zeros(X[key].shape, dtype=dtype, sycl_queue=q)
+    Y[...] = np.full(Y.shape, val)
+
+    assert np.array_equal(dpt.asnumpy(X[key]), dpt.asnumpy(Y))
+
+
 def test_setitem_errors():
     q = get_queue_or_skip()
     X = dpt.empty((4,), dtype="u1", sycl_queue=q)
@@ -947,6 +1071,18 @@ def test_to_device_migration():
     assert X1.sycl_queue == q1
     assert X2.sycl_queue == q2
     assert X1.usm_data._pointer == X2.usm_data._pointer
+
+
+def test_to_device_other_context_waits_for_fill():
+    q = get_queue_or_skip()
+    q2 = dpctl.SyclQueue(dpctl.SyclContext([q.sycl_device]), q.sycl_device)
+    X = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    X[...] = 7
+
+    Y = X.to_device(q2)
+    assert Y.sycl_context != X.sycl_context
+    assert np.array_equal(dpt.asnumpy(Y), np.full(4, 7, dtype="i4"))
 
 
 def test_astype():
