@@ -31,8 +31,10 @@ Differences from NumPy
 * The streams differ from NumPy's. For a given seed, output size and data
   type, the raw bits and the uniform floats are the same on every device.
   The other distributions use transcendental functions, which may round
-  differently on another device: their samples agree to a few ULP, or
-  differ when a rejection sampler then takes another candidate.
+  differently on another device: their samples agree to a few ULP where
+  the formula is well conditioned and more loosely where it isn't, and
+  where a rejection sampler takes another candidate on one device, some
+  of the later samples differ too.
 * The values depend on the output size: a draw is not a prefix of a
   larger one, and two draws of ``n`` values differ from one draw of
   ``2 * n``. Code splitting its draws into chunks gets other values.
