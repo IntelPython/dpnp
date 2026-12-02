@@ -1418,6 +1418,9 @@
 
 <span class="sd">    """</span>
 
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_PY_SCALARS</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">tiny</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="n">tiny</span> <span class="k">else</span> <span class="n">value</span>
     <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">value</span>
     <span class="n">val</span> <span class="o">=</span> <span class="n">_as_host_float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
@@ -1633,8 +1636,9 @@
 <span class="sd">    In single precision, the parameters are rounded to ``float32``, so one</span>
 <span class="sd">    above its range is inf, and one below its smallest normal value can be</span>
 <span class="sd">    0. The samples can then be NaN, inf or 0 where NumPy's are finite. The</span>
-<span class="sd">    positive host parameters of ``beta``, ``f``, ``standard_t`` and the</span>
-<span class="sd">    `mean` of ``wald`` are raised to the smallest normal value instead.</span>
+<span class="sd">    positive host parameters of ``beta``, ``f`` and ``wald`` are raised to</span>
+<span class="sd">    the smallest normal value instead, and the `df` of ``standard_t`` to</span>
+<span class="sd">    twice it.</span>
 
 <span class="sd">    """</span>
 
@@ -2463,8 +2467,8 @@
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
-<span class="sd">        precision, a positive `mean` on the host below the smallest normal</span>
-<span class="sd">        ``float32`` value is raised to it.</span>
+<span class="sd">        precision, positive `mean` and `scale` on the host below the smallest</span>
+<span class="sd">        normal ``float32`` value are raised to it.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -2477,7 +2481,10 @@
 <span class="sd">        """</span>
         <span class="n">kernel_params</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="s2">"wald"</span><span class="p">)</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
-            <span class="n">kernel_params</span> <span class="o">=</span> <span class="p">(</span><span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">mean</span><span class="p">),</span> <span class="n">scale</span><span class="p">)</span>
+            <span class="n">kernel_params</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">mean</span><span class="p">),</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">scale</span><span class="p">),</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
             <span class="n">ri</span><span class="o">.</span><span class="n">_wald</span><span class="p">,</span>
             <span class="s2">"wald"</span><span class="p">,</span>
@@ -3146,6 +3153,11 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"mode &gt; right"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">_both_given</span><span class="p">(</span><span class="n">fleft</span><span class="p">,</span> <span class="n">fright</span><span class="p">)</span> <span class="ow">and</span> <span class="n">xp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">fleft</span> <span class="o">==</span> <span class="n">fright</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"left == right"</span><span class="p">)</span>
+        <span class="c1"># invalid for any mode, which NumPy reports as left &gt; mode or</span>
+        <span class="c1"># mode &gt; right</span>
+        <span class="k">if</span> <span class="n">fmode</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_both_given</span><span class="p">(</span><span class="n">fleft</span><span class="p">,</span> <span class="n">fright</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">xp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">fleft</span> <span class="o">&gt;</span> <span class="n">fright</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"left &gt; right"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_sample</span><span class="p">(</span>
             <span class="n">ri</span><span class="o">.</span><span class="n">_triangular</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="s2">"triangular"</span>
         <span class="p">)</span></div>
