@@ -592,9 +592,11 @@ class PCG64DXSM(BitGenerator):
     The streams of :meth:`jumped` do not reach these. The values therefore
     depend on the output size, and are not the same as NumPy's. For a given
     state, output size and data type, the raw bits and the uniform floats
-    are the same on every device, while the samplers built on
-    transcendental functions agree to a few ULP, or differ where a
-    rejection sampler then takes another candidate.
+    are the same on every device. The samplers built on transcendental
+    functions agree to a few ULP where their formula is well conditioned
+    and more loosely where it isn't, and where a rejection sampler takes
+    another candidate on one device, the later values of that work-item
+    differ.
 
     """
 
@@ -825,9 +827,11 @@ class MRG32k3a(BitGenerator):
     work-item draws as many values as its rejection samplers need from its
     own substream. The values therefore depend on the output size, and are
     not the same as CuPy's. For a given state, output size and data type,
-    the raw bits and the uniform floats are the same on every device, while
-    the samplers built on transcendental functions agree to a few ULP, or
-    differ where a rejection sampler then takes another candidate.
+    the raw bits and the uniform floats are the same on every device. The
+    samplers built on transcendental functions agree to a few ULP where
+    their formula is well conditioned and more loosely where it isn't, and
+    where a rejection sampler takes another candidate on one device, the
+    later values of that work-item differ.
 
     References
     ----------
