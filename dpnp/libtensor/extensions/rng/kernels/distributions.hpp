@@ -96,11 +96,12 @@ public:
         // takes a whole 32-bit word, at the midpoints of 2**-32 steps, so
         // that |z| reaches 6.76 rather than the 5.77 of 24 random bits. The
         // cast rounds the top 128 words to 2**32, so u1 is kept below 1,
-        // where both values of the pair would be 0.
+        // where both values of the pair would be 0. A select rather than
+        // fmin, which makes the CPU compiler emit the engine rounds twice.
         T u1;
         if constexpr (std::is_same_v<T, float>) {
             const float w = static_cast<float>(bg.next_uint32());
-            u1 = sycl::fmin((w + 0.5f) * 0x1p-32f, 0x1.fffffep-1f);
+            u1 = (w < 0x1p32f) ? (w + 0.5f) * 0x1p-32f : 0x1.fffffep-1f;
         }
         else {
             u1 = T(1) - bg.template next_uniform<T>();
