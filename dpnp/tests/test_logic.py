@@ -539,10 +539,12 @@ class TestPyIntScalar:
     @pytest.mark.parametrize("op", LOGICAL_OPS)
     @pytest.mark.parametrize("val", [2**63, -(2**63) - 1])
     @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    def test_logical_out_of_int64_range(self, xp, op, val, dt):
+    @pytest.mark.parametrize("res_dt", [None, bool])
+    def test_logical_out_of_int64_range(self, xp, op, val, dt, res_dt):
         a = xp.array([0, 1], dtype=dt)
-        assert_raises(OverflowError, getattr(xp, op), a, val)
-        assert_raises(OverflowError, getattr(xp, op), val, a)
+        func = getattr(xp, op)
+        assert_raises(OverflowError, func, a, val, dtype=res_dt)
+        assert_raises(OverflowError, func, val, a, dtype=res_dt)
 
 
 @pytest.mark.parametrize(
