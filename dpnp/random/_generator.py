@@ -178,6 +178,9 @@ def _raise_to_float32_tiny(value, tiny=_FLOAT32_TINY):
 
     """
 
+    if type(value) in _PY_SCALARS:
+        value = float(value)
+        return tiny if 0 < value < tiny else value
     if dpnp.is_supported_array_type(value):
         return value
     val = _as_host_float(value)
