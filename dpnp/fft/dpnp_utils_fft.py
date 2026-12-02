@@ -39,8 +39,11 @@ available as a pybind11 extension.
 # pylint: disable=protected-access
 # pylint: disable=no-name-in-module
 
+import atexit
+import threading
 from collections.abc import Sequence
 
+import dpctl
 import dpctl.utils as dpu
 import numpy
 
@@ -59,6 +62,32 @@ from ..dpnp_utils import map_dtype_to_device
 from ..dpnp_utils.dpnp_utils_linearalgebra import (
     _standardize_strides_to_nonzero,
 )
+
+# The FFT extension keeps only the arrays alive until its kernel ends, and
+# releasing a oneMath descriptor in a host task deadlocks, so each descriptor
+# stays here until its FFT has completed.
+_pending_descriptors = []
+_pending_descriptors_lock = threading.Lock()
+
+
+def _keep_descriptor_alive(dsc, fft_event):
+    """Holds `dsc` until `fft_event` completes, releasing completed ones."""
+    complete = dpctl.event_status_type.complete
+    with _pending_descriptors_lock:
+        _pending_descriptors[:] = [
+            (d, ev)
+            for d, ev in _pending_descriptors
+            if ev.execution_status != complete
+        ]
+        _pending_descriptors.append((dsc, fft_event))
+
+
+@atexit.register
+def _release_pending_descriptors():
+    with _pending_descriptors_lock:
+        for _, ev in _pending_descriptors:
+            ev.wait()
+        _pending_descriptors.clear()
 
 
 def _check_norm(norm):
@@ -240,6 +269,7 @@ def _compute_result(dsc, a, out, forward, c2c, out_strides):
             dsc, a_usm, res_usm, forward, depends=dep_evs
         )
     _manager.add_event_pair(ht_fft_event, fft_event)
+    _keep_descriptor_alive(dsc, fft_event)
 
     if not isinstance(result, dpnp_array):
         return dpnp_array._create_from_usm_ndarray(result)

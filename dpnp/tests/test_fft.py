@@ -1,3 +1,5 @@
+import weakref
+
 import dpctl
 import numpy
 import pytest
@@ -974,3 +976,28 @@ class TestRfftn:
         expected = numpy.fft.irfftn(a)
         flag = True if numpy_version() < "2.0.0" else False
         assert_dtype_allclose(result, expected, check_only_type_kind=flag)
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_descriptor_outlives_its_fft(monkeypatch, in_place):
+    import dpnp.libtensor._fft_impl as fi
+
+    name = "_fft_in_place" if in_place else "_fft_out_of_place"
+    fft_fn = getattr(fi, name)
+    calls = []
+
+    def _fft(dsc, *args, **kwargs):
+        ht_ev, fft_ev = fft_fn(dsc, *args, **kwargs)
+        calls.append((weakref.ref(dsc), fft_ev))
+        return ht_ev, fft_ev
+
+    monkeypatch.setattr(fi, name, _fft)
+    a = dpnp.ones(64, dtype=dpnp.complex64)
+    dpnp.fft.fft(a, out=a if in_place else None)
+    dsc_ref, fft_ev = calls[0]
+    # the extension keeps only the arrays alive while the FFT runs
+    assert dsc_ref() is not None
+
+    fft_ev.wait()
+    dpnp.fft.fft(a)
+    assert dsc_ref() is None
