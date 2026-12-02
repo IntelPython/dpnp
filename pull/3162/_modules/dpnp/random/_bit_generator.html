@@ -1545,9 +1545,11 @@
 <span class="sd">    own block. Element ``i`` comes from the block ``i % ceil(n / 8)``, so the</span>
 <span class="sd">    values depend on the output size: a draw is not a prefix of a larger</span>
 <span class="sd">    one. For a given state, output size and data type, the raw bits and the</span>
-<span class="sd">    uniform floats are the same on every device, while the samplers built on</span>
-<span class="sd">    transcendental functions agree to a few ULP, or differ where a rejection</span>
-<span class="sd">    sampler then takes another candidate.</span>
+<span class="sd">    uniform floats are the same on every device. The samplers built on</span>
+<span class="sd">    transcendental functions agree to a few ULP where their formula is well</span>
+<span class="sd">    conditioned and more loosely where it isn't, and where a rejection</span>
+<span class="sd">    sampler takes another candidate on one device, the later values of that</span>
+<span class="sd">    work-item differ.</span>
 
 <span class="sd">    """</span>
 
@@ -1740,9 +1742,11 @@
 <span class="sd">    The streams of :meth:`jumped` do not reach these. The values therefore</span>
 <span class="sd">    depend on the output size, and are not the same as NumPy's. For a given</span>
 <span class="sd">    state, output size and data type, the raw bits and the uniform floats</span>
-<span class="sd">    are the same on every device, while the samplers built on</span>
-<span class="sd">    transcendental functions agree to a few ULP, or differ where a</span>
-<span class="sd">    rejection sampler then takes another candidate.</span>
+<span class="sd">    are the same on every device. The samplers built on transcendental</span>
+<span class="sd">    functions agree to a few ULP where their formula is well conditioned</span>
+<span class="sd">    and more loosely where it isn't, and where a rejection sampler takes</span>
+<span class="sd">    another candidate on one device, the later values of that work-item</span>
+<span class="sd">    differ.</span>
 
 <span class="sd">    """</span>
 
@@ -1982,9 +1986,11 @@
 <span class="sd">    work-item draws as many values as its rejection samplers need from its</span>
 <span class="sd">    own substream. The values therefore depend on the output size, and are</span>
 <span class="sd">    not the same as CuPy's. For a given state, output size and data type,</span>
-<span class="sd">    the raw bits and the uniform floats are the same on every device, while</span>
-<span class="sd">    the samplers built on transcendental functions agree to a few ULP, or</span>
-<span class="sd">    differ where a rejection sampler then takes another candidate.</span>
+<span class="sd">    the raw bits and the uniform floats are the same on every device. The</span>
+<span class="sd">    samplers built on transcendental functions agree to a few ULP where</span>
+<span class="sd">    their formula is well conditioned and more loosely where it isn't, and</span>
+<span class="sd">    where a rejection sampler takes another candidate on one device, the</span>
+<span class="sd">    later values of that work-item differ.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>

@@ -1185,8 +1185,9 @@ Scalars and parameters on the device don't wait.</p>
 <p>In single precision, the parameters are rounded to <code class="docutils literal notranslate"><span class="pre">float32</span></code>, so one
 above its range is inf, and one below its smallest normal value can be
 0. The samples can then be NaN, inf or 0 where NumPy's are finite. The
-positive host parameters of <code class="docutils literal notranslate"><span class="pre">beta</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">standard_t</span></code> and the
-<cite>mean</cite> of <code class="docutils literal notranslate"><span class="pre">wald</span></code> are raised to the smallest normal value instead.</p>
+positive host parameters of <code class="docutils literal notranslate"><span class="pre">beta</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">wald</span></code> are raised to
+the smallest normal value instead, and the <cite>df</cite> of <code class="docutils literal notranslate"><span class="pre">standard_t</span></code> to
+twice it.</p>
 </dd></dl>
 
 </section>
