@@ -685,6 +685,7 @@ class TestFloatMethods:
             ("standard_t", (1e-300,)),
             ("standard_t", (1e-45,)),
             ("wald", (1e-300, 1.0)),
+            ("wald", (1e-300, 1e-300)),
         ],
     )
     def test_tiny_params_float32(self, name, params):
