@@ -1,0 +1,30 @@
+name: Check agent guidance (dokimi)
+
+# Checks the commands, paths and targets named in every AGENTS.md against the tree, with
+# no model and no secrets. `repo validate` fails the job on a broken manifest; the `repo scan`
+# report goes to the job summary and does not fail it.
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  dokimi:
+    name: dokimi
+
+    permissions:
+      contents: read # needed to clone the repo
+
+    # One pin: the workflow installs the dokimi of its own commit. Bump it by hand (Dependabot skips dokimi)
+    uses: intel/dokimi/.github/workflows/repo-eval.yml@00a761c118c40cb92af62a419c9be6f528cd50d7 # main, 2026-12-02
+    with:
+      manifest: .github/dokimi/repo.yaml
