@@ -60,6 +60,8 @@ class linear_sequence_step_kernel;
 template <typename Ty, typename wTy>
 class linear_sequence_affine_kernel;
 template <typename Ty>
+class full_contig_kernel;
+template <typename Ty>
 class full_strided_kernel;
 template <typename Ty>
 class full_strided_1d_kernel;
@@ -250,6 +252,19 @@ sycl::event lin_space_affine_impl(sycl::queue &exec_q,
 
 /* ================ Full ================== */
 
+template <typename Ty>
+class ContigFullFunctor
+{
+private:
+    Ty *p = nullptr;
+    Ty fill_v;
+
+public:
+    ContigFullFunctor(Ty *p_, const Ty &fill_v_) : p(p_), fill_v(fill_v_) {}
+
+    void operator()(sycl::id<1> id) const { p[id.get(0)] = fill_v; }
+};
+
 /*!
  * @brief Function to submit kernel to fill given contiguous memory allocation
  * with specified value.
@@ -273,10 +288,18 @@ sycl::event full_contig_impl(sycl::queue &q,
                              const std::vector<sycl::event> &depends)
 {
     dpnp::tensor::type_utils::validate_type_for_device<dstTy>(q);
+    const bool is_cpu = q.get_device().is_cpu();
     sycl::event fill_ev = q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
         dstTy *p = reinterpret_cast<dstTy *>(dst_p);
-        cgh.fill<dstTy>(p, fill_v, nelems);
+        if (is_cpu) {
+            // the OpenCL CPU runtime runs cgh.fill several times slower
+            cgh.parallel_for<full_contig_kernel<dstTy>>(
+                sycl::range<1>{nelems}, ContigFullFunctor<dstTy>(p, fill_v));
+        }
+        else {
+            cgh.fill<dstTy>(p, fill_v, nelems);
+        }
     });
 
     return fill_ev;
