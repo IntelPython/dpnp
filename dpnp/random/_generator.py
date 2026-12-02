@@ -285,8 +285,9 @@ class Generator:
     In single precision, the parameters are rounded to ``float32``, so one
     above its range is inf, and one below its smallest normal value can be
     0. The samples can then be NaN, inf or 0 where NumPy's are finite. The
-    positive host parameters of ``beta``, ``f``, ``standard_t`` and
-    ``wald`` are raised to the smallest normal value instead.
+    positive host parameters of ``beta``, ``f`` and ``wald`` are raised to
+    the smallest normal value instead, and the `df` of ``standard_t`` to
+    twice it.
 
     """
 
