@@ -765,6 +765,7 @@ def test_setitem_scalar(dtype, usm_type):
         (slice(None), 1),
         slice(None, None, -1),
         (slice(None, None, -1), slice(None, None, 2)),
+        (slice(None, None, -1), slice(None, None, 4)),
     ],
     ids=[
         "ellipsis",
@@ -774,6 +775,7 @@ def test_setitem_scalar(dtype, usm_type):
         "column",
         "reversed",
         "reversed_step",
+        "reversed_nd",
     ],
 )
 def test_setitem_scalar_no_host_copy(dtype, key):
