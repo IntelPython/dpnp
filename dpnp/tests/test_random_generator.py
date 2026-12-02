@@ -686,6 +686,8 @@ class TestFloatMethods:
             ("standard_t", (1e-45,)),
             ("wald", (1e-300, 1.0)),
             ("wald", (1e-300, 1e-300)),
+            # not Python scalars, so not on the fast path
+            ("wald", (numpy.float64(1e-300), [1e-300])),
         ],
     )
     def test_tiny_params_float32(self, name, params):
