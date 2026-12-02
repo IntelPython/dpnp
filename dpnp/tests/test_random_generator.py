@@ -648,6 +648,29 @@ class TestFloatMethods:
             assert numpy.isnan(res).all()
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_edge_branches(self, dtype):
+        rng = default_rng(0)
+        res = rng.standard_gamma(0.0, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) == 0).all()
+        a = dpnp.asarray([0.0, -1.0], dtype=dtype)
+        assert dpnp.isnan(rng.beta(a, 1.0, size=(8, 2), dtype=dtype)).all()
+        res = rng.vonmises(0.0, numpy.nan, size=100, dtype=dtype)
+        assert dpnp.isnan(res).all()
+        for mu in (numpy.pi - 1e-4, -numpy.pi + 1e-4):
+            res = rng.vonmises(mu, 1e7, size=10**4, dtype=dtype)
+            assert (numpy.abs(dpnp.asnumpy(res)) <= numpy.pi).all()
+
+    @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
+    def test_beta_tiny_float64(self):
+        # the shortcut for tiny a and b in double precision
+        res = default_rng(0).beta(
+            1e-110, 1e-110, size=10**5, dtype=dpnp.float64
+        )
+        res = dpnp.asnumpy(res)
+        assert numpy.isin(res, (0.0, 1.0)).all()
+        assert abs(res.mean() - 0.5) < 0.01
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
         "a, b", [(1e-3, 1e-3), (0.01, 0.01), (0.3, 1e-4), (50.0, 0.01)]
     )
