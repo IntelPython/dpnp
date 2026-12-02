@@ -104,7 +104,9 @@ def _copy_from_numpy(np_ary, usm_type="device", sycl_queue=None):
 def _fill_from_numpy_scalar(dst, np_ary, depends):
     """
     Fills `dst` with the value of 0-d `np_ary`, cast as
-    `_copy_numpy_ndarray_into_usm_ndarray` would cast it.
+    `_copy_numpy_ndarray_into_usm_ndarray` would cast it, except that
+    float64 and complex128 values are rounded to float16 once, as NumPy
+    rounds them, where the copy kernel rounds them through float32.
     """
     copy_q = dst.sycl_queue
     if copy_q.sycl_device.has_aspect_fp64 is False:
