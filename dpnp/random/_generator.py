@@ -1678,6 +1678,11 @@ class Generator:
             raise ValueError("mode > right")
         if _both_given(fleft, fright) and xp.any(fleft == fright):
             raise ValueError("left == right")
+        # invalid for any mode, which NumPy reports as left > mode or
+        # mode > right
+        if fmode is None and _both_given(fleft, fright):
+            if xp.any(fleft > fright):
+                raise ValueError("left > right")
         return self._float_sample(
             ri._triangular, params, size, dtype, usm_type, "triangular"
         )
