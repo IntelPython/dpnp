@@ -789,11 +789,14 @@ def test_setitem_scalar_no_host_copy(dtype, key):
     assert np.array_equal(dpt.asnumpy(X), expected)
 
 
-# the copy kernel keeps the real part of complex values
+# the copy kernel keeps the real part of complex values and casts
+# out-of-range floats to inf without a warning
 @pytest.mark.parametrize(
     "val, dtype, expected",
     [
         (300, "i1", 44),
+        (1e300, "f4", np.inf),
+        (-1e300, "f2", -np.inf),
         (2.7, "i4", 2),
         (-2.7, "i4", -2),
         (1.5 - 2j, "f4", 1.5),
@@ -806,6 +809,7 @@ def test_setitem_scalar_no_host_copy(dtype, key):
 @pytest.mark.filterwarnings("error")
 def test_setitem_scalar_cast(val, dtype, expected):
     q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
     X = dpt.zeros((), dtype=dtype, sycl_queue=q)
 
     with no_host_copy():
