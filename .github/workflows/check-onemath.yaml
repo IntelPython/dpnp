@@ -94,6 +94,7 @@ jobs:
         with:
           name: ${{ env.environment-file-name }}-${{ env.python-label }}
           path: ${{ env.environment-file }}
+          retention-days: 7
 
   test_by_tag:
     name: Run tests with OneMath tag

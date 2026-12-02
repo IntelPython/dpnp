@@ -6,7 +6,9 @@ from numpy.testing import assert_array_equal, assert_raises
 import dpnp
 
 from .helper import (
+    generate_random_numpy_array,
     get_all_dtypes,
+    numpy_version,
 )
 
 
@@ -61,7 +63,7 @@ class TestDLPack:
         y5 = xp.diagonal(x).copy()
         assert_array_equal(y5, xp.from_dlpack(y5))
 
-    def test_device(self):
+    def test_dlpack_device(self):
         x = dpnp.arange(5)
         assert x.__dlpack_device__()[0] == dpnp.DLDeviceType.kDLOneAPI
         y = dpnp.from_dlpack(x)
@@ -73,6 +75,25 @@ class TestDLPack:
         x = dpnp.array(1.0)
         y = dpnp.from_dlpack(x)
         assert_array_equal(x, y)
+
+    @pytest.mark.skipif(
+        numpy_version() < "2.1.0", reason="needs device in numpy.from_dlpack"
+    )
+    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
+    def test_ndim0_host_round_trip(self, dt):
+        a = generate_random_numpy_array((), dt)
+        x = dpnp.array(a)
+
+        # the calls scikit-learn makes to move arrays to the host and back
+        y = numpy.from_dlpack(x, device="cpu")
+        assert isinstance(y, numpy.ndarray)
+        assert y.flags.writeable
+        assert_array_equal(y, a)
+
+        z = dpnp.from_dlpack(y, device=x.device)
+        assert isinstance(z, dpnp.ndarray)
+        assert z.sycl_queue == x.sycl_queue
+        assert_array_equal(z, x)
 
     def test_device(self):
         x = dpnp.arange(5)
