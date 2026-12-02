@@ -83,6 +83,7 @@ class TestSolveTriangular(unittest.TestCase):
     # `fill_diagonal` needs equal dimensions, and SciPy 1.18 solves a 1-D `b`
     # in place for each matrix, so the solutions of the batch are all equal
     # @pytest.mark.xfail(strict=True, reason="not implemented")
+    @testing.with_requires("scipy>=1.16")
     def test_solve_batchwise(self):
         if not self.lower or self.unit_diagonal or self.overwrite_b:
             pytest.xfail("the test fails with SciPy too")
