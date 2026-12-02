@@ -285,8 +285,8 @@ class Generator:
     In single precision, the parameters are rounded to ``float32``, so one
     above its range is inf, and one below its smallest normal value can be
     0. The samples can then be NaN, inf or 0 where NumPy's are finite. The
-    positive host parameters of ``beta``, ``f``, ``standard_t`` and the
-    `mean` of ``wald`` are raised to the smallest normal value instead.
+    positive host parameters of ``beta``, ``f``, ``standard_t`` and
+    ``wald`` are raised to the smallest normal value instead.
 
     """
 
@@ -1020,8 +1020,8 @@ class Generator:
         Limitations
         -----------
         `dtype` and `usm_type` are not in NumPy's signature. In single
-        precision, a positive `mean` on the host below the smallest normal
-        ``float32`` value is raised to it.
+        precision, positive `mean` and `scale` on the host below the smallest
+        normal ``float32`` value are raised to it.
 
         Examples
         --------
@@ -1034,7 +1034,10 @@ class Generator:
         """
         kernel_params = None
         if self._float_dtype(dtype, "wald") == numpy.float32:
-            kernel_params = (_raise_to_float32_tiny(mean), scale)
+            kernel_params = (
+                _raise_to_float32_tiny(mean),
+                _raise_to_float32_tiny(scale),
+            )
         return self._cont(
             ri._wald,
             "wald",
