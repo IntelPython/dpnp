@@ -394,9 +394,11 @@ class Philox4x3210(BitGenerator):
     own block. Element ``i`` comes from the block ``i % ceil(n / 8)``, so the
     values depend on the output size: a draw is not a prefix of a larger
     one. For a given state, output size and data type, the raw bits and the
-    uniform floats are the same on every device, while the samplers built on
-    transcendental functions agree to a few ULP, or differ where a rejection
-    sampler then takes another candidate.
+    uniform floats are the same on every device. The samplers built on
+    transcendental functions agree to a few ULP where their formula is well
+    conditioned and more loosely where it isn't, and where a rejection
+    sampler takes another candidate on one device, the later values of that
+    work-item differ.
 
     """
 
