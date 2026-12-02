@@ -108,10 +108,12 @@ def _fill_from_numpy_scalar(dst, np_ary, depends):
     """
     copy_q = dst.sycl_queue
     if copy_q.sycl_device.has_aspect_fp64 is False:
-        if np_ary.dtype.char == "d":
-            np_ary = np_ary.astype(np.float32)
-        elif np_ary.dtype.char == "D":
-            np_ary = np_ary.astype(np.complex64)
+        # out-of-range values become inf without a warning
+        with np.errstate(over="ignore"):
+            if np_ary.dtype.char == "d":
+                np_ary = np_ary.astype(np.float32)
+            elif np_ary.dtype.char == "D":
+                np_ary = np_ary.astype(np.complex64)
     dst_dt = dst.dtype
     if np_ary.dtype.kind == "c" and dst_dt.kind not in "bc":
         # the copy kernel keeps the real part, NumPy also warns
@@ -173,10 +175,12 @@ def _copy_from_numpy_into(dst, np_ary):
     copy_q = dst.sycl_queue
     if copy_q.sycl_device.has_aspect_fp64 is False:
         src_ary_dt_c = src_ary.dtype.char
-        if src_ary_dt_c == "d":
-            src_ary = src_ary.astype(np.float32)
-        elif src_ary_dt_c == "D":
-            src_ary = src_ary.astype(np.complex64)
+        # out-of-range values become inf without a warning
+        with np.errstate(over="ignore"):
+            if src_ary_dt_c == "d":
+                src_ary = src_ary.astype(np.float32)
+            elif src_ary_dt_c == "D":
+                src_ary = src_ary.astype(np.complex64)
     _manager = SequentialOrderManager[copy_q]
     dep_ev = _manager.submitted_events
     # synchronizing call
