@@ -2320,6 +2320,9 @@ def from_dlpack(x, /, *, device=None, copy=None):
 
     """
 
+    if isinstance(x, dpnp_array):
+        # dpnp.tensor orders the import after the work on the queue of `x`
+        x = x.get_array()
     result = dpt.from_dlpack(x, device=device, copy=copy)
     if isinstance(result, dpt.usm_ndarray):
         return dpnp_array._create_from_usm_ndarray(result)
