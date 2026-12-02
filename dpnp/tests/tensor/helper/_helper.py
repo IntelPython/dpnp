@@ -93,6 +93,17 @@ def skip_if_dtype_not_supported(dt, q_or_dev):
         )
 
 
+def queue_long_kernel(q):
+    """Submits matmuls to `q` that keep the device busy for a while, so that
+    work submitted next is still pending when the host reads the result."""
+    import dpnp.tensor as dpt
+
+    n = 1024
+    a = dpt.full((n, n), 1 / n, dtype="f4", sycl_queue=q)
+    for _ in range(4):
+        a = dpt.matmul(a, a)
+
+
 def _raise_on_host_copy(*args, **kwargs):
     raise AssertionError("synchronizing host copy was used")
 
