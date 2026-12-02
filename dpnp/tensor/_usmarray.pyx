@@ -36,6 +36,7 @@ import warnings
 import dpctl
 import dpctl.memory as dpmem
 import numpy as np
+from dpctl.utils import SequentialOrderManager
 
 from dpctl._backend cimport DPCTLSyclUSMRef
 from dpctl._sycl_device_factory cimport _cached_default_device
@@ -177,6 +178,11 @@ cdef object _as_zero_dim_ndarray(object usm_ary):
     view = host_buf.view(usm_ary.dtype)
     view = view.reshape(())
     return view
+
+
+cdef void _wait_for_submitted(c_dpctl.SyclQueue q) except *:
+    "Wait for the work that dpnp submitted to `q`, e.g. a scalar fill"
+    dpctl.SyclEvent.wait_for(SequentialOrderManager[q].submitted_events)
 
 
 cdef inline void _check_0d_scalar_conversion(object usm_ary) except *:
@@ -1180,6 +1186,8 @@ cdef class usm_ndarray:
             copy_buffer = type(self.usm_data)(
                 nbytes, queue=d.sycl_queue
             )
+            # the copy goes through the host without dependencies
+            _wait_for_submitted(self.sycl_queue)
             copy_buffer.copy_from_device(self.usm_data)
             res = usm_ndarray(
                 self.shape,
@@ -1390,6 +1398,8 @@ cdef class usm_ndarray:
                     copy_buffer = type(self.usm_data)(
                         nbytes, queue=self.sycl_queue
                     )
+                    # the copy is submitted without dependencies
+                    _wait_for_submitted(self.sycl_queue)
                     copy_buffer.copy_from_device(self.usm_data)
                     _copied_arr = usm_ndarray(
                         self.shape,

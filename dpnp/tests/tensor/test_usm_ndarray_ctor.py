@@ -44,6 +44,7 @@ from .elementwise.utils import _all_dtypes, _integral_dtypes, _real_fp_dtypes
 from .helper import (
     get_queue_or_skip,
     no_host_copy,
+    queue_long_kernel,
     skip_if_dtype_not_supported,
 )
 
@@ -1070,6 +1071,18 @@ def test_to_device_migration():
     assert X1.sycl_queue == q1
     assert X2.sycl_queue == q2
     assert X1.usm_data._pointer == X2.usm_data._pointer
+
+
+def test_to_device_other_context_waits_for_fill():
+    q = get_queue_or_skip()
+    q2 = dpctl.SyclQueue(dpctl.SyclContext([q.sycl_device]), q.sycl_device)
+    X = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    X[...] = 7
+
+    Y = X.to_device(q2)
+    assert Y.sycl_context != X.sycl_context
+    assert np.array_equal(dpt.asnumpy(Y), np.full(4, 7, dtype="i4"))
 
 
 def test_astype():

@@ -39,6 +39,7 @@ import dpnp.tensor._usmarray as dpt_arr
 
 from .helper import (
     get_queue_or_skip,
+    queue_long_kernel,
     skip_if_dtype_not_supported,
 )
 from .helper._dlpack_ctypes import (
@@ -500,6 +501,17 @@ def test_from_dlpack_kwargs():
 
     z = dpt.from_dlpack(x, device=x.sycl_device)
     assert z._pointer == x._pointer
+
+
+def test_from_dlpack_copy_waits_for_fill():
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 7
+
+    y = dpt.from_dlpack(x, copy=True)
+    assert x._pointer != y._pointer
+    assert np.array_equal(dpt.asnumpy(y), np.full(4, 7, dtype="i4"))
 
 
 def test_dlpack_deleters():
