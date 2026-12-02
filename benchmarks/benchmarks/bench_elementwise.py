@@ -175,7 +175,13 @@ class Binary(_Ufunc):
 class BinaryScalar(_Ufunc):
     """Binary ufuncs with a Python scalar operand, e.g. ``2 * x``."""
 
-    params = [_EXECUTOR_NAMES, ["add", "multiply"], _SIZES_1D, _FLOAT_DTYPES]
+    # the cost of the scalar itself shows most on small arrays
+    params = [
+        _EXECUTOR_NAMES,
+        ["add", "multiply"],
+        [2**4, *_SIZES_1D],
+        _FLOAT_DTYPES,
+    ]
 
     def setup(self, executor, ufunc, size, dtype):
         super().setup(executor, ufunc, size, dtype)
