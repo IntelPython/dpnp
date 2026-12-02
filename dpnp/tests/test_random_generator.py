@@ -1186,6 +1186,12 @@ class TestChecks:
             lambda: default_rng(0).triangular(*dp_args),
         )
 
+    def test_triangular_left_above_right_device_mode(self):
+        # invalid for any mode, so the host values are enough to reject it
+        mode = dpnp.asarray(1.0)
+        with pytest.raises(ValueError, match="left > right"):
+            default_rng(0).triangular(3.0, mode, 0.0)
+
     @pytest.mark.parametrize(
         "name, args",
         [
