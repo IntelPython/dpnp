@@ -382,7 +382,22 @@ def test_from_dlpack_0d_view_is_writable():
 
     y = dpt.from_dlpack(x)
     y[...] = 7
+    # reading through x waits only for the queue of x
+    y.sycl_queue.wait()
     assert int(x) == 7
+
+
+def test_from_dlpack_orders_import_after_exporter():
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 5
+
+    y = dpt.from_dlpack(x)
+    assert y.sycl_queue != x.sycl_queue
+    y[...] = 7
+    y.sycl_queue.wait()
+    assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
 
 
 @pytest.mark.parametrize(
