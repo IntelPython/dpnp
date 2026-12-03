@@ -7,6 +7,6 @@ dependencies:
   - ninja
   - numpy
   - setuptools
-  # TODO: lift the cap when the build moves to scikit-build-core; 1.0 dropped the classic backend
+  # TODO: lift the cap when the build moves to scikit-build-core (https://github.com/IntelPython/dpnp/issues/3222); 1.0 dropped the classic backend
   - scikit-build<1.0
   - versioneer
