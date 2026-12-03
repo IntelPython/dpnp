@@ -1,6 +1,13 @@
+import weakref
+
 import dpctl
 import numpy
 import pytest
+from dpctl._sycl_queue import (
+    _drain_deferred_releases,
+    _start_deferred_release_watcher,
+    _stop_deferred_release_watcher,
+)
 from numpy.testing import assert_raises
 
 import dpnp
@@ -974,3 +981,37 @@ class TestRfftn:
         expected = numpy.fft.irfftn(a)
         flag = True if numpy_version() < "2.0.0" else False
         assert_dtype_allclose(result, expected, check_only_type_kind=flag)
+
+
+@pytest.fixture
+def stopped_release_watcher():
+    """Leaves dpctl's deferred releases to the test rather than to its thread."""
+    _stop_deferred_release_watcher()
+    yield
+    _start_deferred_release_watcher()
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_descriptor_outlives_its_fft(
+    monkeypatch, stopped_release_watcher, in_place
+):
+    import dpnp.libtensor._fft_impl as fi
+
+    name = "_fft_in_place" if in_place else "_fft_out_of_place"
+    fft_fn = getattr(fi, name)
+    calls = []
+
+    def _fft(dsc, *args, **kwargs):
+        ht_ev, fft_ev = fft_fn(dsc, *args, **kwargs)
+        calls.append((weakref.ref(dsc), ht_ev))
+        return ht_ev, fft_ev
+
+    monkeypatch.setattr(fi, name, _fft)
+    a = dpnp.ones(64, dtype=dpnp.complex64)
+    dpnp.fft.fft(a, out=a if in_place else None)
+    dsc_ref, ht_ev = calls[0]
+    assert dsc_ref() is not None
+
+    ht_ev.wait()
+    _drain_deferred_releases()
+    assert dsc_ref() is None
