@@ -1,9 +1,9 @@
 """oneMKL VM calls in the VM extension must release the GIL.
 
 On a CPU device oneMKL VM waits on the dependent events and computes on the
-calling thread. On an in-order queue those events are ordered after the host
-tasks dpnp submits to keep arguments alive, and these host tasks acquire the
-GIL, so a VM call holding the GIL never returns.
+calling thread. On an in-order queue those events are ordered after the work
+dpnp submits to keep arguments alive, so if that work needed the GIL, a VM call
+holding it would never return.
 """
 
 import subprocess
@@ -15,7 +15,7 @@ import pytest
 import dpnp.libtensor._vm_impl as vmi
 
 # Prints "novm" if oneMKL VM is not used for the subtraction, or "ok".
-_VM_AFTER_HOST_TASKS = """
+_VM_AFTER_KEEP_ARGS_ALIVE = """
 import dpctl, dpnp
 import dpnp.libtensor._vm_impl as vmi
 q = dpctl.SyclQueue("cpu", property="in_order")
@@ -26,7 +26,7 @@ if not vmi._mkl_sub_to_call(q, a.get_array(), b.get_array(), out.get_array()):
     print("novm")
     raise SystemExit
 for _ in range(100):
-    xs = xp[dpnp.argsort(xp)]  # submits host tasks keeping arguments alive
+    xs = xp[dpnp.argsort(xp)]  # keeps arguments alive
     xs[-1:] - xs[:1]
 q.wait()
 print("ok")
@@ -47,10 +47,10 @@ def _cpu_device_with_fp64():
     _cpu_device_with_fp64() is None,
     reason="requires a CPU device with fp64 support",
 )
-def test_in_order_queue_after_host_tasks():
+def test_in_order_queue_after_keep_args_alive():
     try:
         res = subprocess.run(
-            [sys.executable, "-c", _VM_AFTER_HOST_TASKS],
+            [sys.executable, "-c", _VM_AFTER_KEEP_ARGS_ALIVE],
             capture_output=True,
             text=True,
             timeout=_TIMEOUT,
@@ -58,7 +58,8 @@ def test_in_order_queue_after_host_tasks():
     except subprocess.TimeoutExpired:
         pytest.fail(
             f"no progress in {_TIMEOUT}s: a oneMKL VM call holds the GIL "
-            "while waiting on events behind host tasks. It needs "
+            "while waiting on events behind work keeping arguments alive. "
+            "It needs "
             "py::gil_scoped_release."
         )
     assert res.returncode == 0, res.stderr
