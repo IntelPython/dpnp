@@ -250,7 +250,8 @@ class BitGenerator:
             result_usm,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
         return result
 
     def random_raw(self, size=None, output=True, *, usm_type=None):

@@ -3096,7 +3096,8 @@ def interp(x, xp, fp, left=None, right=None, period=None):
         exec_q,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(mem_ev, ht_ev)
+    _manager.add_cleanup_event(mem_ev)
+    _manager.add_event(ht_ev)
 
     return output
 
@@ -3754,7 +3755,8 @@ def nan_to_num(x, copy=True, nan=0.0, posinf=None, neginf=None):
             depends=_manager.submitted_events,
         )
 
-        _manager.add_event_pair(h_ev, comp_ev)
+        _manager.add_cleanup_event(h_ev)
+        _manager.add_event(comp_ev)
 
         return dpnp.get_result_array(out)
 

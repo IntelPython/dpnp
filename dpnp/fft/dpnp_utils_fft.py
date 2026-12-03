@@ -239,7 +239,8 @@ def _compute_result(dsc, a, out, forward, c2c, out_strides):
         ht_fft_event, fft_event = fi._fft_out_of_place(
             dsc, a_usm, res_usm, forward, depends=dep_evs
         )
-    _manager.add_event_pair(ht_fft_event, fft_event)
+    _manager.add_cleanup_event(ht_fft_event)
+    _manager.add_event(fft_event)
 
     if not isinstance(result, dpnp_array):
         return dpnp_array._create_from_usm_ndarray(result)
@@ -553,7 +554,8 @@ def _truncate_or_pad(a, shape, axes):
                 sycl_queue=exec_q,
                 depends=dep_evs,
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             a = z
 
     return a
@@ -797,10 +799,12 @@ def dpnp_fillfreq(a, m, n, val):
 
     # it's assumed there are no dependent events to populate the array
     ht_lin_ev, lin_ev = ti._linspace_step(0, 1, a[:m].get_array(), exec_q)
-    _manager.add_event_pair(ht_lin_ev, lin_ev)
+    _manager.add_cleanup_event(ht_lin_ev)
+    _manager.add_event(lin_ev)
 
     ht_lin_ev, lin_ev = ti._linspace_step(m - n, 1, a[m:].get_array(), exec_q)
-    _manager.add_event_pair(ht_lin_ev, lin_ev)
+    _manager.add_cleanup_event(ht_lin_ev)
+    _manager.add_event(lin_ev)
     return a * val
 
 

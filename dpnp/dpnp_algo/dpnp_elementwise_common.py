@@ -493,7 +493,8 @@ class DPNPUnaryTwoOutputsFunc(UnaryElementwiseFunc):
             ht_copy_ev, copy_ev = dti._copy_usm_ndarray_into_usm_ndarray(
                 src=x, dst=buf, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
 
             x = buf
             dep_evs = copy_ev
@@ -515,7 +516,8 @@ class DPNPUnaryTwoOutputsFunc(UnaryElementwiseFunc):
             sycl_queue=exec_q,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_unary_ev, unary_ev)
+        _manager.add_cleanup_event(ht_unary_ev)
+        _manager.add_event(unary_ev)
 
         for i in range(self.nout):
             orig_res, res = orig_out[i], out[i]
@@ -527,7 +529,8 @@ class DPNPUnaryTwoOutputsFunc(UnaryElementwiseFunc):
                     sycl_queue=exec_q,
                     depends=[unary_ev],
                 )
-                _manager.add_event_pair(ht_copy_ev, copy_ev)
+                _manager.add_cleanup_event(ht_copy_ev)
+                _manager.add_event(copy_ev)
                 res = out[i] = orig_res
 
             if not isinstance(res, dpnp_array):
@@ -1212,7 +1215,8 @@ class DPNPBinaryTwoOutputsFunc(BinaryElementwiseFunc):
                 ht_copy_ev, copy_ev = dti._copy_usm_ndarray_into_usm_ndarray(
                     src=x, dst=buf, sycl_queue=exec_q, depends=dep_evs
                 )
-                _manager.add_event_pair(ht_copy_ev, copy_ev)
+                _manager.add_cleanup_event(ht_copy_ev)
+                _manager.add_event(copy_ev)
 
                 arrs[i] = buf
             x1, x2 = arrs
@@ -1249,7 +1253,8 @@ class DPNPBinaryTwoOutputsFunc(BinaryElementwiseFunc):
             sycl_queue=exec_q,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_binary_ev, binary_ev)
+        _manager.add_cleanup_event(ht_binary_ev)
+        _manager.add_event(binary_ev)
 
         for i in range(self.nout):
             orig_res, res = orig_out[i], out[i]
@@ -1261,7 +1266,8 @@ class DPNPBinaryTwoOutputsFunc(BinaryElementwiseFunc):
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_ev, copy_ev)
+                _manager.add_cleanup_event(ht_copy_ev)
+                _manager.add_event(copy_ev)
                 res = out[i] = orig_res
 
             if not isinstance(res, dpnp_array):

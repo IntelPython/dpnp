@@ -305,7 +305,8 @@ def _asarray_from_usm_ndarray(
         hev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=usm_ndary, dst=res, sycl_queue=eq, depends=dep_evs
         )
-        _manager.add_event_pair(hev, cpy_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cpy_ev)
     else:
         tmp = dpt.asnumpy(usm_ndary)
         res[...] = tmp
@@ -398,7 +399,8 @@ def _device_copy_walker(seq_o, res, _manager):
         ht_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=seq_o, dst=res, sycl_queue=exec_q, depends=deps
         )
-        _manager.add_event_pair(ht_ev, cpy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(cpy_ev)
         return
     if hasattr(seq_o, "__usm_ndarray__"):
         usm_arr = seq_o.__usm_ndarray__
@@ -412,7 +414,8 @@ def _device_copy_walker(seq_o, res, _manager):
         ht_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=usm_ar, dst=res, sycl_queue=exec_q, depends=deps
         )
-        _manager.add_event_pair(ht_ev, cpy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(cpy_ev)
         return
     if isinstance(seq_o, (list, tuple)):
         for i, el in enumerate(seq_o):
@@ -657,7 +660,8 @@ def arange(
     _manager = SequentialOrderManager[sycl_queue]
     # populating newly allocated array, no task dependencies
     hev, lin_ev = ti._linspace_step(_start, _step, res, sycl_queue)
-    _manager.add_event_pair(hev, lin_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(lin_ev)
     if is_bool:
         res_out = dpt.usm_ndarray(
             (sh,),
@@ -669,7 +673,8 @@ def arange(
         hev_cpy, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=res, dst=res_out, sycl_queue=sycl_queue, depends=[lin_ev]
         )
-        _manager.add_event_pair(hev_cpy, cpy_ev)
+        _manager.add_cleanup_event(hev_cpy)
+        _manager.add_event(cpy_ev)
         return res_out
     return res
 
@@ -1109,7 +1114,8 @@ def eye(
     if n_rows != 0 and n_cols != 0:
         _manager = SequentialOrderManager[sycl_queue]
         hev, eye_ev = ti._eye(k, dst=res, sycl_queue=sycl_queue)
-        _manager.add_event_pair(hev, eye_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(eye_ev)
     return res
 
 
@@ -1215,7 +1221,8 @@ def full(
     _manager = SequentialOrderManager[sycl_queue]
     # populating new allocation, no dependent events
     hev, full_ev = ti._full_usm_ndarray(fill_value, res, sycl_queue)
-    _manager.add_event_pair(hev, full_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(full_ev)
     return res
 
 
@@ -1311,7 +1318,8 @@ def full_like(
             hev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=X, dst=res, sycl_queue=sycl_queue, depends=dep_evs
             )
-            _manager.add_event_pair(hev, copy_ev)
+            _manager.add_cleanup_event(hev)
+            _manager.add_event(copy_ev)
             return res
         else:
             _validate_fill_value(fill_value)
@@ -1322,7 +1330,8 @@ def full_like(
         _manager = SequentialOrderManager[sycl_queue]
         # populating new allocation, no dependent events
         hev, full_ev = ti._full_usm_ndarray(fill_value, res, sycl_queue)
-        _manager.add_event_pair(hev, full_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(full_ev)
         return res
     else:
         return full(
@@ -1434,7 +1443,8 @@ def linspace(
     hev, la_ev = ti._linspace_affine(
         start, stop, dst=res, include_endpoint=endpoint, sycl_queue=sycl_queue
     )
-    _manager.add_event_pair(hev, la_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(la_ev)
 
     return res if int_dt is None else dpt.astype(res, int_dt)
 
@@ -1578,7 +1588,8 @@ def ones(
     _manager = SequentialOrderManager[sycl_queue]
     # populating new allocation, no dependent events
     hev, full_ev = ti._full_usm_ndarray(1, res, sycl_queue)
-    _manager.add_event_pair(hev, full_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(full_ev)
     return res
 
 
@@ -1649,7 +1660,8 @@ def ones_like(
         _manager = SequentialOrderManager[sycl_queue]
         # populating new allocation, no dependent events
         hev, full_ev = ti._full_usm_ndarray(1, res, sycl_queue)
-        _manager.add_event_pair(hev, full_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(full_ev)
         return res
     else:
         sh = x.shape
@@ -1714,7 +1726,8 @@ def tril(x, /, *, k=0):
         hev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x, dst=res, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, cpy_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cpy_ev)
     elif k < -shape[nd - 2]:
         res = dpt.zeros(
             x.shape,
@@ -1736,7 +1749,8 @@ def tril(x, /, *, k=0):
         hev, tril_ev = ti._tril(
             src=x, dst=res, k=k, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, tril_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(tril_ev)
 
     return res
 
@@ -1800,7 +1814,8 @@ def triu(x, /, *, k=0):
         hev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x, dst=res, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, cpy_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cpy_ev)
     else:
         res = dpt.empty(
             x.shape,
@@ -1814,7 +1829,8 @@ def triu(x, /, *, k=0):
         hev, triu_ev = ti._triu(
             src=x, dst=res, k=k, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, triu_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(triu_ev)
 
     return res
 
@@ -1883,7 +1899,8 @@ def zeros(
     _manager = SequentialOrderManager[sycl_queue]
     # populating new allocation, no dependent events
     hev, zeros_ev = ti._zeros_usm_ndarray(res, sycl_queue)
-    _manager.add_event_pair(hev, zeros_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(zeros_ev)
 
     return res
 
@@ -1957,7 +1974,8 @@ def zeros_like(
         _manager = SequentialOrderManager[sycl_queue]
         # populating new allocation, no dependent events
         hev, full_ev = ti._full_usm_ndarray(0, res, sycl_queue)
-        _manager.add_event_pair(hev, full_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(full_ev)
         return res
     else:
         _ensure_native_dtype_device_support(dtype, sycl_queue.sycl_device)

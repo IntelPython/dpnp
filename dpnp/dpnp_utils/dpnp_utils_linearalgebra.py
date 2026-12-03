@@ -136,7 +136,8 @@ def _copy_array(x, copy_flag=False, dtype=None, order="C"):
             sycl_queue=exec_q,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         return x_copy
     return x
 
@@ -276,7 +277,8 @@ def _gemm_batch_matmul(exec_q, x1, x2, res):
             res_usm,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, blas_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(blas_ev)
 
     _, res_is_c_contig, res_is_f_contig = _define_contig_flag(res)
     if row_major:
@@ -320,7 +322,8 @@ def _gemm_matmul(exec_q, x1, x2, res):
         dpnp.get_usm_ndarray(res),
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, gemm_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(gemm_ev)
 
     if row_major:
         if res.flags.f_contiguous:
@@ -783,7 +786,8 @@ def dpnp_dot(a, b, /, out=None, *, casting="same_kind", conjugate=False):
             dpnp.get_usm_ndarray(result),
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, dot_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(dot_ev)
     else:
         # oneapi::mkl::blas::dot does not support integer dtypes,
         # so using dpnp.tensor.vecdot instead
@@ -1067,7 +1071,8 @@ def dpnp_multiplication(
                         trans_op=1 if transpose else 0,
                         depends=_manager.submitted_events,
                     )
-                    _manager.add_event_pair(ht_ev, gemv_ev)
+                    _manager.add_cleanup_event(ht_ev)
+                    _manager.add_event(gemv_ev)
                 elif call_flag == "syrk":
                     _manager = dpu.SequentialOrderManager[exec_q]
                     ht_ev, gemv_ev = bi._syrk(
@@ -1076,7 +1081,8 @@ def dpnp_multiplication(
                         dpnp.get_usm_ndarray(result),
                         depends=_manager.submitted_events,
                     )
-                    _manager.add_event_pair(ht_ev, gemv_ev)
+                    _manager.add_cleanup_event(ht_ev)
+                    _manager.add_event(gemv_ev)
                 elif call_flag == "gemm":
                     result = _gemm_matmul(exec_q, x1, x2, result)
                 else:

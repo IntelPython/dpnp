@@ -177,7 +177,8 @@ def _batched_lu_factor_scipy(a, res_type):  # pylint: disable=too-many-locals
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     ipiv_h = dpnp.empty(
         (batch_size, k),
@@ -207,7 +208,8 @@ def _batched_lu_factor_scipy(a, res_type):  # pylint: disable=too-many-locals
             batch_size,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, getrf_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(getrf_ev)
 
         if any(dev_info_h):
             diag_nums = ", ".join(str(v) for v in dev_info_h if v > 0)
@@ -229,7 +231,8 @@ def _batched_lu_factor_scipy(a, res_type):  # pylint: disable=too-many-locals
                 dev_info_vecs[i],
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_ev, getrf_ev)
+            _manager.add_cleanup_event(ht_ev)
+            _manager.add_event(getrf_ev)
 
         diag_nums = ", ".join(
             str(v) for info in dev_info_vecs for v in info if v > 0
@@ -308,7 +311,8 @@ def _batched_lu_solve(lu, piv, b, res_type, trans=0):
         sycl_queue=lu.sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, lu_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(lu_copy_ev)
 
     # oneMKL LAPACK getrs_batch overwrites `b` and assumes fortran-like array
     # as input
@@ -319,7 +323,8 @@ def _batched_lu_solve(lu, piv, b, res_type, trans=0):
         sycl_queue=b.sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, b_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(b_copy_ev)
     dep_evs = [lu_copy_ev, b_copy_ev]
 
     lu_stride = n * n
@@ -345,7 +350,8 @@ def _batched_lu_solve(lu, piv, b, res_type, trans=0):
         batch_size,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, getrs_batch_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getrs_batch_ev)
 
     # Restore original shape: move batch axis back and reshape
     b_h = dpnp.moveaxis(b_h, -1, 0).reshape(b_orig_shape)
@@ -532,7 +538,8 @@ def _potrs(c_f, b_f, uplo, exec_q):
         uplo,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, potrs_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(potrs_ev)
 
 
 def _trsm(a_f, b_f, uplo, trans_op, unit_diagonal, exec_q):
@@ -554,7 +561,8 @@ def _trsm(a_f, b_f, uplo, trans_op, unit_diagonal, exec_q):
         unit_diag=unit_diagonal,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, trsm_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(trsm_ev)
 
 
 def _tri_trans_op(trans, flipped):
@@ -585,7 +593,8 @@ def _copy_rhs(src, dst, conj, exec_q):
         sycl_queue=exec_q,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     if conj and dpnp.iscomplexobj(src):
         dpnp.conj(dst, out=dst)
@@ -771,7 +780,8 @@ def dpnp_cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
             sycl_queue=a_sycl_queue,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         dep_ev = [copy_ev]
 
     # oneMKL is column-major and sees a C-contiguous `c` transposed,
@@ -802,7 +812,8 @@ def dpnp_cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
             batch_size,
             depends=dep_ev,
         )
-    _manager.add_event_pair(ht_ev, potrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(potrf_ev)
 
     return c, lower
 
@@ -906,7 +917,8 @@ def dpnp_lu_factor(a, overwrite_a=False, check_finite=True):
             sycl_queue=a_sycl_queue,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, dep_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(dep_ev)
         dep_ev = [dep_ev]
     else:
         # input is suitable for in-place modification
@@ -933,7 +945,8 @@ def dpnp_lu_factor(a, overwrite_a=False, check_finite=True):
         dev_info_h,
         depends=dep_ev,
     )
-    _manager.add_event_pair(ht_ev, getrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getrf_ev)
 
     if any(dev_info_h):
         diag_nums = ", ".join(str(v) for v in dev_info_h if v > 0)
@@ -1159,7 +1172,8 @@ def dpnp_lu_solve(lu, piv, b, trans=0, overwrite_b=False, check_finite=True):
         sycl_queue=lu.sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, lu_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(lu_copy_ev)
 
     # SciPy-compatible behavior
     # Copy is required if:
@@ -1177,7 +1191,8 @@ def dpnp_lu_solve(lu, piv, b, trans=0, overwrite_b=False, check_finite=True):
             sycl_queue=b.sycl_queue,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, b_copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(b_copy_ev)
         dep_evs = [lu_copy_ev, b_copy_ev]
     else:
         # input is suitable for in-place modification
@@ -1197,7 +1212,8 @@ def dpnp_lu_solve(lu, piv, b, trans=0, overwrite_b=False, check_finite=True):
         trans_mkl,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, getrs_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getrs_ev)
 
     return b_h
 
