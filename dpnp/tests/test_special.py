@@ -9,6 +9,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_complex_dtypes,
+    has_support_aspect64,
 )
 from .third_party.cupy.testing import installed, with_requires
 
@@ -126,9 +127,18 @@ class TestConsistency:
             data=dpnp.linspace(-1, 1, 101),
         )
 
+    def test_ndtri(self, inverse):
+        self._check_variant_func(
+            inverse,
+            dpnp.scipy.special.ndtri,
+            lambda z: -numpy.sqrt(2) * dpnp.scipy.special.erfcinv(2 * z),
+            rtol=10 * self.tol,
+            data=dpnp.linspace(0, 1, 101),
+        )
+
 
 @with_requires("scipy")
-@pytest.mark.parametrize("func", ["erfinv", "erfcinv"])
+@pytest.mark.parametrize("func", ["erfinv", "erfcinv", "ndtri"])
 class TestInverse:
 
     @pytest.mark.parametrize(
@@ -173,3 +183,51 @@ class TestInverse:
         x = dpnp.empty(5, dtype=dt)
         with pytest.raises(ValueError):
             getattr(dpnp.scipy.special, func)(x)
+
+    def test_nan_inf(self, func):
+        import scipy.special
+
+        a = numpy.array([numpy.nan, -numpy.inf, numpy.inf])
+        ia = dpnp.array(a)
+
+        result = getattr(dpnp.scipy.special, func)(ia)
+        expected = getattr(scipy.special, func)(a)
+        assert_allclose(result, expected)
+
+
+@with_requires("scipy")
+class TestNdtri:
+    tol = 100 * dpnp.finfo(dpnp.default_float_type()).eps
+
+    @pytest.mark.skipif(
+        not has_support_aspect64(), reason="1e-300 and 1 - 1e-12 need fp64"
+    )
+    def test_tails(self):
+        import scipy.special
+
+        # 1e-300 and 1 - 1e-12 are only resolved by the tail expansions
+        a = numpy.array([1e-300, 1e-100, 1e-16, 1e-8, 1 - 1e-8, 1 - 1e-12])
+        ia = dpnp.array(a)
+
+        result = dpnp.scipy.special.ndtri(ia)
+        expected = scipy.special.ndtri(a)
+        assert_dtype_allclose(result, expected)
+
+    def test_symmetry(self):
+        a = dpnp.linspace(0.01, 0.49, 25)
+        result = dpnp.scipy.special.ndtri(1 - a)
+        expected = -dpnp.scipy.special.ndtri(a)
+        assert_allclose(result, expected, rtol=self.tol)
+
+    def test_inverse_of_cdf(self):
+        x = dpnp.linspace(-4, 4, 33)
+        p = 0.5 * (1 + dpnp.scipy.special.erf(x / numpy.sqrt(2)))
+        result = dpnp.scipy.special.ndtri(p)
+        assert_allclose(result, x, rtol=self.tol, atol=self.tol)
+
+    def test_out(self):
+        a = dpnp.linspace(0.1, 0.9, 5)
+        out = dpnp.empty_like(a)
+        result = dpnp.scipy.special.ndtri(a, out=out)
+        assert result is out
+        assert_allclose(out, dpnp.scipy.special.ndtri(a))

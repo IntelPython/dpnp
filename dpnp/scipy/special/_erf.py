@@ -343,3 +343,67 @@ erfcinv = DPNPErf(
     mkl_fn_to_call="_mkl_erf_to_call",
     mkl_impl_fn="_erfcinv",
 )
+
+_NDTRI_DOCSTRING = r"""
+Calculates the inverse of the standard normal cumulative distribution function
+of a given input array.
+
+It is the quantile function of the standard normal distribution, also known as
+the probit function.
+
+For full documentation refer to :obj:`scipy.special.ndtri`.
+
+Parameters
+----------
+x : {dpnp.ndarray, usm_ndarray}
+    Input array, expected to have a real-valued floating-point data type.
+    Domain: [0, 1].
+out : {None, dpnp.ndarray, usm_ndarray, tuple of ndarray}, optional
+    Optional output array for the function values.
+    A tuple (possible only as a keyword argument) must have length equal to the
+    number of outputs.
+
+    Default: ``None``.
+
+Returns
+-------
+out : dpnp.ndarray
+    The values of the inverse of the standard normal cumulative distribution
+    function at the given points `x`.
+
+See Also
+--------
+:obj:`dpnp.scipy.special.erf` : Gauss error function.
+:obj:`dpnp.scipy.special.erfinv` : Inverse of the error function.
+:obj:`dpnp.scipy.special.erfcinv` : Inverse of the complementary error function.
+
+Notes
+-----
+It is related to the inverse of the complementary error function by
+
+.. math::
+    \operatorname{ndtri}(x) = -\sqrt{2} \,
+    \operatorname{erfcinv}(2x)
+
+Examples
+--------
+>>> import dpnp as np
+>>> x = np.linspace(0.0, 1.0, num=5)
+>>> y = np.scipy.special.ndtri(x)
+>>> y
+array([       -inf, -0.67448975,  0.        ,  0.67448975,         inf])
+
+Verify that the standard normal cumulative distribution function of ``y`` is
+``x``:
+
+>>> 0.5 * (1 + np.scipy.special.erf(y / np.sqrt(2)))
+array([0.  , 0.25, 0.5 , 0.75, 1.  ])
+
+"""
+
+ndtri = DPNPErf(
+    "ndtri",
+    ti._erf_result_type,
+    ti._ndtri,
+    _NDTRI_DOCSTRING,
+)
