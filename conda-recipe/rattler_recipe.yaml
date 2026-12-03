@@ -46,7 +46,8 @@ requirements:
     - if: not win
       then: ninja>=1.11.1
     - numpy
-    - scikit-build>=0.18.1
+    # TODO: lift the cap when the build moves to scikit-build-core; 1.0 dropped the classic backend
+    - scikit-build>=0.18.1,<1.0
     - setuptools>=79.0.1
     - wheel>=0.45.1
     - versioneer ==0.29

@@ -39,7 +39,8 @@ requirements:
     - setuptools >=79.0.1
     - wheel >=0.45.1
     - python-build >=1.2.2
-    - scikit-build >=0.18.1
+    # TODO: lift the cap when the build moves to scikit-build-core; 1.0 dropped the classic backend
+    - scikit-build >=0.18.1,<1.0
     - cython >=3.1.0
     - numpy >=1.26.0
     - versioneer ==0.29
