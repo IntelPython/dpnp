@@ -86,7 +86,8 @@ def _call_window_kernel(
             dpnp.get_usm_ndarray(result),
         )
 
-    _manager.add_event_pair(ht_ev, win_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(win_ev)
 
     return result
 

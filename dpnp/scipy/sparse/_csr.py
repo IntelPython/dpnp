@@ -642,7 +642,8 @@ class csr_matrix(SparseABC):  # pylint: disable=too-many-public-methods
             _manager.submitted_events,
         )
 
-        _manager.add_event_pair(ev, ev)
+        _manager.add_cleanup_event(ev)
+        _manager.add_event(ev)
 
         self._spmv_si = _si
         self._spmv_handle = handle
@@ -720,7 +721,8 @@ class csr_matrix(SparseABC):  # pylint: disable=too-many-public-methods
             ncols,
             _manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, comp_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(comp_ev)
         return y
 
     def __matmul__(self, x):
@@ -741,7 +743,8 @@ class csr_matrix(SparseABC):  # pylint: disable=too-many-public-methods
             release_ev = _si._sparse_gemv_release(
                 exec_q, handle, _manager.submitted_events
             )
-            _manager.add_event_pair(release_ev, release_ev)
+            _manager.add_cleanup_event(release_ev)
+            _manager.add_event(release_ev)
             release_ev.wait()
         except Exception:  # pylint: disable=broad-exception-caught
             pass

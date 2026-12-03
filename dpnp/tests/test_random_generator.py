@@ -323,7 +323,8 @@ class TestPhilox4x3210:
         ht_ev, ev = ri._normal(
             q, engine, [1], 0, 0, [x, 1.0], x, depends=_manager.submitted_events
         )
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
         assert dpnp.isfinite(dpnp.asarray(x)).all()
 
     @pytest.mark.parametrize("param_size", [0, 2, 4])

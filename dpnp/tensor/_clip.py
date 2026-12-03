@@ -209,7 +209,8 @@ def _clip_none(x, val, out, order, _binary_fn):
         ht_binary_ev, binary_ev = _binary_fn(
             src1=x, src2=val_ary, dst=out, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_binary_ev, binary_ev)
+        _manager.add_cleanup_event(ht_binary_ev)
+        _manager.add_event(binary_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -218,7 +219,8 @@ def _clip_none(x, val, out, order, _binary_fn):
                 sycl_queue=exec_q,
                 depends=[binary_ev],
             )
-            _manager.add_event_pair(ht_copy_out_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_out_ev)
+            _manager.add_event(copy_ev)
             out = orig_out
         return out
     else:
@@ -231,7 +233,8 @@ def _clip_none(x, val, out, order, _binary_fn):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=val_ary, dst=buf, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_pair_orderK(
@@ -256,7 +259,8 @@ def _clip_none(x, val, out, order, _binary_fn):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_binary_ev, binary_ev)
+        _manager.add_cleanup_event(ht_binary_ev)
+        _manager.add_event(binary_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -265,7 +269,8 @@ def _clip_none(x, val, out, order, _binary_fn):
                 sycl_queue=exec_q,
                 depends=[binary_ev],
             )
-            _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+            _manager.add_cleanup_event(ht_copy_out_ev)
+            _manager.add_event(cpy_ev)
             out = orig_out
         return out
 
@@ -360,7 +365,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x, dst=out, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -369,7 +375,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_copy_ev, cpy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(cpy_ev)
             out = orig_out
         return out
     elif max is None:
@@ -585,7 +592,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                 sycl_queue=exec_q,
                 depends=dep_ev,
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -594,7 +602,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
 
@@ -608,7 +617,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
             ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=a_max, dst=buf2, sycl_queue=exec_q, depends=dep_ev
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             if out is None:
                 if order == "K":
                     out = _empty_like_triple_orderK(
@@ -641,7 +651,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -650,7 +661,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
 
@@ -664,7 +676,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
             ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=a_min, dst=buf1, sycl_queue=exec_q, depends=dep_ev
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             if out is None:
                 if order == "K":
                     out = _empty_like_triple_orderK(
@@ -697,7 +710,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -706,7 +720,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
 
@@ -733,7 +748,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
         ht_copy1_ev, copy1_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=a_min, dst=buf1, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy1_ev, copy1_ev)
+        _manager.add_cleanup_event(ht_copy1_ev)
+        _manager.add_event(copy1_ev)
         if order == "K":
             buf2 = _empty_like_orderK(a_max, buf2_dt)
         else:
@@ -741,7 +757,8 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
         ht_copy2_ev, copy2_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=a_max, dst=buf2, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy2_ev, copy2_ev)
+        _manager.add_cleanup_event(ht_copy2_ev)
+        _manager.add_event(copy2_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_triple_orderK(
@@ -767,5 +784,6 @@ def clip(x, /, min=None, max=None, out=None, order="K"):
             sycl_queue=exec_q,
             depends=[copy1_ev, copy2_ev],
         )
-        _manager.add_event_pair(ht_, clip_ev)
+        _manager.add_cleanup_event(ht_)
+        _manager.add_event(clip_ev)
         return out

@@ -110,7 +110,8 @@ def _calc_median_by_select(a, ignore_nan, out=None):
         ht_ev, copy_ev = dti._copy_usm_ndarray_into_usm_ndarray(
             src=usm_a, dst=usm_tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         usm_a = usm_tmp
         dep_evs = [copy_ev]
 
@@ -145,7 +146,8 @@ def _calc_median_by_select(a, ignore_nan, out=None):
         all_nan=usm_all_nan,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, median_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(median_ev)
 
     if ignore_nan:
         if usm_all_nan.usm_type == "host":
@@ -535,7 +537,8 @@ def dpnp_minmax(x, /, *, axis=None, keepdims=False, out=None):
             ht_e_cpy, cpy_e = dti._copy_usm_ndarray_into_usm_ndarray(
                 src=x_tmp, dst=res, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_e_cpy, cpy_e)
+            _manager.add_cleanup_event(ht_e_cpy)
+            _manager.add_event(cpy_e)
             red_evs.append(cpy_e)
     else:
         hev, red_ev = tri._minmax_over_axis(
@@ -546,7 +549,8 @@ def dpnp_minmax(x, /, *, axis=None, keepdims=False, out=None):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(hev, red_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(red_ev)
         red_evs = [red_ev]
 
     for i, res in enumerate(out):
@@ -554,7 +558,8 @@ def dpnp_minmax(x, /, *, axis=None, keepdims=False, out=None):
             ht_e_cpy2, cpy2_e = dti._copy_usm_ndarray_into_usm_ndarray(
                 src=res, dst=orig_out[i], sycl_queue=exec_q, depends=red_evs
             )
-            _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+            _manager.add_cleanup_event(ht_e_cpy2)
+            _manager.add_event(cpy2_e)
             out[i] = orig_out[i]
 
     if keepdims:

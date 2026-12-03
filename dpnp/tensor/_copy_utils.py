@@ -199,7 +199,8 @@ def _extract_impl(ary, ary_mask, axis=0):
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(hev, ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(ev)
     return dst
 
 
@@ -266,7 +267,8 @@ def _nonzero_impl(ary):
     )
     hev, nz_ev = ti._nonzero(cumsum, indexes, ary.shape, exec_q)
     res = tuple(indexes[i, :] for i in range(ary.ndim))
-    _manager.add_event_pair(hev, nz_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(nz_ev)
     return res
 
 
@@ -412,7 +414,8 @@ def _place_impl(ary, ary_mask, vals, axis=0):
         sycl_queue=exec_q,
         depends=dep_ev,
     )
-    _manager.add_event_pair(hev, pl_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(pl_ev)
     return
 
 
@@ -486,7 +489,8 @@ def _put_multi_index(ary, inds, p, vals, mode=0):
         sycl_queue=exec_q,
         depends=dep_ev,
     )
-    _manager.add_event_pair(hev, put_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(put_ev)
     return
 
 
@@ -539,7 +543,8 @@ def _take_multi_index(ary, inds, p, mode=0):
         sycl_queue=exec_q,
         depends=dep_ev,
     )
-    _manager.add_event_pair(hev, take_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(take_ev)
     return res
 
 
@@ -646,11 +651,13 @@ def _copy_overlapping(dst, src):
     hcp1, cp1 = ti._copy_usm_ndarray_into_usm_ndarray(
         src=src, dst=tmp, sycl_queue=q, depends=dep_evs
     )
-    _manager.add_event_pair(hcp1, cp1)
+    _manager.add_cleanup_event(hcp1)
+    _manager.add_event(cp1)
     hcp2, cp2 = ti._copy_usm_ndarray_into_usm_ndarray(
         src=tmp, dst=dst, sycl_queue=q, depends=[cp1]
     )
-    _manager.add_event_pair(hcp2, cp2)
+    _manager.add_cleanup_event(hcp2)
+    _manager.add_event(cp2)
 
 
 def _copy_same_shape(dst, src):
@@ -671,7 +678,8 @@ def _copy_same_shape(dst, src):
     hev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=src, dst=dst, sycl_queue=copy_q, depends=dep_evs
     )
-    _manager.add_event_pair(hev, cpy_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(cpy_ev)
 
 
 if hasattr(np, "broadcast_shapes"):

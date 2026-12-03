@@ -142,7 +142,8 @@ def _batched_eigh(a, UPLO, eigen_mode, w_type, v_type):
         sycl_queue=a_sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, a_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(a_copy_ev)
 
     w_orig_shape = a_orig_shape[:-1]
     # allocate a memory for 2d dpnp array of eigenvalues
@@ -157,7 +158,8 @@ def _batched_eigh(a, UPLO, eigen_mode, w_type, v_type):
         depends=[a_copy_ev],
     )
 
-    _manager.add_event_pair(ht_ev, evd_batch_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(evd_batch_ev)
 
     w = w.reshape(w_orig_shape)
 
@@ -214,7 +216,8 @@ def _batched_inv(a, res_type):
         sycl_queue=a.sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     ipiv_stride = n
     a_stride = a_h.strides[0] // a_h.itemsize
@@ -233,7 +236,8 @@ def _batched_inv(a, res_type):
         batch_size,
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, getrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getrf_ev)
 
     _check_lapack_dev_info(dev_info)
 
@@ -251,7 +255,8 @@ def _batched_inv(a, res_type):
         batch_size,
         depends=[getrf_ev],
     )
-    _manager.add_event_pair(ht_ev, getri_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getri_ev)
 
     _check_lapack_dev_info(dev_info)
 
@@ -286,7 +291,8 @@ def _batched_lu_factor(a, res_type):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     ipiv_h = dpnp.empty(
         (batch_size, n),
@@ -316,7 +322,8 @@ def _batched_lu_factor(a, res_type):
             batch_size,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, getrf_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(getrf_ev)
 
     else:
         dev_info_h = [[0] for _ in range(batch_size)]
@@ -330,7 +337,8 @@ def _batched_lu_factor(a, res_type):
                 dev_info_h[i],
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_ev, getrf_ev)
+            _manager.add_cleanup_event(ht_ev)
+            _manager.add_event(getrf_ev)
 
     # Reshape the results back to their original shape
     out_a = a_h.reshape(orig_shape)
@@ -390,7 +398,8 @@ def _batched_solve(a, b, exec_q, res_usm_type, res_type):
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, a_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(a_copy_ev)
 
     # oneMKL LAPACK gesv overwrites `b` and assumes fortran-like array
     # as input.
@@ -402,7 +411,8 @@ def _batched_solve(a, b, exec_q, res_usm_type, res_type):
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, b_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(b_copy_ev)
 
     ht_ev, gesv_batch_ev = li._gesv_batch(
         exec_q,
@@ -411,7 +421,8 @@ def _batched_solve(a, b, exec_q, res_usm_type, res_type):
         depends=[a_copy_ev, b_copy_ev],
     )
 
-    _manager.add_event_pair(ht_ev, gesv_batch_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(gesv_batch_ev)
 
     # Gesv call overwtires `b` in Fortran order, reorder the axes
     # to match C order by moving the last axis to the front and
@@ -465,7 +476,8 @@ def _batched_qr(a, mode="reduced"):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     tau_h = dpnp.empty_like(
         a_t,
@@ -496,7 +508,8 @@ def _batched_qr(a, mode="reduced"):
     if dpnp.is_cuda_backend(a_sycl_queue):  # pragma: no cover
         ht_ev.wait()
     else:
-        _manager.add_event_pair(ht_ev, geqrf_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(geqrf_ev)
 
     if mode in ["r", "raw"]:
         if mode == "r":
@@ -535,7 +548,8 @@ def _batched_qr(a, mode="reduced"):
         sycl_queue=a_sycl_queue,
         depends=[geqrf_ev],
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     q_stride = q.strides[0] // q.itemsize
     tau_stride = tau_h.strides[0] // tau_h.itemsize
@@ -563,7 +577,8 @@ def _batched_qr(a, mode="reduced"):
         batch_size,
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, lapack_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(lapack_ev)
 
     q = q[..., :mc, :].swapaxes(-2, -1)
     r = a_t[..., :mc].swapaxes(-2, -1)
@@ -669,7 +684,8 @@ def _batched_svd(
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, a_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(a_copy_ev)
 
     u_h = dpnp.empty(
         u_shape,
@@ -703,7 +719,8 @@ def _batched_svd(
         vt_h.get_array(),
         depends=[a_copy_ev],
     )
-    _manager.add_event_pair(ht_ev, gesvd_batch_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(gesvd_batch_ev)
 
     s = s_h.reshape(batch_shape_orig + s_h.shape[-1:])
     if compute_uv:
@@ -992,7 +1009,8 @@ def _lu_factor(a, res_type):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     ipiv_h = dpnp.empty(
         n,
@@ -1012,7 +1030,8 @@ def _lu_factor(a, res_type):
         dev_info_h,
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, getrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(getrf_ev)
 
     dev_info_array = dpnp.array(
         dev_info_h, usm_type=a_usm_type, sycl_queue=a_sycl_queue
@@ -1405,7 +1424,8 @@ def _triu_inplace(a):
         sycl_queue=a.sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, triu_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(triu_ev)
     return out
 
 
@@ -1824,7 +1844,8 @@ def dpnp_cholesky_batch(a, upper_lower, res_type):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     a_stride = a_h.strides[0] // a_h.itemsize
 
@@ -1840,7 +1861,8 @@ def dpnp_cholesky_batch(a, upper_lower, res_type):
         batch_size,
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, potrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(potrf_ev)
 
     # Get upper or lower-triangular matrix part as per `upper_lower` value
     # upper_lower is 0 (lower) or 1 (upper)
@@ -1906,7 +1928,8 @@ def dpnp_cholesky(a, upper):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     # Call the LAPACK extension function _potrf
     # to computes the Cholesky decomposition
@@ -1916,7 +1939,8 @@ def dpnp_cholesky(a, upper):
         upper_lower,
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, potrf_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(potrf_ev)
 
     # Get upper or lower-triangular matrix part as per `upper` value
     if upper:
@@ -2071,7 +2095,8 @@ def dpnp_eigh(a, UPLO="L", eigen_mode="V"):
             sycl_queue=a_sycl_queue,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
 
     # allocate a memory for dpnp array of eigenvalues
     w = dpnp.empty_like(
@@ -2090,7 +2115,8 @@ def dpnp_eigh(a, UPLO="L", eigen_mode="V"):
         w.get_array(),
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, lapack_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(lapack_ev)
 
     if eigen_mode == "V" and a_order != "F":
         # need to align order of eigenvectors with one of input matrix A
@@ -2102,7 +2128,8 @@ def dpnp_eigh(a, UPLO="L", eigen_mode="V"):
             sycl_queue=a_sycl_queue,
             depends=[lapack_ev],
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
     else:
         out_v = v
 
@@ -2150,7 +2177,8 @@ def dpnp_inv(a):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     b_f = dpnp.eye(
         a_shape[0],
@@ -2171,7 +2199,8 @@ def dpnp_inv(a):
     ht_ev, gesv_ev = li._gesv(
         a_sycl_queue, usm_a_f, usm_b_f, depends=_manager.submitted_events
     )
-    _manager.add_event_pair(ht_ev, gesv_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(gesv_ev)
 
     return b_f
 
@@ -2480,7 +2509,8 @@ def dpnp_qr(a, mode="reduced"):
         sycl_queue=a_sycl_queue,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     tau_h = dpnp.empty_like(
         a,
@@ -2500,7 +2530,8 @@ def dpnp_qr(a, mode="reduced"):
     if dpnp.is_cuda_backend(a_sycl_queue):  # pragma: no cover
         ht_ev.wait()
     else:
-        _manager.add_event_pair(ht_ev, geqrf_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(geqrf_ev)
 
     if mode in ["r", "raw"]:
         if mode == "r":
@@ -2539,7 +2570,8 @@ def dpnp_qr(a, mode="reduced"):
         sycl_queue=a_sycl_queue,
         depends=[geqrf_ev],
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     # Get LAPACK function (_orgqr for real or _ungqf for complex data types)
     # for QR factorization
@@ -2560,7 +2592,8 @@ def dpnp_qr(a, mode="reduced"):
         tau_h.get_array(),
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, lapack_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(lapack_ev)
 
     q = q[:mc].transpose()
     r = a_t[:, :mc].transpose()
@@ -2606,7 +2639,8 @@ def dpnp_solve(a, b):
         sycl_queue=a.sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, a_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(a_copy_ev)
 
     # oneMKL LAPACK getrs overwrites `b` and assumes fortran-like array as
     # input.
@@ -2622,7 +2656,8 @@ def dpnp_solve(a, b):
         sycl_queue=b.sycl_queue,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, b_copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(b_copy_ev)
 
     # Call the LAPACK extension function _gesv to solve the system of linear
     # equations with the coefficient square matrix and
@@ -2631,7 +2666,8 @@ def dpnp_solve(a, b):
         exec_q, a_h.get_array(), b_h.get_array(), [a_copy_ev, b_copy_ev]
     )
 
-    _manager.add_event_pair(ht_lapack_ev, gesv_ev)
+    _manager.add_cleanup_event(ht_lapack_ev)
+    _manager.add_event(gesv_ev)
     return b_h
 
 
@@ -2766,7 +2802,8 @@ def dpnp_svd(
         sycl_queue=exec_q,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(ht_ev, copy_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(copy_ev)
 
     u_shape, vt_shape, s_shape, jobu, jobvt = _get_svd_shapes_and_flags(
         m, n, compute_uv, full_matrices
@@ -2797,7 +2834,8 @@ def dpnp_svd(
         vt_h.get_array(),
         depends=[copy_ev],
     )
-    _manager.add_event_pair(ht_ev, gesvd_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(gesvd_ev)
 
     if compute_uv:
         # Transposing the input matrix swaps the roles of U and Vt:

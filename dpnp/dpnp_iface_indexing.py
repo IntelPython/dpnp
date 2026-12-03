@@ -143,7 +143,8 @@ def _choose_run(inds, chcs, q, usm_type, out=None, mode=0):
     dep_evs = _manager.submitted_events
 
     h_ev, choose_ev = ti._choose(inds, chcs, out, mode, q, dep_evs)
-    _manager.add_event_pair(h_ev, choose_ev)
+    _manager.add_cleanup_event(h_ev)
+    _manager.add_event(choose_ev)
 
     return out
 
@@ -314,7 +315,8 @@ def _take_index(x, inds, axis, q, usm_type, out=None, mode=0):
         sycl_queue=q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(h_ev, take_ev)
+    _manager.add_cleanup_event(h_ev)
+    _manager.add_event(take_ev)
 
     return out
 
@@ -1914,7 +1916,8 @@ def putmask(a, /, mask, values):
     h_ev, putmask_ev = ti._putmask(
         usm_a, usm_mask, usm_values_1d, exec_q, dep_evs
     )
-    _manager.add_event_pair(h_ev, putmask_ev)
+    _manager.add_cleanup_event(h_ev)
+    _manager.add_event(putmask_ev)
 
 
 def ravel_multi_index(multi_index, dims, mode="raise", order="C"):
