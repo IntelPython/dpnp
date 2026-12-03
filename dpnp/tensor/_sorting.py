@@ -144,13 +144,15 @@ def sort(x, /, *, axis=-1, descending=False, stable=True, kind=None):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     else:
         tmp = dpt.empty_like(arr, order="C")
         ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         res = dpt.empty_like(arr, order="C")
         ht_ev, impl_ev = impl_fn(
             src=tmp,
@@ -159,7 +161,8 @@ def sort(x, /, *, axis=-1, descending=False, stable=True, kind=None):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     if a1 != nd:
         inv_perm = sorted(range(nd), key=lambda d: perm[d])
         res = dpt.permute_dims(res, inv_perm)
@@ -263,13 +266,15 @@ def argsort(x, axis=-1, descending=False, stable=True, kind=None):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     else:
         tmp = dpt.empty_like(arr, order="C")
         ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         res = dpt.empty_like(arr, dtype=index_dt, order="C")
         ht_ev, impl_ev = impl_fn(
             src=tmp,
@@ -278,7 +283,8 @@ def argsort(x, axis=-1, descending=False, stable=True, kind=None):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     if a1 != nd:
         inv_perm = sorted(range(nd), key=lambda d: perm[d])
         res = dpt.permute_dims(res, inv_perm)
@@ -438,13 +444,15 @@ def top_k(x, k, /, *, axis=_NO_AXIS, mode="largest"):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     else:
         tmp = dpt.empty_like(arr, order="C")
         ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         vals = dpt.empty(
             res_sh,
             dtype=arr.dtype,
@@ -469,7 +477,8 @@ def top_k(x, k, /, *, axis=_NO_AXIS, mode="largest"):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, impl_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(impl_ev)
     if axis is not None and a1 != nd:
         inv_perm = sorted(range(nd), key=lambda d: perm[d])
         vals = dpt.permute_dims(vals, inv_perm)

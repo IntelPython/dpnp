@@ -235,7 +235,7 @@ cdef void _validate_and_use_stream(
         stream_ev = stream.submit_barrier(dependent_events=[ev])
         # USM copies on `stream` skip its pending barrier (internal
         # CMPLRLLVM-80464), so record the barrier in its order manager
-        SequentialOrderManager[stream].add_event_pair(stream_ev, stream_ev)
+        SequentialOrderManager[stream].add_event(stream_ev)
 
 cdef class usm_ndarray:
     """ usm_ndarray(shape, dtype=None, strides=None, buffer="device", \
