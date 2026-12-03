@@ -648,10 +648,6 @@ namespace utils
 {
 namespace detail
 {
-// TODO: future version of dpctl will include a more general way of passing
-// shared_ptrs to keep_args_alive, so that future overload can be used here
-// instead of reimplementing keep_args_alive
-
 struct ManagedMemory
 {
     // TODO: do we need to check for memory here? Or can we assume only
@@ -688,74 +684,67 @@ struct ManagedMemory
             "Attempted extraction of shared_ptr on an unrecognized type");
     }
 };
+
+/*! @brief What `keep_args_alive` holds for the work using its objects. */
+template <std::size_t num>
+struct held_args
+{
+    std::size_t n_usm_owners = 0;
+    std::array<std::shared_ptr<void>, num> usm_owners{};
+    std::size_t n_objects = 0;
+    std::array<py::handle, num> objects{};
+
+    /*! @brief Drop what `self` holds, and delete it. Called with the GIL. */
+    static void release(void *self)
+    {
+        std::unique_ptr<held_args> held(static_cast<held_args *>(self));
+
+        for (std::size_t i = 0; i < held->n_objects; ++i) {
+            held->objects[i].dec_ref();
+        }
+    }
+};
 } // end of namespace detail
 
+/*!
+ * @brief Keeps `py_objs` alive until the work covered by `depends` completes.
+ *
+ * A usm_ndarray or USM memory object is held through the shared pointer owning
+ * its allocation, and any other object through a reference. The release is
+ * deferred with `dpctl::utils::defer_release`, which runs it with the GIL held
+ * once the work covered by `depends` completes.
+ *
+ * Returns the event of the empty kernel the release waits for, so its
+ * completion means that `py_objs` are no longer in use, not that they have
+ * been released.
+ *
+ * Expects the caller to hold the GIL.
+ */
 template <std::size_t num>
 sycl::event keep_args_alive(sycl::queue &q,
                             const py::object (&py_objs)[num],
                             const std::vector<sycl::event> &depends = {})
 {
-    std::size_t n_objects_held = 0;
-    std::array<std::shared_ptr<py::handle>, num> shp_arr{};
+    using held_t = detail::held_args<num>;
 
-    std::size_t n_usm_owners_held = 0;
-    std::array<std::shared_ptr<void>, num> shp_usm{};
+    // leaked if anything below throws, as the work in `depends` may still be
+    // using what it holds
+    held_t *held = new held_t{};
 
     for (std::size_t i = 0; i < num; ++i) {
         const auto &py_obj_i = py_objs[i];
         if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
-            const auto &shp =
+            held->usm_owners[held->n_usm_owners] =
                 detail::ManagedMemory::extract_shared_ptr(py_obj_i);
-            shp_usm[n_usm_owners_held] = shp;
-            ++n_usm_owners_held;
+            ++held->n_usm_owners;
         }
         else {
-            shp_arr[n_objects_held] = std::make_shared<py::handle>(py_obj_i);
-            shp_arr[n_objects_held]->inc_ref();
-            ++n_objects_held;
+            held->objects[held->n_objects] = py_obj_i.inc_ref();
+            ++held->n_objects;
         }
     }
 
-    bool use_depends = true;
-    sycl::event host_task_ev;
-
-    if (n_usm_owners_held > 0) {
-        host_task_ev = q.submit([&](sycl::handler &cgh) {
-            if (use_depends) {
-                cgh.depends_on(depends);
-                use_depends = false;
-            }
-            else {
-                cgh.depends_on(host_task_ev);
-            }
-            cgh.host_task([shp_usm = std::move(shp_usm)]() {
-                // no body, but shared pointers are captured in
-                // the lambda, ensuring that USM allocation is
-                // kept alive
-            });
-        });
-    }
-
-    if (n_objects_held > 0) {
-        host_task_ev = q.submit([&](sycl::handler &cgh) {
-            if (use_depends) {
-                cgh.depends_on(depends);
-                use_depends = false;
-            }
-            else {
-                cgh.depends_on(host_task_ev);
-            }
-            cgh.host_task([n_objects_held, shp_arr = std::move(shp_arr)]() {
-                py::gil_scoped_acquire acquire;
-
-                for (std::size_t i = 0; i < n_objects_held; ++i) {
-                    shp_arr[i]->dec_ref();
-                }
-            });
-        });
-    }
-
-    return host_task_ev;
+    return ::dpctl::utils::defer_release(q, depends, &held_t::release, held);
 }
 
 // add to namespace for convenience
