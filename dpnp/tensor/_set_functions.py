@@ -123,13 +123,15 @@ def unique_values(x: dpt.usm_ndarray) -> dpt.usm_ndarray:
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     else:
         tmp = dpt.empty_like(fx, order="C")
         ht_ev, copy_ev = _copy_usm_ndarray_into_usm_ndarray(
             src=fx, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         ht_ev, sort_ev = _sort_ascending(
             src=tmp,
             trailing_dims_to_sort=1,
@@ -137,7 +139,8 @@ def unique_values(x: dpt.usm_ndarray) -> dpt.usm_ndarray:
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     unique_mask = dpt.empty(fx.shape, dtype="?", sycl_queue=exec_q)
     ht_ev, uneq_ev = _not_equal(
         src1=s[:-1],
@@ -146,12 +149,14 @@ def unique_values(x: dpt.usm_ndarray) -> dpt.usm_ndarray:
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, uneq_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uneq_ev)
     # writing into new allocation, no dependencies
     ht_ev, one_ev = _full_usm_ndarray(
         fill_value=True, dst=unique_mask[0], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, one_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(one_ev)
     cumsum = dpt.empty(s.shape, dtype=dpt.int64, sycl_queue=exec_q)
     # synchronizing call
     n_uniques = mask_positions(
@@ -170,7 +175,8 @@ def unique_values(x: dpt.usm_ndarray) -> dpt.usm_ndarray:
         dst=unique_vals,
         sycl_queue=exec_q,
     )
-    _manager.add_event_pair(ht_ev, ex_e)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(ex_e)
     return unique_vals
 
 
@@ -219,13 +225,15 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     else:
         tmp = dpt.empty_like(fx, order="C")
         ht_ev, copy_ev = _copy_usm_ndarray_into_usm_ndarray(
             src=fx, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         ht_ev, sort_ev = _sort_ascending(
             src=tmp,
             dst=s,
@@ -233,7 +241,8 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     unique_mask = dpt.empty(s.shape, dtype="?", sycl_queue=exec_q)
     ht_ev, uneq_ev = _not_equal(
         src1=s[:-1],
@@ -242,12 +251,14 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, uneq_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uneq_ev)
     # no dependency, since we write into new allocation
     ht_ev, one_ev = _full_usm_ndarray(
         fill_value=True, dst=unique_mask[0], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, one_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(one_ev)
     cumsum = dpt.empty(unique_mask.shape, dtype=dpt.int64, sycl_queue=exec_q)
     # synchronizing call
     n_uniques = mask_positions(
@@ -272,14 +283,16 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
         dst=unique_vals,
         sycl_queue=exec_q,
     )
-    _manager.add_event_pair(ht_ev, ex_e)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(ex_e)
     unique_counts = dpt.empty(
         n_uniques + 1, dtype=ind_dt, usm_type=x_usm_type, sycl_queue=exec_q
     )
     idx = dpt.empty(x.size, dtype=ind_dt, sycl_queue=exec_q)
     # writing into new allocation, no dependency
     ht_ev, id_ev = _linspace_step(start=0, dt=1, dst=idx, sycl_queue=exec_q)
-    _manager.add_event_pair(ht_ev, id_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(id_ev)
     ht_ev, extr_ev = _extract(
         src=idx,
         cumsum=cumsum,
@@ -289,12 +302,14 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
         sycl_queue=exec_q,
         depends=[id_ev],
     )
-    _manager.add_event_pair(ht_ev, extr_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(extr_ev)
     # no dependency, writing into disjoint segmenent of new allocation
     ht_ev, set_ev = _full_usm_ndarray(
         x.size, dst=unique_counts[-1], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, set_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(set_ev)
     _counts = dpt.empty_like(unique_counts[1:])
     ht_ev, sub_ev = _subtract(
         src1=unique_counts[1:],
@@ -303,7 +318,8 @@ def unique_counts(x: dpt.usm_ndarray) -> UniqueCountsResult:
         sycl_queue=exec_q,
         depends=[set_ev, extr_ev],
     )
-    _manager.add_event_pair(ht_ev, sub_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(sub_ev)
     return UniqueCountsResult(unique_vals, _counts)
 
 
@@ -353,13 +369,15 @@ def unique_inverse(x):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     else:
         tmp = dpt.empty_like(fx, order="C")
         ht_ev, copy_ev = _copy_usm_ndarray_into_usm_ndarray(
             src=fx, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         ht_ev, sort_ev = _argsort_ascending(
             src=tmp,
             trailing_dims_to_sort=1,
@@ -367,7 +385,8 @@ def unique_inverse(x):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     ht_ev, argsort_ev = _argsort_ascending(
         src=sorting_ids,
         trailing_dims_to_sort=1,
@@ -375,7 +394,8 @@ def unique_inverse(x):
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, argsort_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(argsort_ev)
     s = dpt.empty_like(fx)
     # s = fx[sorting_ids]
     ht_ev, take_ev = _take(
@@ -388,7 +408,8 @@ def unique_inverse(x):
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, take_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(take_ev)
     unique_mask = dpt.empty(fx.shape, dtype="?", sycl_queue=exec_q)
     ht_ev, uneq_ev = _not_equal(
         src1=s[:-1],
@@ -397,12 +418,14 @@ def unique_inverse(x):
         sycl_queue=exec_q,
         depends=[take_ev],
     )
-    _manager.add_event_pair(ht_ev, uneq_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uneq_ev)
     # no dependency
     ht_ev, one_ev = _full_usm_ndarray(
         fill_value=True, dst=unique_mask[0], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, one_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(one_ev)
     cumsum = dpt.empty(unique_mask.shape, dtype=dpt.int64, sycl_queue=exec_q)
     # synchronizing call
     n_uniques = mask_positions(
@@ -421,13 +444,15 @@ def unique_inverse(x):
         dst=unique_vals,
         sycl_queue=exec_q,
     )
-    _manager.add_event_pair(ht_ev, uv_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uv_ev)
     cum_unique_counts = dpt.empty(
         n_uniques + 1, dtype=ind_dt, usm_type=x_usm_type, sycl_queue=exec_q
     )
     idx = dpt.empty(x.size, dtype=ind_dt, sycl_queue=exec_q)
     ht_ev, id_ev = _linspace_step(start=0, dt=1, dst=idx, sycl_queue=exec_q)
-    _manager.add_event_pair(ht_ev, id_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(id_ev)
     ht_ev, extr_ev = _extract(
         src=idx,
         cumsum=cumsum,
@@ -437,11 +462,13 @@ def unique_inverse(x):
         sycl_queue=exec_q,
         depends=[id_ev],
     )
-    _manager.add_event_pair(ht_ev, extr_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(extr_ev)
     ht_ev, set_ev = _full_usm_ndarray(
         x.size, dst=cum_unique_counts[-1], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, set_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(set_ev)
     _counts = dpt.empty_like(cum_unique_counts[1:])
     ht_ev, sub_ev = _subtract(
         src1=cum_unique_counts[1:],
@@ -450,7 +477,8 @@ def unique_inverse(x):
         sycl_queue=exec_q,
         depends=[set_ev, extr_ev],
     )
-    _manager.add_event_pair(ht_ev, sub_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(sub_ev)
 
     inv = dpt.empty_like(x, dtype=ind_dt, order="C")
     ht_ev, ssl_ev = _searchsorted_left(
@@ -462,7 +490,8 @@ def unique_inverse(x):
             uv_ev,
         ],
     )
-    _manager.add_event_pair(ht_ev, ssl_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(ssl_ev)
 
     return UniqueInverseResult(unique_vals, inv)
 
@@ -529,13 +558,15 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     else:
         tmp = dpt.empty_like(fx, order="C")
         ht_ev, copy_ev = _copy_usm_ndarray_into_usm_ndarray(
             src=fx, dst=tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         ht_ev, sort_ev = _argsort_ascending(
             src=tmp,
             trailing_dims_to_sort=1,
@@ -543,7 +574,8 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_ev, sort_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(sort_ev)
     ht_ev, args_ev = _argsort_ascending(
         src=sorting_ids,
         trailing_dims_to_sort=1,
@@ -551,7 +583,8 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, args_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(args_ev)
     s = dpt.empty_like(fx)
     # s = fx[sorting_ids]
     ht_ev, take_ev = _take(
@@ -564,7 +597,8 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         sycl_queue=exec_q,
         depends=[sort_ev],
     )
-    _manager.add_event_pair(ht_ev, take_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(take_ev)
     unique_mask = dpt.empty(fx.shape, dtype="?", sycl_queue=exec_q)
     ht_ev, uneq_ev = _not_equal(
         src1=s[:-1],
@@ -573,11 +607,13 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         sycl_queue=exec_q,
         depends=[take_ev],
     )
-    _manager.add_event_pair(ht_ev, uneq_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uneq_ev)
     ht_ev, one_ev = _full_usm_ndarray(
         fill_value=True, dst=unique_mask[0], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, one_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(one_ev)
     cumsum = dpt.empty(unique_mask.shape, dtype=dpt.int64, sycl_queue=exec_q)
     # synchronizing call
     n_uniques = mask_positions(
@@ -604,13 +640,15 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         dst=unique_vals,
         sycl_queue=exec_q,
     )
-    _manager.add_event_pair(ht_ev, uv_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(uv_ev)
     cum_unique_counts = dpt.empty(
         n_uniques + 1, dtype=ind_dt, usm_type=x_usm_type, sycl_queue=exec_q
     )
     idx = dpt.empty(x.size, dtype=ind_dt, sycl_queue=exec_q)
     ht_ev, id_ev = _linspace_step(start=0, dt=1, dst=idx, sycl_queue=exec_q)
-    _manager.add_event_pair(ht_ev, id_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(id_ev)
     ht_ev, extr_ev = _extract(
         src=idx,
         cumsum=cumsum,
@@ -620,11 +658,13 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         sycl_queue=exec_q,
         depends=[id_ev],
     )
-    _manager.add_event_pair(ht_ev, extr_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(extr_ev)
     ht_ev, set_ev = _full_usm_ndarray(
         x.size, dst=cum_unique_counts[-1], sycl_queue=exec_q
     )
-    _manager.add_event_pair(ht_ev, set_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(set_ev)
     _counts = dpt.empty_like(cum_unique_counts[1:])
     ht_ev, sub_ev = _subtract(
         src1=cum_unique_counts[1:],
@@ -633,7 +673,8 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
         sycl_queue=exec_q,
         depends=[set_ev, extr_ev],
     )
-    _manager.add_event_pair(ht_ev, sub_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(sub_ev)
 
     inv = dpt.empty_like(x, dtype=ind_dt, order="C")
     ht_ev, ssl_ev = _searchsorted_left(
@@ -645,7 +686,8 @@ def unique_all(x: dpt.usm_ndarray) -> UniqueAllResult:
             uv_ev,
         ],
     )
-    _manager.add_event_pair(ht_ev, ssl_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(ssl_ev)
     return UniqueAllResult(
         unique_vals,
         sorting_ids[cum_unique_counts[:-1]],
@@ -760,7 +802,8 @@ def isin(
         ht_ev, ev = _copy_usm_ndarray_into_usm_ndarray(
             src=x_arr, dst=x_buf, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
     else:
         x_buf = x_arr
 
@@ -772,7 +815,8 @@ def isin(
         ht_ev, ev = _copy_usm_ndarray_into_usm_ndarray(
             src=test_arr, dst=test_buf, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
     else:
         test_buf = test_arr
 
@@ -792,5 +836,6 @@ def isin(
         invert=invert,
         depends=dep_evs,
     )
-    _manager.add_event_pair(ht_ev, s_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(s_ev)
     return dst

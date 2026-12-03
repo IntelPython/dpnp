@@ -194,7 +194,8 @@ def place(arr, mask, vals):
         sycl_queue=exec_q,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(hev, pl_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(pl_ev)
 
 
 def put(x, indices, vals, /, *, axis=None, mode="wrap"):
@@ -342,7 +343,8 @@ def put(x, indices, vals, /, *, axis=None, mode="wrap"):
         sycl_queue=exec_q,
         depends=deps_ev,
     )
-    _manager.add_event_pair(hev, put_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(put_ev)
 
 
 def put_along_axis(x, indices, vals, /, *, axis=-1, mode="wrap"):
@@ -542,14 +544,16 @@ def take(x, indices, /, *, axis=None, out=None, mode="wrap"):
         sycl_queue=exec_q,
         depends=deps_ev,
     )
-    _manager.add_event_pair(hev, take_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(take_ev)
 
     if not (orig_out is None or out is orig_out):
         # Copy the out data from temporary buffer to original memory
         ht_e_cpy, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=out, dst=orig_out, sycl_queue=exec_q, depends=[take_ev]
         )
-        _manager.add_event_pair(ht_e_cpy, cpy_ev)
+        _manager.add_cleanup_event(ht_e_cpy)
+        _manager.add_event(cpy_ev)
         out = orig_out
 
     return out

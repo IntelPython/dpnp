@@ -261,14 +261,16 @@ class UnaryElementwiseFunc:
             ht_unary_ev, unary_ev = self.unary_fn_(
                 x, out, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_unary_ev, unary_ev)
+            _manager.add_cleanup_event(ht_unary_ev)
+            _manager.add_event(unary_ev)
 
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                     src=out, dst=orig_out, sycl_queue=exec_q, depends=[unary_ev]
                 )
-                _manager.add_event_pair(ht_copy_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
 
             return out
@@ -284,7 +286,8 @@ class UnaryElementwiseFunc:
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x, dst=buf, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_orderK(buf, res_dt)
@@ -294,7 +297,8 @@ class UnaryElementwiseFunc:
         ht, uf_ev = self.unary_fn_(
             buf, out, sycl_queue=exec_q, depends=[copy_ev]
         )
-        _manager.add_event_pair(ht, uf_ev)
+        _manager.add_cleanup_event(ht)
+        _manager.add_event(uf_ev)
 
         return out
 
@@ -624,7 +628,8 @@ class BinaryElementwiseFunc:
                                 sycl_queue=exec_q,
                                 depends=dep_evs,
                             )
-                            _manager.add_event_pair(ht_, comp_ev)
+                            _manager.add_cleanup_event(ht_)
+                            _manager.add_event(comp_ev)
                         else:
                             buf2 = dpt.empty_like(src2, dtype=buf2_dt)
                             dep_evs = _manager.submitted_events
@@ -637,7 +642,8 @@ class BinaryElementwiseFunc:
                                 sycl_queue=exec_q,
                                 depends=dep_evs,
                             )
-                            _manager.add_event_pair(ht_copy_ev, copy_ev)
+                            _manager.add_cleanup_event(ht_copy_ev)
+                            _manager.add_event(copy_ev)
 
                             buf2 = dpt.broadcast_to(buf2, res_shape)
                             ht_, bf_ev = self.binary_inplace_fn_(
@@ -646,7 +652,8 @@ class BinaryElementwiseFunc:
                                 sycl_queue=exec_q,
                                 depends=[copy_ev],
                             )
-                            _manager.add_event_pair(ht_, bf_ev)
+                            _manager.add_cleanup_event(ht_)
+                            _manager.add_event(bf_ev)
 
                         return out
 
@@ -710,7 +717,8 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=deps_ev,
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -719,7 +727,8 @@ class BinaryElementwiseFunc:
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
         elif buf1_dt is None:
@@ -731,7 +740,8 @@ class BinaryElementwiseFunc:
             ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=src2, dst=buf2, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             if out is None:
                 if order == "K":
                     out = _empty_like_pair_orderK(
@@ -756,7 +766,8 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -765,7 +776,8 @@ class BinaryElementwiseFunc:
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
         elif buf2_dt is None:
@@ -777,7 +789,8 @@ class BinaryElementwiseFunc:
             ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=src1, dst=buf1, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             if out is None:
                 if order == "K":
                     out = _empty_like_pair_orderK(
@@ -802,7 +815,8 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_binary_ev, binary_ev)
+            _manager.add_cleanup_event(ht_binary_ev)
+            _manager.add_event(binary_ev)
             if not (orig_out is None or orig_out is out):
                 # Copy the out data from temporary buffer to original memory
                 ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -811,7 +825,8 @@ class BinaryElementwiseFunc:
                     sycl_queue=exec_q,
                     depends=[binary_ev],
                 )
-                _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_out_ev)
+                _manager.add_event(cpy_ev)
                 out = orig_out
             return out
 
@@ -828,7 +843,8 @@ class BinaryElementwiseFunc:
         ht_copy1_ev, copy1_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=src1, dst=buf1, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy1_ev, copy1_ev)
+        _manager.add_cleanup_event(ht_copy1_ev)
+        _manager.add_event(copy1_ev)
         if order == "K":
             buf2 = _empty_like_orderK(src2, buf2_dt)
         else:
@@ -836,7 +852,8 @@ class BinaryElementwiseFunc:
         ht_copy2_ev, copy2_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=src2, dst=buf2, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy2_ev, copy2_ev)
+        _manager.add_cleanup_event(ht_copy2_ev)
+        _manager.add_event(copy2_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_pair_orderK(
@@ -860,7 +877,8 @@ class BinaryElementwiseFunc:
             sycl_queue=exec_q,
             depends=[copy1_ev, copy2_ev],
         )
-        _manager.add_event_pair(ht_, bf_ev)
+        _manager.add_cleanup_event(ht_)
+        _manager.add_event(bf_ev)
         return out
 
     def _inplace_op(self, o1, o2):
@@ -974,7 +992,8 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=dep_evs,
             )
-            _manager.add_event_pair(ht_, comp_ev)
+            _manager.add_cleanup_event(ht_)
+            _manager.add_event(comp_ev)
         else:
             buf = dpt.empty_like(src2, dtype=buf_dt)
             dep_evs = _manager.submitted_events
@@ -987,7 +1006,8 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=dep_evs,
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
 
             buf = dpt.broadcast_to(buf, res_shape)
             ht_, bf_ev = self.binary_inplace_fn_(
@@ -996,6 +1016,7 @@ class BinaryElementwiseFunc:
                 sycl_queue=exec_q,
                 depends=[copy_ev],
             )
-            _manager.add_event_pair(ht_, bf_ev)
+            _manager.add_cleanup_event(ht_)
+            _manager.add_event(bf_ev)
 
         return o1
