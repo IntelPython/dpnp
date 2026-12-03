@@ -142,7 +142,8 @@ def _divide_by_scalar(a, v):
     ht_ev, div_ev = ti._divide_by_scalar(
         src=usm_a, scalar=v, dst=usm_a, sycl_queue=queue, depends=dep_evs
     )
-    _manager.add_event_pair(ht_ev, div_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(div_ev)
     return a
 
 
@@ -694,7 +695,8 @@ def _run_native_sliding_dot_product1d(a, v, l_pad, r_pad, rdtype):
         r_pad,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(mem_ev, corr_ev)
+    _manager.add_cleanup_event(mem_ev)
+    _manager.add_event(corr_ev)
 
     return out
 

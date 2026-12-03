@@ -67,7 +67,8 @@ def _var_impl(x, axis, correction, keepdims):
         ht_e_buf, c_e1 = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x, dst=buf, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e_buf, c_e1)
+        _manager.add_cleanup_event(ht_e_buf)
+        _manager.add_event(c_e1)
     else:
         buf = x
     # calculate mean
@@ -80,7 +81,8 @@ def _var_impl(x, axis, correction, keepdims):
         ht_e1, c_e2 = ti._copy_usm_ndarray_into_usm_ndarray(
             src=buf, dst=mean_ary, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e1, c_e2)
+        _manager.add_cleanup_event(ht_e1)
+        _manager.add_event(c_e2)
     else:
         mean_ary = dpt.empty(
             res_shape,
@@ -96,7 +98,8 @@ def _var_impl(x, axis, correction, keepdims):
             sycl_queue=q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_e1, r_e1)
+        _manager.add_cleanup_event(ht_e1)
+        _manager.add_event(r_e1)
 
         mean_ary_shape = res_shape + (1,) * red_nd
         inv_perm = sorted(range(nd), key=lambda d: perm[d])
@@ -110,7 +113,8 @@ def _var_impl(x, axis, correction, keepdims):
     ht_e2, d_e1 = tei._divide_by_scalar(
         src=mean_ary, scalar=nelems, dst=mean_ary, sycl_queue=q, depends=dep_evs
     )
-    _manager.add_event_pair(ht_e2, d_e1)
+    _manager.add_cleanup_event(ht_e2)
+    _manager.add_event(d_e1)
 
     # subtract mean from original array to get deviations
     dev_ary = dpt.empty_like(buf)
@@ -119,12 +123,14 @@ def _var_impl(x, axis, correction, keepdims):
     ht_e4, su_e = tei._subtract(
         src1=buf, src2=mean_ary, dst=dev_ary, sycl_queue=q, depends=[d_e1]
     )
-    _manager.add_event_pair(ht_e4, su_e)
+    _manager.add_cleanup_event(ht_e4)
+    _manager.add_event(su_e)
     # square deviations
     ht_e5, sq_e = tei._square(
         src=dev_ary, dst=dev_ary, sycl_queue=q, depends=[su_e]
     )
-    _manager.add_event_pair(ht_e5, sq_e)
+    _manager.add_cleanup_event(ht_e5)
+    _manager.add_event(sq_e)
 
     # take sum of squared deviations
     dev_ary2 = dpt.permute_dims(dev_ary, perm)
@@ -144,7 +150,8 @@ def _var_impl(x, axis, correction, keepdims):
             sycl_queue=q,
             depends=[sq_e],
         )
-        _manager.add_event_pair(ht_e6, r_e2)
+        _manager.add_cleanup_event(ht_e6)
+        _manager.add_event(r_e2)
 
         if keepdims:
             res_shape = res_shape + (1,) * red_nd
@@ -159,7 +166,8 @@ def _var_impl(x, axis, correction, keepdims):
     ht_e7, d_e2 = tei._divide_by_scalar(
         src=res, scalar=div, dst=res, sycl_queue=q, depends=dep_evs
     )
-    _manager.add_event_pair(ht_e7, d_e2)
+    _manager.add_cleanup_event(ht_e7)
+    _manager.add_event(d_e2)
     return res, [d_e2]
 
 
@@ -236,7 +244,8 @@ def mean(x, axis=None, keepdims=False):
             sycl_queue=q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_e1, r_e)
+        _manager.add_cleanup_event(ht_e1)
+        _manager.add_event(r_e)
     else:
         tmp = dpt.empty(
             arr2.shape, dtype=res_dt, usm_type=res_usm_type, sycl_queue=q
@@ -244,7 +253,8 @@ def mean(x, axis=None, keepdims=False):
         ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr2, dst=tmp, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e_cpy, cpy_e)
+        _manager.add_cleanup_event(ht_e_cpy)
+        _manager.add_event(cpy_e)
         res = dpt.empty(
             res_shape, dtype=res_dt, usm_type=res_usm_type, sycl_queue=q
         )
@@ -255,7 +265,8 @@ def mean(x, axis=None, keepdims=False):
             sycl_queue=q,
             depends=[cpy_e],
         )
-        _manager.add_event_pair(ht_e_red, r_e)
+        _manager.add_cleanup_event(ht_e_red)
+        _manager.add_event(r_e)
 
     if keepdims:
         res_shape = res_shape + (1,) * sum_nd
@@ -266,7 +277,8 @@ def mean(x, axis=None, keepdims=False):
     ht_e2, div_e = tei._divide_by_scalar(
         src=res, scalar=nelems, dst=res, sycl_queue=q, depends=dep_evs
     )
-    _manager.add_event_pair(ht_e2, div_e)
+    _manager.add_cleanup_event(ht_e2)
+    _manager.add_event(div_e)
     return res
 
 
@@ -375,5 +387,6 @@ def std(x, axis=None, correction=0.0, keepdims=False):
     ht_ev, sqrt_ev = tei._sqrt(
         src=res, dst=res, sycl_queue=exec_q, depends=deps
     )
-    _manager.add_event_pair(ht_ev, sqrt_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(sqrt_ev)
     return res

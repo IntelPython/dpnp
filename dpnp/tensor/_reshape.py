@@ -189,7 +189,8 @@ def reshape(X, /, shape, *, order="C", copy=None):
             hev, r_e = _copy_usm_ndarray_for_reshape(
                 src=X_t, dst=flat_res, sycl_queue=copy_q, depends=dep_evs
             )
-        _manager.add_event_pair(hev, r_e)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(r_e)
         return dpt.usm_ndarray(
             tuple(shape), dtype=X.dtype, buffer=flat_res, order=order
         )

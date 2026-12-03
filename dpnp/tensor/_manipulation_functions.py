@@ -186,7 +186,8 @@ def _concat_axis_None(arrays):
                 sycl_queue=exec_q,
                 depends=deps,
             )
-            _manager.add_event_pair(hev, cpy_ev)
+            _manager.add_cleanup_event(hev)
+            _manager.add_event(cpy_ev)
         else:
             src_ = array
             # _copy_usm_ndarray_for_reshape requires src and dst to have
@@ -196,14 +197,16 @@ def _concat_axis_None(arrays):
                 ht_copy_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                     src=src_, dst=src2_, sycl_queue=exec_q, depends=deps
                 )
-                _manager.add_event_pair(ht_copy_ev, cpy_ev)
+                _manager.add_cleanup_event(ht_copy_ev)
+                _manager.add_event(cpy_ev)
                 hev, reshape_copy_ev = ti._copy_usm_ndarray_for_reshape(
                     src=src2_,
                     dst=res[fill_start:fill_end],
                     sycl_queue=exec_q,
                     depends=[cpy_ev],
                 )
-                _manager.add_event_pair(hev, reshape_copy_ev)
+                _manager.add_cleanup_event(hev)
+                _manager.add_event(reshape_copy_ev)
             else:
                 hev, cpy_ev = ti._copy_usm_ndarray_for_reshape(
                     src=src_,
@@ -211,7 +214,8 @@ def _concat_axis_None(arrays):
                     sycl_queue=exec_q,
                     depends=deps,
                 )
-                _manager.add_event_pair(hev, cpy_ev)
+                _manager.add_cleanup_event(hev)
+                _manager.add_event(cpy_ev)
         fill_start = fill_end
 
     return res
@@ -375,7 +379,8 @@ def concat(arrays, /, *, axis=0):
             sycl_queue=exec_q,
             depends=deps,
         )
-        _manager.add_event_pair(hev, cpy_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cpy_ev)
         fill_start = fill_end
 
     return res
@@ -717,7 +722,8 @@ def repeat(x, repeats, /, *, axis=None):
                 sycl_queue=exec_q,
                 depends=dep_evs,
             )
-            _manager.add_event_pair(ht_rep_ev, rep_ev)
+            _manager.add_cleanup_event(ht_rep_ev)
+            _manager.add_event(rep_ev)
     else:
         if repeats.dtype != dpt.int64:
             rep_buf = dpt.empty(
@@ -729,7 +735,8 @@ def repeat(x, repeats, /, *, axis=None):
             ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=repeats, dst=rep_buf, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_copy_ev, copy_ev)
+            _manager.add_cleanup_event(ht_copy_ev)
+            _manager.add_event(copy_ev)
             cumsum = dpt.empty(
                 (axis_size,),
                 dtype=dpt.int64,
@@ -761,7 +768,8 @@ def repeat(x, repeats, /, *, axis=None):
                     axis=axis,
                     sycl_queue=exec_q,
                 )
-                _manager.add_event_pair(ht_rep_ev, rep_ev)
+                _manager.add_cleanup_event(ht_rep_ev)
+                _manager.add_event(rep_ev)
         else:
             cumsum = dpt.empty(
                 (axis_size,),
@@ -793,7 +801,8 @@ def repeat(x, repeats, /, *, axis=None):
                     axis=axis,
                     sycl_queue=exec_q,
                 )
-                _manager.add_event_pair(ht_rep_ev, rep_ev)
+                _manager.add_cleanup_event(ht_rep_ev)
+                _manager.add_event(rep_ev)
     return res
 
 
@@ -848,7 +857,8 @@ def roll(x, /, shift, *, axis=None):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(hev, roll_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(roll_ev)
         return res
     axis = normalize_axis_tuple(axis, x.ndim, allow_duplicate=True)
     broadcasted = np.broadcast(shift, axis)
@@ -869,7 +879,8 @@ def roll(x, /, shift, *, axis=None):
     ht_e, roll_ev = ti._copy_usm_ndarray_for_roll_nd(
         src=x, dst=res, shifts=shifts, sycl_queue=exec_q, depends=dep_evs
     )
-    _manager.add_event_pair(ht_e, roll_ev)
+    _manager.add_cleanup_event(ht_e)
+    _manager.add_event(roll_ev)
     return res
 
 
@@ -974,7 +985,8 @@ def stack(arrays, /, *, axis=0):
         hev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arrays[i], dst=_dst, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, cpy_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cpy_ev)
 
     return res
 
@@ -1139,5 +1151,6 @@ def tile(x, repetitions, /):
         hev, cp_ev = ti._copy_usm_ndarray_for_reshape(
             src=x, dst=res, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(hev, cp_ev)
+        _manager.add_cleanup_event(hev)
+        _manager.add_event(cp_ev)
     return dpt.reshape(res, res_shape)
