@@ -889,15 +889,20 @@ def test_dlpack_size_0_on_kdlcpu():
     assert y.ctypes.data == x_np.ctypes.data
 
 
+@pytest.mark.parametrize("dtype", ["i4", "f8", "c16"])
 @pytest.mark.parametrize("shape", [(0,), (0, 3), (3, 0)])
-def test_copy_via_host_size_0(shape):
+def test_copy_via_host_size_0(shape, dtype):
     q = get_queue_or_skip()
-    x_np = np.ones(shape, dtype="i4")
+    x_np = np.ones(shape, dtype=dtype)
 
     y = dpt.from_dlpack(x_np, device=q.sycl_device)
+    exp_dt = x_np.dtype
+    if exp_dt.kind in "fc" and not q.sycl_device.has_aspect_fp64:
+        # cast on the host, as dpnp.tensor.asarray does
+        exp_dt = np.float32 if exp_dt.kind == "f" else np.complex64
     assert isinstance(y, dpt.usm_ndarray)
     assert y.shape == shape
-    assert y.dtype == x_np.dtype
+    assert y.dtype == exp_dt
     assert y.usm_type == "device"
     assert y.sycl_device == q.sycl_device
 
