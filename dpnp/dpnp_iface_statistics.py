@@ -1619,7 +1619,7 @@ def ptp(
 
     """
 
-    # the maximum goes to `out`, so the subtraction runs in its data type
+    # the maximum is cast to `out` before the subtraction
     a_min, a_max = dpnp.minmax(a, axis=axis, keepdims=keepdims, out=(None, out))
     return dpnp.subtract(a_max, a_min, out=out)
 
