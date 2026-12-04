@@ -133,6 +133,16 @@ execute_process(
 set(CYTHON_FLAGS "-t -w \"${CMAKE_SOURCE_DIR}\" -I \"${Dpctl_Cython_INCLUDE_DIR}\"")
 find_package(Cython REQUIRED)
 
+# CMake finds a wheel's <prefix>/lib/cmake/dpctl only with <prefix>/bin on PATH,
+# so not in a Windows venv (Scripts) or in one that isn't activated
+if(NOT DEFINED Dpctl_ROOT AND NOT DEFINED ENV{Dpctl_ROOT})
+    execute_process(
+        COMMAND "${Python_EXECUTABLE}" -m dpctl --cmakedir
+        OUTPUT_VARIABLE Dpctl_ROOT
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+endif()
 find_package(Dpctl REQUIRED)
 message(STATUS "Dpctl_INCLUDE_DIR=" ${Dpctl_INCLUDE_DIR})
 
@@ -375,10 +385,13 @@ mark_as_advanced(
 )
 
 if(DPNP_GENERATE_COVERAGE)
+    # Host only: device counters become device globals in every kernel image of
+    # their module and crash the OpenCL CPU runtime. Their counts are lost anyway:
+    # libsycl, loaded by dpctl first, never binds __sycl_increment_profile_counters
     string(
         CONCAT PROFILE_FLAGS
-        "-fprofile-instr-generate "
-        "-fcoverage-mapping "
+        "-Xarch_host -fprofile-instr-generate "
+        "-Xarch_host -fcoverage-mapping "
         "-fno-sycl-use-footer "
         # "-save-temps=obj "
     )

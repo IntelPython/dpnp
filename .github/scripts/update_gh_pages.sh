@@ -38,6 +38,8 @@
 #   update_gh_pages.sh remove <message> <dir>...
 #   update_gh_pages.sh prune
 #       removes pull/<N> of every closed or merged pull request
+#   update_gh_pages.sh squash
+#       replaces the history with one commit holding the current site
 #
 # Environment: GH_TOKEN (push access; gh also uses it), GITHUB_REPOSITORY.
 # Optional: GH_PAGES_BRANCH, GH_PAGES_REMOTE, GH_PAGES_MAX_ATTEMPTS,
@@ -90,7 +92,7 @@ case "${mode}" in
         shift
         dirs=("$@")
         ;;
-    prune)
+    prune | squash)
         [[ $# -eq 0 ]] || usage
         ;;
     *)
@@ -162,32 +164,48 @@ for ((attempt = 1; ; attempt++)); do
         git fetch -q --depth=1 origin "+refs/heads/${branch}:refs/heads/${branch}"
     fi
     base=$(git rev-parse "refs/heads/${branch}")
-    git read-tree "${base}"
-
-    if [[ "${mode}" == "remove" ]]; then
-        git rm -r -q --cached --ignore-unmatch -- "${dirs[@]}"
-    else
-        prefix=""
-        if [[ "${dest}" != "." ]]; then
-            git rm -r -q --cached --ignore-unmatch -- "${dest}"
-            prefix="${dest}/"
-        fi
-        # Unlike read-tree --prefix, this doesn't fetch blobs of existing entries
-        GIT_INDEX_FILE="${src_index}" git ls-files -s -z |
-            sed -z "s|\t|\t${prefix}|" |
-            git update-index -z --index-info
-    fi
-
-    # --missing-ok: blobs of the rest of the site are not fetched
-    tree=$(git write-tree --missing-ok)
-    if [[ "${tree}" == "$(git rev-parse "${base}^{tree}")" ]]; then
-        echo "No changes to push to ${branch}"
-        exit 0
-    fi
-    commit=$(git commit-tree "${tree}" -p "${base}" -m "${message}")
-
     # --no-thin: a thin pack would fetch old blobs as delta bases
-    if git push -q --no-thin origin "${commit}:refs/heads/${branch}"; then
+    thin=--no-thin
+
+    if [[ "${mode}" == "squash" ]]; then
+        # The raw object: in the shallow clone, every commit looks parentless
+        if [[ "$(git cat-file commit "${base}")" != *$'\nparent '* ]]; then
+            echo "${branch} is already a single commit"
+            exit 0
+        fi
+        commit=$(git commit-tree "${base}^{tree}" -m "Squash the history of ${branch} up to ${base}")
+        # Only a thin pack from the shallow clone leaves out the tip's tree
+        # (and its blobs) when the new commit has no parent
+        thin=--thin
+    else
+        git read-tree "${base}"
+
+        if [[ "${mode}" == "remove" ]]; then
+            git rm -r -q --cached --ignore-unmatch -- "${dirs[@]}"
+        else
+            prefix=""
+            if [[ "${dest}" != "." ]]; then
+                git rm -r -q --cached --ignore-unmatch -- "${dest}"
+                prefix="${dest}/"
+            fi
+            # Unlike read-tree --prefix, this doesn't fetch blobs of existing entries
+            GIT_INDEX_FILE="${src_index}" git ls-files -s -z |
+                sed -z "s|\t|\t${prefix}|" |
+                git update-index -z --index-info
+        fi
+
+        # --missing-ok: blobs of the rest of the site are not fetched
+        tree=$(git write-tree --missing-ok)
+        if [[ "${tree}" == "$(git rev-parse "${base}^{tree}")" ]]; then
+            echo "No changes to push to ${branch}"
+            exit 0
+        fi
+        commit=$(git commit-tree "${tree}" -p "${base}" -m "${message}")
+    fi
+
+    # The lease keeps a squash from dropping a concurrent writer's commit
+    if git push -q "${thin}" --force-with-lease="refs/heads/${branch}:${base}" \
+        origin "${commit}:refs/heads/${branch}"; then
         echo "Pushed ${commit} to ${branch} (attempt ${attempt})"
         exit 0
     fi
