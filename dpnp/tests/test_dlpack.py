@@ -63,7 +63,7 @@ class TestDLPack:
         y5 = xp.diagonal(x).copy()
         assert_array_equal(y5, xp.from_dlpack(y5))
 
-    def test_device(self):
+    def test_dlpack_device(self):
         x = dpnp.arange(5)
         assert x.__dlpack_device__()[0] == dpnp.DLDeviceType.kDLOneAPI
         y = dpnp.from_dlpack(x)
