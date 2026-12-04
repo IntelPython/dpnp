@@ -236,10 +236,10 @@ std::pair<sycl::event, sycl::event>
 
         auto comp_ev = contig_fn(q, nelems, py_nan, py_posinf, py_neginf,
                                  src_data, dst_data, depends);
-        sycl::event ht_ev =
+        sycl::event keep_args_alive_ev =
             dpnp::utils::keep_args_alive(q, {src, dst}, {comp_ev});
 
-        return std::make_pair(ht_ev, comp_ev);
+        return std::make_pair(keep_args_alive_ev, comp_ev);
     }
 
     // simplify iteration space
@@ -283,10 +283,10 @@ std::pair<sycl::event, sycl::event>
                       src_data + src_elem_size * src_offset,
                       dst_data + dst_elem_size * dst_offset, depends);
 
-        sycl::event ht_ev =
+        sycl::event keep_args_alive_ev =
             dpnp::utils::keep_args_alive(q, {src, dst}, {comp_ev});
 
-        return std::make_pair(ht_ev, comp_ev);
+        return std::make_pair(keep_args_alive_ev, comp_ev);
     }
 
     auto fn = nan_to_num_dispatch_vector[src_typeid];
@@ -299,11 +299,11 @@ std::pair<sycl::event, sycl::event>
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
 
-    std::vector<sycl::event> host_tasks{};
-    host_tasks.reserve(2);
+    std::vector<sycl::event> cleanup_events{};
+    cleanup_events.reserve(2);
 
     auto ptr_size_event_triple_ = device_allocate_and_pack<py::ssize_t>(
-        q, host_tasks, simplified_shape, simplified_src_strides,
+        q, cleanup_events, simplified_shape, simplified_src_strides,
         simplified_dst_strides);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_triple_));
     const sycl::event &copy_shape_ev = std::get<2>(ptr_size_event_triple_);
@@ -322,10 +322,10 @@ std::pair<sycl::event, sycl::event>
     sycl::event tmp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         q, {comp_ev}, shape_strides_owner);
 
-    host_tasks.push_back(tmp_cleanup_ev);
+    cleanup_events.push_back(tmp_cleanup_ev);
 
     return std::make_pair(
-        dpnp::utils::keep_args_alive(q, {src, dst}, host_tasks), comp_ev);
+        dpnp::utils::keep_args_alive(q, {src, dst}, cleanup_events), comp_ev);
 }
 
 /**

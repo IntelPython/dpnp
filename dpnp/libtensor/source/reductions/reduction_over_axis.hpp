@@ -458,11 +458,11 @@ std::pair<sycl::event, sycl::event> py_reduction_over_axis(
         }
     }
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto arrays_metainfo_packing_triple_ =
         device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events,
+            exec_q, cleanup_events,
             // iteration metadata
             simplified_iteration_shape, simplified_iteration_src_strides,
             simplified_iteration_dst_strides,
@@ -492,10 +492,10 @@ std::pair<sycl::event, sycl::event> py_reduction_over_axis(
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {reduction_ev}, tmp_alloc_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     sycl::event keep_args_event =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
     return std::make_pair(keep_args_event, reduction_ev);
 }
@@ -735,11 +735,11 @@ std::pair<sycl::event, sycl::event> py_tree_reduction_over_axis(
         throw std::runtime_error("Datatypes are not supported");
     }
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto arrays_metainfo_packing_triple_ =
         device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events,
+            exec_q, cleanup_events,
             // iteration metadata
             simplified_iteration_shape, simplified_iteration_src_strides,
             simplified_iteration_dst_strides,
@@ -768,10 +768,10 @@ std::pair<sycl::event, sycl::event> py_tree_reduction_over_axis(
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {reduction_ev}, tmp_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     sycl::event keep_args_event =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
     return std::make_pair(keep_args_event, reduction_ev);
 }
@@ -1004,13 +1004,13 @@ std::pair<sycl::event, sycl::event> py_search_over_axis(
         throw std::runtime_error("Datatypes are not supported");
     }
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
 
     auto arrays_metainfo_packing_triple_ =
         device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events,
+            exec_q, cleanup_events,
             // iteration metadata
             simplified_iteration_shape, simplified_iteration_src_strides,
             simplified_iteration_dst_strides,
@@ -1038,10 +1038,10 @@ std::pair<sycl::event, sycl::event> py_search_over_axis(
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {comp_ev}, tmp_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     sycl::event keep_args_event =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
     return std::make_pair(keep_args_event, comp_ev);
 }
@@ -1274,10 +1274,10 @@ std::pair<sycl::event, sycl::event>
 
     auto fn = strided_dispatch_vector[src_typeid];
 
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     auto iter_red_metadata_packing_triple_ =
         dpnp::tensor::offset_utils::device_allocate_and_pack<py::ssize_t>(
-            exec_q, host_task_events, simplified_iter_shape,
+            exec_q, cleanup_events, simplified_iter_shape,
             simplified_iter_src_strides, simplified_iter_dst_strides,
             simplified_red_shape, simplified_red_src_strides);
     auto packed_shapes_strides_owner =
@@ -1304,10 +1304,10 @@ std::pair<sycl::event, sycl::event>
 
     sycl::event temp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {red_ev}, packed_shapes_strides_owner);
-    host_task_events.push_back(temp_cleanup_ev);
+    cleanup_events.push_back(temp_cleanup_ev);
 
     sycl::event keep_args_event =
-        dpnp::utils::keep_args_alive(exec_q, {src, dst}, host_task_events);
+        dpnp::utils::keep_args_alive(exec_q, {src, dst}, cleanup_events);
 
     return std::make_pair(keep_args_event, red_ev);
 }

@@ -53,8 +53,8 @@ namespace td_ns = dpnp::tensor::type_dispatch;
 namespace dpnp::extensions::vm
 {
 // Releases the GIL around a oneMKL VM call. On a CPU device VM waits on its
-// `depends` and computes on the calling thread, so holding the GIL can
-// deadlock with host tasks that need it (e.g. on an in-order queue).
+// `depends` and computes on the calling thread, and holding the GIL meanwhile
+// would stall dpctl's deferred releases, which take it.
 using vm_gil_release = py::gil_scoped_release;
 
 namespace py_internal

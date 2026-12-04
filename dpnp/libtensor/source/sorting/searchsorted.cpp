@@ -376,13 +376,13 @@ std::pair<sycl::event, sycl::event>
             simplified_common_shape, simplified_needles_strides,
             simplified_positions_strides, needles_offset, positions_offset);
     }
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
 
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events,
+        exec_q, cleanup_events,
         // vectors being packed
         simplified_common_shape, simplified_needles_strides,
         simplified_positions_strides);
@@ -422,11 +422,11 @@ std::pair<sycl::event, sycl::event>
         dpnp::tensor::alloc_utils::async_smart_free(exec_q, {comp_ev},
                                                     packed_shape_strides_owner);
 
-    host_task_events.push_back(temporaries_cleanup_ev);
-    const sycl::event &ht_ev = dpnp::utils::keep_args_alive(
-        exec_q, {hay, needles, positions}, host_task_events);
+    cleanup_events.push_back(temporaries_cleanup_ev);
+    const sycl::event &keep_args_alive_ev = dpnp::utils::keep_args_alive(
+        exec_q, {hay, needles, positions}, cleanup_events);
 
-    return std::make_pair(ht_ev, comp_ev);
+    return std::make_pair(keep_args_alive_ev, comp_ev);
 }
 
 /*! @brief search for needle from needles in sorted hay,

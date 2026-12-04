@@ -190,11 +190,10 @@ sycl::event
             exec_q, iter_nelems, k, arg_tp, index_data, axis_nelems,
             axis_nelems, vals_tp, inds_tp, {merges_ev});
 
-    sycl::event cleanup_host_task_event =
-        dpnp::tensor::alloc_utils::async_smart_free(exec_q, {write_out_ev},
-                                                    index_data_owner);
+    sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, {write_out_ev}, index_data_owner);
 
-    return cleanup_host_task_event;
+    return cleanup_event;
 };
 
 template <typename T1, typename T2>
@@ -431,11 +430,10 @@ sycl::event topk_merge_impl(
                 exec_q, iter_nelems, k, arg_tp, index_data, alloc_len,
                 axis_nelems, vals_tp, inds_tp, {merges_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(exec_q, {write_topk_ev},
-                                                        index_data_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {write_topk_ev}, index_data_owner);
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
