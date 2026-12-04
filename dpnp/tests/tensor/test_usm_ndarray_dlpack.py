@@ -927,6 +927,24 @@ def test_copy_via_host():
         assert z.usm_type == "device"
 
 
+@pytest.mark.parametrize(
+    "x_np",
+    [
+        np.asarray(7, dtype="i4"),
+        np.arange(8, dtype="i4")[::2],
+        np.arange(4, dtype="i4")[::-1],
+        np.asfortranarray(np.arange(6, dtype="i4").reshape(2, 3)),
+    ],
+    ids=["0d", "strided", "reversed", "F-contig"],
+)
+def test_copy_via_host_layouts(x_np):
+    q = get_queue_or_skip()
+    y = dpt.from_dlpack(x_np, device=q.sycl_device)
+    assert isinstance(y, dpt.usm_ndarray)
+    assert y.shape == x_np.shape
+    assert np.array_equal(dpt.asnumpy(y), x_np)
+
+
 def test_copy_via_host_gh_1789():
     "Test based on review example from gh-1789"
     get_queue_or_skip()
@@ -939,6 +957,23 @@ def test_copy_via_host_gh_1789():
         dpt.from_dlpack(x_np)
     with pytest.raises(BufferError):
         dpt.from_dlpack(x_np, device=(14, 0))
+
+
+@pytest.mark.parametrize(
+    "x_np",
+    [np.array([1.5, -2.25, 3.0]), np.array([1.5 - 2j, 0.25j])],
+    ids=["float64", "complex128"],
+)
+def test_copy_via_host_fp64(x_np):
+    q = get_queue_or_skip()
+
+    y = dpt.from_dlpack(x_np, device=q.sycl_device)
+    exp_dt = x_np.dtype
+    if not q.sycl_device.has_aspect_fp64:
+        # cast on the host, as dpnp.tensor.asarray does
+        exp_dt = np.float32 if exp_dt.kind == "f" else np.complex64
+    assert y.dtype == exp_dt
+    assert np.array_equal(dpt.asnumpy(y), x_np)
 
 
 class LegacyContainer:

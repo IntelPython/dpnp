@@ -952,6 +952,8 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         Xusm_dtype = (
             "float32" if dt.char == "d" else "complex64"
         )
+        # the bytes are copied as is, so cast on the host first
+        np_ary = np_ary.astype(Xusm_dtype)
     else:
         Xusm_dtype = dt
     if np_ary.size == 0:
@@ -964,7 +966,10 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         )
     usm_mem = dpmem.MemoryUSMDevice(np_ary.nbytes, queue=q)
     usm_ary = usm_ndarray(np_ary.shape, dtype=Xusm_dtype, buffer=usm_mem)
-    usm_mem.copy_from_host(np.reshape(np_ary.view(dtype="u1"), -1))
+    # 0-d and non-C-contiguous arrays have no flat uint8 view
+    usm_mem.copy_from_host(
+        np.ascontiguousarray(np_ary).reshape(-1).view(dtype="u1")
+    )
     return usm_ary
 
 
