@@ -1772,7 +1772,7 @@ class TestSpacing:
             assert_allclose(result, expected)
 
     @pytest.mark.parametrize("sign", [1, -1])
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
     def test_subnormal(self, sign, dt):
         fi = numpy.finfo(dt)
         sub, tiny = fi.smallest_subnormal, fi.tiny

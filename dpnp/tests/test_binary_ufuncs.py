@@ -22,6 +22,7 @@ from .helper import (
     get_integer_dtypes,
     get_integer_float_dtypes,
     has_support_aspect16,
+    is_old_gpu_driver,
     numpy_version,
 )
 from .third_party.cupy import testing
@@ -558,7 +559,7 @@ class TestLdexp:
         expected = numpy.ldexp(mant[::stride], exp[::stride], out=out[::stride])
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
     def test_subnormal(self, dt):
         fi = numpy.finfo(dt)
         sub, tiny = fi.smallest_subnormal, fi.tiny
@@ -725,7 +726,7 @@ class TestNextafter:
         expected = numpy.nextafter(numpy.nan, a)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
     def test_subnormal(self, dt):
         fi = numpy.finfo(dt)
         sub, tiny = fi.smallest_subnormal, fi.tiny
@@ -737,6 +738,24 @@ class TestNextafter:
         result = dpnp.nextafter(ia, ib)
         expected = numpy.nextafter(a, b)
         assert_equal(result, expected)
+
+    @pytest.mark.xfail(
+        is_old_gpu_driver(40734),
+        reason="GSD-13906: fixed in IGC 2.43.9 (Compute Runtime 26.44)",
+        strict=False,
+    )
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
+    def test_subnormal_to_zero(self, dt):
+        sub = numpy.finfo(dt).smallest_subnormal
+
+        a = numpy.array([sub, sub, -sub, -sub], dtype=dt)
+        b = numpy.array([0, -1, 0, 1], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = dpnp.nextafter(ia, ib)
+        expected = numpy.nextafter(a, b)
+        assert_equal(result, expected)
+        assert_equal(dpnp.signbit(result), numpy.signbit(expected))
 
     @pytest.mark.skipif(not has_support_aspect16(), reason="no fp16 support")
     @pytest.mark.parametrize("val", [0x7C00, 0x8000], ids=["val1", "val2"])

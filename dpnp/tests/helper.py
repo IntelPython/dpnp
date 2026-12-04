@@ -1,4 +1,5 @@
 import importlib.util
+import re
 from enum import Enum
 from sys import platform
 
@@ -495,6 +496,24 @@ def is_lts_driver(version=LTS_VERSION.V1_6, device=None):
     """
     dev = dpctl.select_default_device() if device is None else device
     return dev.has_aspect_gpu and version.value in dev.driver_version
+
+
+def is_old_gpu_driver(build, device=None):
+    """
+    Return True if a test is running on an Intel GPU device whose Compute
+    Runtime build is older than `build` (e.g. 40734 for 26.44.40734),
+    False otherwise.
+    """
+    dev = dpctl.select_default_device() if device is None else device
+    if not dev.has_aspect_gpu or dev.backend not in (
+        dpctl.backend_type.level_zero,
+        dpctl.backend_type.opencl,
+    ):
+        return False
+
+    # the build is the third field: "1.15.39122+14" (L0), "26.27.39122.14"
+    m = re.match(r"\d+\.\d+\.(\d+)", dev.driver_version)
+    return m is None or int(m.group(1)) < build
 
 
 def is_ptl(device=None):
