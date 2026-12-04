@@ -36,6 +36,7 @@ import dpnp
 import dpnp.tensor as dpt
 
 from .dpnp_array import dpnp_array
+from .dpnp_utils.dpnp_utils_statistics import get_minmax_scalars
 
 
 class flatiter:
@@ -143,7 +144,11 @@ class flatiter:
 
         # fancy int indices wrap instead of raising, so bounds-check
         size = self._size
-        hi, lo = int(idx.max()), int(idx.min())
+        if isinstance(idx, numpy.ndarray):
+            lo, hi = int(idx.min()), int(idx.max())
+        else:
+            lo, hi = get_minmax_scalars(idx)
+
         if hi >= size:
             raise IndexError(f"index {hi} is out of bounds for size {size}")
         if lo < -size:
