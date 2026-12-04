@@ -1,0 +1,7 @@
+cmake==4.4.5
+ninja==1.13.2
+numpy==2.5.5
+scikit-build==0.19.1
+setuptools==84.2.1
+versioneer[toml]==0.29
+wheel==0.48.0

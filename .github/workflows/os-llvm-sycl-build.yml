@@ -133,10 +133,7 @@ jobs:
           path: ${{ env.dpctl-repo-path }}
 
       - name: Install dpnp dependencies
-        # TODO: lift the scikit-build cap when dpnp (https://github.com/IntelPython/dpnp/issues/3222) and dpctl, which this job builds from source, move to scikit-build-core; 1.0 dropped the classic backend
-        run: |
-          pip install numpy cython setuptools"<80" pytest "scikit-build<1.0" cmake ninja versioneer[toml]==0.29 \
-              mkl-devel-dpcpp onedpl-devel
+        run: pip install -r environments/os_llvm_sycl_build.txt
 
       - name: Create set_allvars.sh
         run: |

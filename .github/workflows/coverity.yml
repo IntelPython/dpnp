@@ -53,11 +53,8 @@ jobs:
           architecture: x64
 
       - name: Install dpnp build dependencies
-        # Cython pinned so the generated code, and the Coverity CIDs, stay stable
-        # TODO: lift the scikit-build cap when the build moves to scikit-build-core (https://github.com/IntelPython/dpnp/issues/3222); 1.0 dropped the classic backend
-        run: |
-          pip install cmake "cython==3.3.0" ninja numpy "scikit-build<1.0" setuptools wheel \
-                      "versioneer[toml]==0.29"
+        # Cython pinned here, out of Dependabot's reach, so the generated code, and the Coverity CIDs, stay stable
+        run: pip install -r environments/coverity.txt "cython==3.3.0"
 
       - name: Install dpctl
         # dpctl_pkg.txt replaces PyPI, so numpy must come from the step above
