@@ -1771,6 +1771,22 @@ class TestSpacing:
             expected[1] *= -1
             assert_allclose(result, expected)
 
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
+    def test_subnormal(self, sign, dt):
+        fi = numpy.finfo(dt)
+        sub, tiny = fi.smallest_subnormal, fi.tiny
+
+        a = numpy.array(
+            [sub, 2 * sub, 3 * sub, tiny - sub, tiny, 2 * tiny], dtype=dt
+        )
+        a *= sign
+        ia = dpnp.array(a)
+
+        result = dpnp.spacing(ia)
+        expected = numpy.spacing(a)
+        assert_equal(result, expected)
+
     @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
     @pytest.mark.parametrize("val", [1, 1e-5, 1000])
     @pytest.mark.parametrize("xp", [numpy, dpnp])
