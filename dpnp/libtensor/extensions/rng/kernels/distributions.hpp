@@ -467,45 +467,107 @@ T f(BitGenT &bg, StandardNormal<T> &normal, const T dfnum, const T dfden)
     return num / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
-// The error of Stirling's approximation, log(n!) - log(sqrt(2*pi*n)*(n/e)**n)
+// log(sqrt(2*pi))
 template <typename T>
-T stirlerr(const T n)
+inline constexpr T ln_sqrt_2pi = T(0.918938533204672741780329736406);
+
+// log(n!) for n = 0, ..., 15
+template <typename T>
+inline constexpr T log_factorial_table[16] = {
+    T(0.0),
+    T(0.0),
+    T(0.693147180559945309417232121458),
+    T(1.79175946922805500081247735838),
+    T(3.17805383034794561964694160130),
+    T(4.78749174278204599424770093452),
+    T(6.57925121201010099506017829290),
+    T(8.52516136106541430016553103635),
+    T(10.6046029027452502284172274007),
+    T(12.8018274800814696112077178746),
+    T(15.1044125730755152952257093292),
+    T(17.5023078458738858392876529072),
+    T(19.9872144956618861495173623871),
+    T(22.5521638531234228855708498286),
+    T(25.1912211827386815000934346935),
+    T(27.8992713838408915660894392637),
+};
+
+// stirlerr(n) for n = 0, ..., 15, with 0 for the unused n = 0
+template <typename T>
+inline constexpr T stirlerr_table[16] = {
+    T(0.0),
+    T(0.0810614667953272582196702636),
+    T(0.0413406959554092940938221),
+    T(0.0276779256849983391487892927),
+    T(0.0207906721037650931115227724),
+    T(0.0166446911898211921631948653),
+    T(0.0138761288230707479987457270),
+    T(0.0118967099458917700950557241),
+    T(0.0104112652619720964974785675),
+    T(0.00925546218271273291772863664),
+    T(0.00833056343336287125646931865),
+    T(0.00757367548795184079497202422),
+    T(0.00694284010720952986566415267),
+    T(0.00640899418800420706843963108),
+    T(0.00595137011275884773562441596),
+    T(0.00555473355196280137103868998),
+};
+
+// The error of Stirling's approximation, log(n!) - log(sqrt(2*pi*n)*(n/e)**n),
+// for n >= 1
+template <typename T>
+T stirlerr(const std::int64_t n)
 {
     constexpr T S0 = T(1) / T(12);
     constexpr T S1 = T(1) / T(360);
     constexpr T S2 = T(1) / T(1260);
     constexpr T S3 = T(1) / T(1680);
     constexpr T S4 = T(1) / T(1188);
-    // log(sqrt(2*pi))
-    constexpr T ln_sqrt_2pi = T(0.918938533204672741780329736406);
 
-    if (n <= T(15)) {
-        return sycl::lgamma(n + T(1)) - (n + T(0.5)) * sycl::log(n) + n -
-               ln_sqrt_2pi;
+    if (n <= 15) {
+        return stirlerr_table<T>[n];
     }
-    const T nn = n * n;
-    return (S0 - (S1 - (S2 - (S3 - S4 / nn) / nn) / nn) / nn) / n;
+    const T r = T(1) / static_cast<T>(n);
+    const T r2 = r * r;
+    return (S0 - (S1 - (S2 - (S3 - S4 * r2) * r2) * r2) * r2) * r;
+}
+
+// log(n!) for n >= 0
+template <typename T>
+T log_factorial(const std::int64_t n)
+{
+    if (n <= 15) {
+        return log_factorial_table<T>[n];
+    }
+    const T nf = static_cast<T>(n);
+    return stirlerr<T>(n) + (nf + T(0.5)) * sycl::log(nf) - nf + ln_sqrt_2pi<T>;
 }
 
 // Loader's deviance term x*log(x/np) + np - x, given d = x - np, which does
-// not cancel for x close to np
+// not cancel for x close to np. With v = d/(x + np) it is
+// d*v + 2*x*v*(v**2/3 + v**4/5 + ...), whose terms for |v| < 0.1 fall by
+// 100 each, so a fixed number of them reaches the precision of T.
 template <typename T>
 T bd0(const T x, const T np, const T d)
 {
     if (sycl::fabs(d) < T(0.1) * (x + np)) {
-        T v = d / (x + np);
-        T s = d * v;
-        T ej = T(2) * x * v;
-        v = v * v;
-        for (int j = 1; j < 1000; ++j) {
-            ej *= v;
-            const T s1 = s + ej / static_cast<T>(2 * j + 1);
-            if (s1 == s) {
-                return s1;
-            }
-            s = s1;
+        const T v = d / (x + np);
+        const T t = v * v;
+        T P;
+        if constexpr (std::is_same_v<T, double>) {
+            P = T(1) / T(17);
+            P = P * t + T(1) / T(15);
+            P = P * t + T(1) / T(13);
+            P = P * t + T(1) / T(11);
+            P = P * t + T(1) / T(9);
         }
-        return s;
+        else {
+            P = T(1) / T(9);
+        }
+        P = P * t + T(1) / T(7);
+        P = P * t + T(1) / T(5);
+        P = P * t + T(1) / T(3);
+        return d * v + T(2) * x * v * t * P;
     }
     return x * sycl::log(x / np) - d;
 }
@@ -520,13 +582,13 @@ T logfactorial_diff_rest(const std::int64_t a, const std::int64_t b)
     const T af = static_cast<T>(a);
     const T bf = static_cast<T>(b);
     const T d = static_cast<T>(a - b);
-    return stirlerr(af) - stirlerr(bf) - bd0(bf, af, -d) +
+    return stirlerr<T>(a) - stirlerr<T>(b) - bd0(bf, af, -d) +
            T(0.5) * sycl::log1p(d / bf);
 }
 
 // log(a!) - log(b!). The terms of the difference are of the order of
 // (a - b) * log(a), not of a * log(a), so the result keeps its precision
-// for large a and b, where lgamma(a + 1) - lgamma(b + 1) loses all of it.
+// for large a and b, where log(a!) - log(b!) loses all of it.
 template <typename T>
 T logfactorial_diff(const std::int64_t a, const std::int64_t b)
 {
@@ -534,8 +596,7 @@ T logfactorial_diff(const std::int64_t a, const std::int64_t b)
         return T(0);
     }
     if (sycl::min(a, b) < 16) {
-        return sycl::lgamma(static_cast<T>(a) + T(1)) -
-               sycl::lgamma(static_cast<T>(b) + T(1));
+        return log_factorial<T>(a) - log_factorial<T>(b);
     }
     return logfactorial_diff_rest<T>(a, b) +
            static_cast<T>(a - b) * sycl::log(static_cast<T>(a));
@@ -614,7 +675,8 @@ std::int64_t poisson_ptrs(BitGenT &bg, const T lam)
         }
         else {
             const T kf = static_cast<T>(k);
-            log_pmf = -stirlerr(kf) - bd0(kf, lam, static_cast<T>(dk) - lam_f) -
+            log_pmf = -stirlerr<T>(k) -
+                      bd0(kf, lam, static_cast<T>(dk) - lam_f) -
                       T(0.5) * (ln_2pi + sycl::log(kf));
         }
 
