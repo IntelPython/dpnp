@@ -133,22 +133,89 @@ private:
     Derived &self() { return static_cast<Derived &>(*this); }
 };
 
-// Adapts a oneMKL or oneMath device engine to the next_uint32/next_uint64/
+// The stream of the oneMKL and oneMath philox4x32x10 engines for the seed
+// words {key, counter_lo, counter_hi}, behind the next_uint32/next_uint64/
 // next_float/next_double interface NumPy's distribution algorithms are
-// written against.
-template <typename EngineT>
-class BitGen : public UniformBits<BitGen<EngineT>>
+// written against. The engines of vector size 1 run the ten rounds twice
+// for every four words, once for the first and again to keep the other
+// three, and those of vector size 4 keep their own buffer and position
+// next to this one; here each four words take one run of the rounds, and
+// the state is just the counter, the key and the words not yet drawn. The
+// words are shifted down as they are drawn, so that no register vector is
+// indexed at run time.
+class PhiloxBitGen : public UniformBits<PhiloxBitGen>
 {
 private:
-    EngineT engine_;
-    mkl_rng_dev::bits<std::uint32_t> bits_{};
+    std::uint32_t c0_, c1_, c2_, c3_;
+    std::uint32_t k0_, k1_;
+    std::uint32_t w0_ = 0;
+    std::uint32_t w1_ = 0;
+    std::uint32_t w2_ = 0;
+    std::uint32_t w3_ = 0;
+    int left_ = 0;
+
+    void refill()
+    {
+        std::uint32_t c0 = c0_, c1 = c1_, c2 = c2_, c3 = c3_;
+        std::uint32_t k0 = k0_, k1 = k1_;
+#pragma unroll
+        for (int r = 0; r < 10; ++r) {
+            if (r > 0) {
+                k0 += 0x9E3779B9u;
+                k1 += 0xBB67AE85u;
+            }
+            const std::uint64_t p0 =
+                static_cast<std::uint64_t>(0xD2511F53u) * c0;
+            const std::uint64_t p1 =
+                static_cast<std::uint64_t>(0xCD9E8D57u) * c2;
+            const std::uint32_t n0 =
+                static_cast<std::uint32_t>(p1 >> 32) ^ c1 ^ k0;
+            const std::uint32_t n2 =
+                static_cast<std::uint32_t>(p0 >> 32) ^ c3 ^ k1;
+            c1 = static_cast<std::uint32_t>(p1);
+            c3 = static_cast<std::uint32_t>(p0);
+            c0 = n0;
+            c2 = n2;
+        }
+        w0_ = c0;
+        w1_ = c1;
+        w2_ = c2;
+        w3_ = c3;
+        left_ = 4;
+
+        // the 128-bit counter, by one
+        c0_ += 1;
+        const std::uint32_t carry0 = (c0_ == 0);
+        c1_ += carry0;
+        const std::uint32_t carry1 = carry0 & (c1_ == 0);
+        c2_ += carry1;
+        c3_ += carry1 & (c2_ == 0);
+    }
 
 public:
-    explicit BitGen(const EngineT &engine) : engine_(engine) {}
+    PhiloxBitGen(const std::uint64_t key,
+                 const std::uint64_t counter_lo,
+                 const std::uint64_t counter_hi)
+        : c0_(static_cast<std::uint32_t>(counter_lo)),
+          c1_(static_cast<std::uint32_t>(counter_lo >> 32)),
+          c2_(static_cast<std::uint32_t>(counter_hi)),
+          c3_(static_cast<std::uint32_t>(counter_hi >> 32)),
+          k0_(static_cast<std::uint32_t>(key)),
+          k1_(static_cast<std::uint32_t>(key >> 32))
+    {
+    }
 
     std::uint32_t next_uint32()
     {
-        return mkl_rng_dev::generate(bits_, engine_);
+        if (left_ == 0) {
+            refill();
+        }
+        const std::uint32_t res = w0_;
+        w0_ = w1_;
+        w1_ = w2_;
+        w2_ = w3_;
+        --left_;
+        return res;
     }
 
     std::uint64_t next_uint64()
@@ -159,7 +226,7 @@ public:
     }
 };
 
-// The first N words of the stream of BitGen<EngineT>, for a oneMKL or
+// The first N words of the stream of PhiloxBitGen, for a oneMKL or
 // oneMath device engine of vector size N, generated together in one engine
 // call. The sampler must draw no more than N words (see
 // SamplerBase::words_per_item); their positions are then known at compile
@@ -205,8 +272,7 @@ inline constexpr bool is_block_bitgen_v<BlockBitGen<EngineT>> = true;
 
 struct Philox4x32x10
 {
-    using engine_t = mkl_rng_dev::philox4x32x10<1>;
-    using bitgen_t = BitGen<engine_t>;
+    using bitgen_t = PhiloxBitGen;
 
     // Whether the fixed-consumption samplers draw the stream in order,
     // see SampleFunctor
@@ -223,8 +289,8 @@ struct Philox4x32x10
     // directly, with no skip-ahead.
     static bitgen_t make(const EngineState &state, std::uint64_t subsequence)
     {
-        return bitgen_t(engine_t(
-            {state.seed[0], state.counter_lo, state.counter_hi + subsequence}));
+        return bitgen_t(state.seed[0], state.counter_lo,
+                        state.counter_hi + subsequence);
     }
 
     template <unsigned Words>
