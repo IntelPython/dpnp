@@ -175,6 +175,7 @@ def test_reduce_hypot(dtype, stride):
         ("erfcx", -3, 3),
         ("erfinv", -1, 1),
         ("erfcinv", 0, 2),
+        ("ndtri", 0, 1),
     ],
 )
 @pytest.mark.parametrize("stride", [2, -1, -3])
