@@ -2310,7 +2310,7 @@ class TestDiscreteMethods:
     @pytest.mark.parametrize("device_p", [False, True])
     @pytest.mark.parametrize("n, p", [(100, 0.7), (1000, 0.9), (10**9, 0.7)])
     def test_binomial_reflection(self, n, p, device_p, discrete_precision):
-        # BTPE for 1 - p, which the host gives only for a p on the host
+        # BTRS for 1 - p, which the host gives only for a p on the host
         size = 10**6
         if device_p:
             single = discrete_precision == "single"
