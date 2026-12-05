@@ -200,10 +200,15 @@ std::pair<sycl::event, sycl::event>
         return std::make_pair(ht_ev, fill_ev);
     }
 
+    const char *src_data = src.get_data();
+    char *dst_data = dst.get_data();
+
     sycl::event comp_ev;
     try {
-        comp_ev = fn(exec_q, n_iters, n_values, ignore_nan, src.get_data(),
-                     dst.get_data(), all_nan_p, median_deps);
+        // radix select waits for its kernels if a submission throws
+        py::gil_scoped_release release;
+        comp_ev = fn(exec_q, n_iters, n_values, ignore_nan, src_data, dst_data,
+                     all_nan_p, median_deps);
     } catch (...) {
         // the fill must not outlive the flag Python frees on the exception
         if (all_nan_p != nullptr) {

@@ -153,6 +153,8 @@ static sycl::event gesv_impl(sycl::queue &exec_q,
             scratchpad_size, {getrf_event});
     } catch (mkl_lapack::exception const &e) {
         is_exception_caught = true;
+        // the handler waits for a copy of the failing pivot
+        py::gil_scoped_release lock{};
         gesv_utils::handle_lapack_exc(exec_q, lda, a, scratchpad_size,
                                       scratchpad, ipiv, e, error_msg);
     } catch (oneapi::mkl::computation_error const &e) {
@@ -196,6 +198,8 @@ static sycl::event gesv_impl(sycl::queue &exec_q,
             scratchpad_size, depends);
     } catch (mkl_lapack::exception const &e) {
         is_exception_caught = true;
+        // the handler waits for a copy of the failing pivot
+        py::gil_scoped_release lock{};
         gesv_utils::handle_lapack_exc(exec_q, lda, a, scratchpad_size,
                                       scratchpad, ipiv, e, error_msg);
     } catch (sycl::exception const &e) {

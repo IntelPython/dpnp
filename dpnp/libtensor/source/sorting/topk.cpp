@@ -251,9 +251,17 @@ std::pair<sycl::event, sycl::event>
     if (is_src_c_contig && is_vals_c_contig && is_inds_c_contig) {
         auto fn = topk_dispatch_vector[src_typeid];
 
-        sycl::event comp_ev =
-            fn(exec_q, iter_nelems, axis_nelems, k, largest, src.get_data(),
-               vals.get_data(), inds.get_data(), depends);
+        const char *src_data = src.get_data();
+        char *vals_data = vals.get_data();
+        char *inds_data = inds.get_data();
+
+        sycl::event comp_ev;
+        {
+            // radix select waits for its kernels if a submission throws
+            py::gil_scoped_release release;
+            comp_ev = fn(exec_q, iter_nelems, axis_nelems, k, largest, src_data,
+                         vals_data, inds_data, depends);
+        }
 
         sycl::event keep_args_alive_ev =
             dpnp::utils::keep_args_alive(exec_q, {src, vals, inds}, {comp_ev});
