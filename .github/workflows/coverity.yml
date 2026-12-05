@@ -60,8 +60,9 @@ jobs:
                       "versioneer[toml]==0.29"
 
       - name: Install dpctl
-        # dpctl_pkg.txt replaces PyPI, so numpy must come from the step above
-        run: pip install -r environments/dpctl_pkg.txt
+        # dpctl_pkg.txt replaces PyPI, so numpy must come from the step above and
+        # the DPC++ RT from oneAPI
+        run: pip install --no-deps -r environments/dpctl_pkg.txt
 
       - name: Report compiler version
         run: |
