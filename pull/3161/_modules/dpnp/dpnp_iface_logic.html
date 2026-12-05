@@ -1054,6 +1054,7 @@
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/scipy.html">Routines (SciPy) (<code class="xref py py-mod docutils literal notranslate"><span class="pre">dpnp.scipy</span></code>)</a><input aria-label="Toggle navigation of Routines (SciPy) (dpnp.scipy)" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../reference/scipy_linalg.html">Linear algebra (<code class="xref py py-mod docutils literal notranslate"><span class="pre">dpnp.scipy.linalg</span></code>)</a><input aria-label="Toggle navigation of Linear algebra (dpnp.scipy.linalg)" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.solve_triangular.html">dpnp.scipy.linalg.solve_triangular</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.cho_factor.html">dpnp.scipy.linalg.cho_factor</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.cho_solve.html">dpnp.scipy.linalg.cho_solve</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.lu.html">dpnp.scipy.linalg.lu</a></li>
@@ -1183,9 +1184,13 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">dpnp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">dpnp.libtensor._tensor_elementwise_impl</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ti</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">dpnp.tensor</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dpt</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dpnp.tensor._type_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_weak_types_all_py_ints</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_algo.dpnp_elementwise_common</span><span class="w"> </span><span class="kn">import</span> <span class="n">DPNPBinaryFunc</span><span class="p">,</span> <span class="n">DPNPUnaryFunc</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_algo.dpnp_elementwise_common</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DPNPBinaryComparisonFunc</span><span class="p">,</span>
+    <span class="n">DPNPBinaryFunc</span><span class="p">,</span>
+    <span class="n">DPNPUnaryFunc</span><span class="p">,</span>
+    <span class="n">py_int_for_logical</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">dpnp_array</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_usm_allocations</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExecutionPlacementError</span>
@@ -1805,12 +1810,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">equal</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">equal</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"equal"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_equal_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_equal</span><span class="p">,</span>
     <span class="n">_EQUAL_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -1882,12 +1886,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">greater</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">greater</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"greater"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_greater_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_greater</span><span class="p">,</span>
     <span class="n">_GREATER_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -1960,12 +1963,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">greater_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">greater_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"greater_equal"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_greater_equal_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_greater_equal</span><span class="p">,</span>
     <span class="n">_GREATER_EQUAL_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -2936,12 +2938,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">less</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">less</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"less"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_less_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_less</span><span class="p">,</span>
     <span class="n">_LESS_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -3013,12 +3014,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">less_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">less_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"less_equal"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_less_equal_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_less_equal</span><span class="p">,</span>
     <span class="n">_LESS_EQUAL_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -3097,6 +3097,7 @@
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_and_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_and</span><span class="p">,</span>
     <span class="n">_LOGICAL_AND_DOCSTRING</span><span class="p">,</span>
+    <span class="n">py_int_converter</span><span class="o">=</span><span class="n">py_int_for_logical</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -3240,6 +3241,7 @@
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_or_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_or</span><span class="p">,</span>
     <span class="n">_LOGICAL_OR_DOCSTRING</span><span class="p">,</span>
+    <span class="n">py_int_converter</span><span class="o">=</span><span class="n">py_int_for_logical</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -3316,6 +3318,7 @@
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_xor_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_logical_xor</span><span class="p">,</span>
     <span class="n">_LOGICAL_XOR_DOCSTRING</span><span class="p">,</span>
+    <span class="n">py_int_converter</span><span class="o">=</span><span class="n">py_int_for_logical</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -3386,12 +3389,11 @@
 
 <span class="s2">"""</span>
 
-<span class="n">not_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryFunc</span><span class="p">(</span>
+<span class="n">not_equal</span> <span class="o">=</span> <span class="n">DPNPBinaryComparisonFunc</span><span class="p">(</span>
     <span class="s2">"not_equal"</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_not_equal_result_type</span><span class="p">,</span>
     <span class="n">ti</span><span class="o">.</span><span class="n">_not_equal</span><span class="p">,</span>
     <span class="n">_NOT_EQUAL_DOCSTRING</span><span class="p">,</span>
-    <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
         </article>
