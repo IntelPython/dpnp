@@ -1058,6 +1058,7 @@
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/scipy.html">Routines (SciPy) (<code class="xref py py-mod docutils literal notranslate"><span class="pre">dpnp.scipy</span></code>)</a><input aria-label="Toggle navigation of Routines (SciPy) (dpnp.scipy)" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../reference/scipy_linalg.html">Linear algebra (<code class="xref py py-mod docutils literal notranslate"><span class="pre">dpnp.scipy.linalg</span></code>)</a><input aria-label="Toggle navigation of Linear algebra (dpnp.scipy.linalg)" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.solve_triangular.html">dpnp.scipy.linalg.solve_triangular</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.cho_factor.html">dpnp.scipy.linalg.cho_factor</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.cho_solve.html">dpnp.scipy.linalg.cho_solve</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.linalg.lu.html">dpnp.scipy.linalg.lu</a></li>
@@ -1203,6 +1204,7 @@
     <span class="n">acceptance_fn_negative</span><span class="p">,</span>
     <span class="n">acceptance_fn_sign</span><span class="p">,</span>
     <span class="n">acceptance_fn_subtract</span><span class="p">,</span>
+    <span class="n">py_int_for_divide</span><span class="p">,</span>
     <span class="n">resolve_weak_types_2nd_arg_int</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">dpnp_array</span>
@@ -2698,6 +2700,7 @@
     <span class="n">binary_inplace_fn</span><span class="o">=</span><span class="n">ti</span><span class="o">.</span><span class="n">_divide_inplace</span><span class="p">,</span>
     <span class="n">acceptance_fn</span><span class="o">=</span><span class="n">dtu</span><span class="o">.</span><span class="n">_acceptance_fn_divide</span><span class="p">,</span>
     <span class="n">weak_type_resolver</span><span class="o">=</span><span class="n">dtu</span><span class="o">.</span><span class="n">_resolve_weak_types_all_py_ints</span><span class="p">,</span>
+    <span class="n">py_int_converter</span><span class="o">=</span><span class="n">py_int_for_divide</span><span class="p">,</span>
 <span class="p">)</span>
 
 
