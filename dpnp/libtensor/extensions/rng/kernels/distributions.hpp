@@ -185,8 +185,115 @@ T standard_gamma(BitGenT &bg, StandardNormal<T> &normal, const T shape)
     }
 }
 
-// Johnk's algorithm when both parameters are at most one, and a ratio of
-// gamma variates otherwise, as in NumPy's random_beta()
+// Cheng's algorithm BB, for 1 < min(a, b) and max(a, b) < 2**24
+template <typename T, typename BitGenT>
+T beta_cheng_bb(BitGenT &bg, const T aa, const T bb)
+{
+    constexpr T ln4 = T(1.38629436111989061883);
+    constexpr T one_p_ln5 = T(2.60943791243410037460);
+
+    const T a = sycl::fmin(aa, bb);
+    const T b = sycl::fmax(aa, bb);
+    const T alpha = a + b;
+    // (alpha - 2) / (2ab - alpha), without its cancellation for a and b
+    // close to 1
+    const T am1 = a - T(1);
+    const T bm1 = b - T(1);
+    const T beta = sycl::sqrt((am1 + bm1) / (T(2) * am1 * bm1 + am1 + bm1));
+    const T gamma = a + T(1) / beta;
+
+    // |v| <= 37 as beta <= 1, so that w = a*exp(v) is finite
+    T w;
+    for (;;) {
+        const T u1 = bg.template next_open_uniform<T>();
+        const T u2 = bg.template next_open_uniform<T>();
+        const T v = beta * sycl::log(u1 / (T(1) - u1));
+        // a - w, which for large a is a small difference of large terms
+        const T amw = -a * sycl::expm1(v);
+        w = a - amw;
+        const T z = u1 * u1 * u2;
+        const T r = gamma * v - ln4;
+        const T s = amw + r;
+        if (s + one_p_ln5 >= T(5) * z) {
+            break;
+        }
+        const T t = sycl::log(z);
+        if (s > t) {
+            break;
+        }
+        // alpha*log(alpha/(b + w)), with alpha - (b + w) = a - w; its log
+        // of a ratio close to 1 would lose all precision for large alpha
+        if (r + alpha * sycl::log1p(amw / (b + w)) >= t) {
+            break;
+        }
+    }
+    return (aa == a) ? w / (b + w) : b / (b + w);
+}
+
+// Cheng's algorithm BC, for min(a, b) <= 1 < max(a, b) < 2**24.
+//
+// With v = log(u1/(1 - u1))/a and w = b*exp(v), the test and the result
+// are written in e = exp(-v) as alpha*log(alpha/(a*e + b)) and
+// a*e/(a*e + b), which for v > 0 neither overflow nor, for large b,
+// cancel.
+template <typename T, typename BitGenT>
+T beta_cheng_bc(BitGenT &bg, const T aa, const T bb)
+{
+    constexpr T ln4 = T(1.38629436111989061883);
+
+    const T a = sycl::fmin(aa, bb);
+    const T b = sycl::fmax(aa, bb);
+    const T alpha = a + b;
+    const T beta = T(1) / a;
+    const T delta = T(1) + b - a;
+    const T k1 =
+        delta * (T(0.0138889) + T(0.0416667) * a) / (b * beta - T(0.777778));
+    const T k2 = T(0.25) + (T(0.5) + T(0.25) / delta) * a;
+
+    T e, X;
+    for (;;) {
+        const T u1 = bg.template next_open_uniform<T>();
+        const T u2 = bg.template next_open_uniform<T>();
+        T z;
+        bool accept = false;
+        if (u1 < T(0.5)) {
+            const T y = u1 * u2;
+            z = u1 * y;
+            if (T(0.25) * u2 + z - y >= k1) {
+                continue;
+            }
+        }
+        else {
+            z = u1 * u1 * u2;
+            accept = (z <= T(0.25));
+            if (!accept && (z >= k2)) {
+                continue;
+            }
+        }
+        const T v = beta * sycl::log(u1 / (T(1) - u1));
+        e = sycl::exp(-v);
+        X = a * e + b;
+        if (accept) {
+            break;
+        }
+        // X overflows only for v < -88 in float, -709 in double, where
+        // the test cannot pass
+        if (!(X <= std::numeric_limits<T>::max())) {
+            continue;
+        }
+        // alpha - (a*e + b) = -a*expm1(-v)
+        if (alpha * sycl::log1p(-a * sycl::expm1(-v) / X) - ln4 >=
+            sycl::log(z)) {
+            break;
+        }
+    }
+    // a/(a + w) or w/(a + w)
+    return (aa == a) ? a * e / X : b / X;
+}
+
+// Johnk's algorithm when both parameters are at most one, as in NumPy's
+// random_beta(), and otherwise Cheng's algorithms rather than NumPy's ratio
+// of gamma variates, up to 2**24, above which the ratio is kept
 template <typename T, typename BitGenT>
 T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
 {
@@ -250,6 +357,12 @@ T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
                 return (res > T(1)) ? T(1) : res;
             }
         }
+    }
+
+    if (sycl::fmax(a, b) < T(16777216)) {
+        T res = (sycl::fmin(a, b) > T(1)) ? beta_cheng_bb<T>(bg, a, b)
+                                          : beta_cheng_bc<T>(bg, a, b);
+        return (res > T(1)) ? T(1) : res;
     }
 
     const T Ga = standard_gamma<T>(bg, normal, a);
