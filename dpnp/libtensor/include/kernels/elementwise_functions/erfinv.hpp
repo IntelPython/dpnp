@@ -29,6 +29,8 @@
 #pragma once
 
 #include <limits>
+#include <type_traits>
+
 #include <sycl/sycl.hpp>
 
 namespace dpnp::tensor::kernels::erfs::impl
@@ -84,11 +86,11 @@ inline Tp ndtri_central(const Tp d)
     return x * root_2_pi;
 }
 
-// -ndtri(y) for 0 < y <= exp(-2)
+// -ndtri(y) for 0 < y <= exp(-2), given log(y)
 template <typename Tp>
-inline Tp ndtri_tail(const Tp y)
+inline Tp ndtri_tail_log(const Tp log_y)
 {
-    const Tp x = sycl::sqrt(Tp(-2) * sycl::log(y));
+    const Tp x = sycl::sqrt(Tp(-2) * log_y);
     const Tp x0 = x - sycl::log(x) / x;
     const Tp z = Tp(1) / x;
 
@@ -134,6 +136,13 @@ inline Tp ndtri_tail(const Tp y)
     return x0 - x1;
 }
 
+// -ndtri(y) for 0 < y <= exp(-2)
+template <typename Tp>
+inline Tp ndtri_tail(const Tp y)
+{
+    return ndtri_tail_log(sycl::log(y));
+}
+
 template <typename Tp>
 inline Tp ndtri(Tp y0)
 {
@@ -156,6 +165,26 @@ inline Tp ndtri(Tp y0)
         return ndtri_central(y - Tp(0.5));
     }
     const Tp x = ndtri_tail(y);
+    return upper ? x : -x;
+}
+
+// ndtri(y / 2) for 0 < y < 2: y / 2 would round a subnormal y (the smallest
+// to 0), so its tail takes log(y) - log(2), selected to keep one tail call
+template <typename Tp>
+inline Tp ndtri_half(const Tp y)
+{
+    constexpr Tp exp_minus2 = ndtri_exp_minus2<Tp>;
+    const Tp p = Tp(0.5) * y;
+    const bool upper = p > (Tp(1) - exp_minus2);
+    const Tp q = upper ? Tp(1) - p : p;
+    if (q > exp_minus2) {
+        return ndtri_central(q - Tp(0.5));
+    }
+
+    // log(2)
+    constexpr Tp ln2 = 0.6931471805599453094172321214581766L;
+    const bool sub = y < Tp(2) * std::numeric_limits<Tp>::min();
+    const Tp x = ndtri_tail_log(sycl::log(sub ? y : q) - (sub ? ln2 : Tp(0)));
     return upper ? x : -x;
 }
 
@@ -214,7 +243,13 @@ inline Tp erfcinv(Tp y)
     if ((lower < y) && (y < upper)) {
         // 1/sqrt(2)
         constexpr Tp one_div_root_2 = 0.7071067811865475244008443621048490L;
-        return -ndtri(Tp(0.5) * y) * one_div_root_2;
+        if constexpr (std::is_same_v<Tp, float>) {
+            return -ndtri_half(y) * one_div_root_2;
+        }
+        else {
+            // SciPy rounds 0.5 * y for a subnormal y the same way
+            return -ndtri(Tp(0.5) * y) * one_div_root_2;
+        }
     }
     else if (y == lower) {
         return std::numeric_limits<Tp>::infinity();

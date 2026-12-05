@@ -194,3 +194,21 @@ class TestErfinv:
         expected = scipy.special.erfinv(a)[::step]
         # relative only: an absolute tolerance would hide the small values
         assert_allclose(result, expected, rtol=8 * numpy.finfo(dt).resolution)
+
+
+@with_requires("scipy")
+class TestErfcinv:
+    @pytest.mark.parametrize("step", [1, -1])
+    def test_float32_subnormal(self, step):
+        import scipy.special
+
+        # the smallest float32 subnormal and odd multiples of it
+        a = numpy.array([1, 3, 5, 2**20 + 1], dtype=numpy.uint32)
+        a = a.view(numpy.float32)
+        # a negative step takes the SYCL kernel instead of oneMKL VM
+        ia = dpnp.array(a)[::step]
+
+        result = dpnp.scipy.special.erfcinv(ia)
+        expected = scipy.special.erfcinv(a)[::step]
+        tol = 8 * numpy.finfo(numpy.float32).resolution
+        assert_allclose(result, expected, rtol=tol)
