@@ -147,14 +147,16 @@ inline Tp ndtri(Tp y0)
         return std::numeric_limits<Tp>::quiet_NaN();
     }
 
+    // one tail call for both tails, so work-items in different tails don't
+    // diverge
     constexpr Tp exp_minus2 = ndtri_exp_minus2<Tp>;
-    if (y0 > (Tp(1) - exp_minus2)) {
-        return ndtri_tail(Tp(1) - y0);
+    const bool upper = y0 > (Tp(1) - exp_minus2);
+    const Tp y = upper ? Tp(1) - y0 : y0;
+    if (y > exp_minus2) {
+        return ndtri_central(y - Tp(0.5));
     }
-    if (y0 > exp_minus2) {
-        return ndtri_central(y0 - Tp(0.5));
-    }
-    return -ndtri_tail(y0);
+    const Tp x = ndtri_tail(y);
+    return upper ? x : -x;
 }
 
 template <typename Tp>
