@@ -14,7 +14,7 @@ build:
   number: {{ GIT_DESCRIBE_NUMBER }}
   ignore_run_exports:
     - dpctl
-    # Pulls in oneMKL's datafitting and stats, which dpnp doesn't use
+    # Pulls in oneMKL's datafitting, rng and stats, which dpnp doesn't use
     - mkl-dpcpp
     - python
     # building with Intel DPC++ and do not import the MSVC runtime DLLs
@@ -22,7 +22,6 @@ build:
     - ucrt          # [win]
   missing_dso_whitelist:
     - '*DPCTLSyclInterface*'
-    - '*/dpnp_backend_c.dll'        # [win]
   skip: true  # [osx]
 
 requirements:
@@ -58,7 +57,6 @@ requirements:
     - {{ pin_compatible('onemkl-sycl-blas', min_pin='x.x', max_pin='x') }}
     - {{ pin_compatible('onemkl-sycl-dft', min_pin='x.x', max_pin='x') }}
     - {{ pin_compatible('onemkl-sycl-lapack', min_pin='x.x', max_pin='x') }}
-    - {{ pin_compatible('onemkl-sycl-rng', min_pin='x.x', max_pin='x') }}
     - {{ pin_compatible('onemkl-sycl-sparse', min_pin='x.x', max_pin='x') }}
     - {{ pin_compatible('onemkl-sycl-vm', min_pin='x.x', max_pin='x') }}
     - numpy >=1.26.0

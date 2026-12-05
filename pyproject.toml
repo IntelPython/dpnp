@@ -218,7 +218,6 @@ mkl = "mkl-devel-dpcpp"
 onemkl-sycl-blas = "mkl-devel-dpcpp"
 onemkl-sycl-dft = "mkl-devel-dpcpp"
 onemkl-sycl-lapack = "mkl-devel-dpcpp"
-onemkl-sycl-rng = "mkl-devel-dpcpp"
 onemkl-sycl-sparse = "mkl-devel-dpcpp"
 onemkl-sycl-vm = "mkl-devel-dpcpp"
 
