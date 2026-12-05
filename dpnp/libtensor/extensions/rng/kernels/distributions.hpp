@@ -572,43 +572,31 @@ T noncentral_f(BitGenT &bg,
     return t / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
+// The samplers below take a uniform on the open interval (0, 1), where
+// NumPy draws again for an endpoint, so that every element takes one draw.
+
 template <typename T, typename BitGenT>
 T laplace(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = bg.template next_uniform<T>();
-        if (U >= T(0.5)) {
-            return loc - scale * sycl::log(T(2) - U - U);
-        }
-        else if (U > T(0)) {
-            return loc + scale * sycl::log(U + U);
-        }
-        // reject U == 0
+    const T U = bg.template next_open_uniform<T>();
+    if (U >= T(0.5)) {
+        return loc - scale * sycl::log(T(2) - U - U);
     }
+    return loc + scale * sycl::log(U + U);
 }
 
 template <typename T, typename BitGenT>
 T gumbel(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = T(1) - bg.template next_uniform<T>();
-        if (U < T(1)) {
-            return loc - scale * sycl::log(-sycl::log(U));
-        }
-        // reject U == 1
-    }
+    const T U = bg.template next_open_uniform<T>();
+    return loc - scale * sycl::log(-sycl::log(U));
 }
 
 template <typename T, typename BitGenT>
 T logistic(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = bg.template next_uniform<T>();
-        if (U > T(0)) {
-            return loc + scale * sycl::log(U / (T(1) - U));
-        }
-        // reject U == 0
-    }
+    const T U = bg.template next_open_uniform<T>();
+    return loc + scale * sycl::log(U / (T(1) - U));
 }
 
 // NumPy's random_wald() takes X = mean*(1 - 2/(1 + sqrt(1 + 4*scale/Y))),

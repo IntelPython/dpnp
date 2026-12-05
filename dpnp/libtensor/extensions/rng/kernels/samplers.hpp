@@ -532,6 +532,9 @@ private:
     Param<T> scale_;
 
 public:
+    // one uniform value per element
+    static constexpr unsigned words_per_item = uniform_words<T>;
+
     LaplaceSampler(const Param<T> &loc, const Param<T> &scale)
         : loc_(loc), scale_(scale)
     {
@@ -553,6 +556,9 @@ private:
     Param<T> scale_;
 
 public:
+    // one uniform value per element
+    static constexpr unsigned words_per_item = uniform_words<T>;
+
     GumbelSampler(const Param<T> &loc, const Param<T> &scale)
         : loc_(loc), scale_(scale)
     {
@@ -574,6 +580,9 @@ private:
     Param<T> scale_;
 
 public:
+    // one uniform value per element
+    static constexpr unsigned words_per_item = uniform_words<T>;
+
     LogisticSampler(const Param<T> &loc, const Param<T> &scale)
         : loc_(loc), scale_(scale)
     {

@@ -113,6 +113,22 @@ public:
         }
     }
 
+    // Uniform on the open interval (0, 1), from the words of one
+    // next_uniform: the odd multiples of 2**-24, or 2**-53, so that 1 - u
+    // is exact and of the same set
+    template <typename T>
+    T next_open_uniform()
+    {
+        if constexpr (std::is_same_v<T, double>) {
+            return static_cast<double>((self().next_uint64() >> 11) | 1) *
+                   (1.0 / 9007199254740992.0);
+        }
+        else {
+            return static_cast<float>((self().next_uint32() >> 8) | 1) *
+                   (1.0f / 16777216.0f);
+        }
+    }
+
 private:
     Derived &self() { return static_cast<Derived &>(*this); }
 };
