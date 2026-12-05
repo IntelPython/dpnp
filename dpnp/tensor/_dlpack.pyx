@@ -956,6 +956,14 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         np_ary = np_ary.astype(Xusm_dtype)
     else:
         Xusm_dtype = dt
+    if np_ary.size == 0:
+        # MemoryUSMDevice and copy_from_host reject zero bytes
+        return usm_ndarray(
+            np_ary.shape,
+            dtype=Xusm_dtype,
+            buffer="device",
+            buffer_ctor_kwargs={"queue": q},
+        )
     usm_mem = dpmem.MemoryUSMDevice(np_ary.nbytes, queue=q)
     usm_ary = usm_ndarray(np_ary.shape, dtype=Xusm_dtype, buffer=usm_mem)
     # 0-d and non-C-contiguous arrays have no flat uint8 view
