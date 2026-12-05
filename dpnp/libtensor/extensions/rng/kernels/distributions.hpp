@@ -1026,9 +1026,12 @@ std::int64_t negative_binomial(BitGenT &bg,
     return poisson<T>(bg, Y);
 }
 
+// One uniform per element, even for an invalid p, so that the sampler
+// takes a fixed number of words
 template <typename T, typename BitGenT>
 std::int64_t geometric(BitGenT &bg, const T p)
 {
+    const T U = bg.template next_uniform<T>();
     if (!(p > T(0))) {
         // invalid, and the inversion would convert NaN or -inf to int64
         return std::numeric_limits<std::int64_t>::min();
@@ -1039,7 +1042,6 @@ std::int64_t geometric(BitGenT &bg, const T p)
         T sum = p;
         T prod = p;
         const T q = T(1) - p;
-        const T U = bg.template next_uniform<T>();
         while (U > sum) {
             prod *= q;
             const T next = sum + prod;
@@ -1054,10 +1056,9 @@ std::int64_t geometric(BitGenT &bg, const T p)
         return X;
     }
 
-    // inversion
-    // a uniform of exactly 0, once in 2**24 draws in float, gives z = 0
-    const T z = sycl::fmax(
-        sycl::ceil(-standard_exponential<T>(bg) / sycl::log1p(-p)), T(1));
+    // inversion, by a standard exponential -log1p(-U); a U of exactly 0,
+    // once in 2**24 draws in float, gives z = 0
+    const T z = sycl::fmax(sycl::ceil(sycl::log1p(-U) / sycl::log1p(-p)), T(1));
     // the smallest value above INT64_MAX in both float and double
     if (z >= T(9.223372036854775808e18)) {
         return std::numeric_limits<std::int64_t>::max();

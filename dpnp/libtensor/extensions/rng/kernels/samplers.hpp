@@ -723,6 +723,9 @@ private:
     Param<T> p_;
 
 public:
+    // one uniform value per element
+    static constexpr unsigned words_per_item = uniform_words<T>;
+
     explicit GeometricSampler(const Param<T> &p) : p_(p) {}
 
     template <typename BitGenT, typename IndexT>
