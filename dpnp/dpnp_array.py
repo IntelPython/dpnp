@@ -95,16 +95,21 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
-def _reconstruct_from_host(array_class, host_array, usm_type):
+def _reconstruct_from_host(array_class, host_array, usm_type, sycl_queue):
     """
-    Rebuild an unpickled array from its host copy on the default device.
+    Rebuild an unpickled array from its host copy on `sycl_queue`.
 
     Pickles refer to this function, so keep its name and signature.
 
     """
 
     # explicit dtype raises instead of downcasting on devices without fp64
-    res = dpnp.asarray(host_array, dtype=host_array.dtype, usm_type=usm_type)
+    res = dpnp.asarray(
+        host_array,
+        dtype=host_array.dtype,
+        usm_type=usm_type,
+        sycl_queue=sycl_queue,
+    )
     if array_class is not dpnp_array:
         res = res.view(type=array_class)
     return res
@@ -578,18 +583,26 @@ class dpnp_array:
         Used by :mod:`pickle` to serialize the array.
 
         The data is copied to the host and pickled together with the array
-        type and the USM type. Unpickling allocates the array on the default
-        SYCL device with the original USM type, so it may end up on a
-        different device than the one it was pickled from.
+        type, the USM type and the SYCL queue. Unpickling allocates the array
+        with the original USM type on the queue as :mod:`dpctl` restores it:
+        a queue with default properties comes back as the cached queue of its
+        device, and arrays pickled in one call that share an ``"in_order"``
+        or ``"enable_profiling"`` queue come back on one new queue.
 
-        Unpickling raises ``ValueError`` if the default device does not
-        support the data type, e.g. ``float64`` on a device without
-        double-precision support.
+        Pickling raises :exc:`pickle.PicklingError` if the device of the
+        queue is not a root device, or its context is not the default context
+        of that device. Unpickling raises :exc:`pickle.UnpicklingError` if
+        the device is not available.
 
         """
         return (
             _reconstruct_from_host,
-            (type(self), self.asnumpy(order="A"), self.usm_type),
+            (
+                type(self),
+                self.asnumpy(order="A"),
+                self.usm_type,
+                self.sycl_queue,
+            ),
         )
 
     # '__reduce_ex__',

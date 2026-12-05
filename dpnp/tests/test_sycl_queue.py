@@ -239,8 +239,31 @@ def test_copy_operation(func, device):
 def test_pickle(device):
     x = dpnp.array([[1, 2, 3], [4, 5, 6]], device=device)
     y = pickle.loads(pickle.dumps(x))
-    # unpickled arrays go to the default device, not the original one
-    assert_sycl_queue_equal(y.sycl_queue, dpnp.empty(0).sycl_queue)
+    # a queue with default properties comes back as its device's cached queue
+    q = dpnp.empty(0, device=x.sycl_device).sycl_queue
+    assert_sycl_queue_equal(y.sycl_queue, q)
+    assert_array_equal(y, x)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_in_order_queue(device):
+    q = dpctl.SyclQueue(device, property="in_order")
+    x = dpnp.arange(3, sycl_queue=q)
+    y = dpnp.ones(3, sycl_queue=q)
+
+    x1, y1 = pickle.loads(pickle.dumps((x, y)))
+    assert x1.sycl_queue.is_in_order
+    assert x1.sycl_device == q.sycl_device
+    assert_sycl_queue_equal(x1.sycl_queue, y1.sycl_queue)
+    assert_array_equal(x1 + y1, x + y)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_non_default_context(device):
+    q = dpctl.SyclQueue(dpctl.SyclContext([device]), device)
+    x = dpnp.arange(3, sycl_queue=q)
+    with pytest.raises(pickle.PicklingError, match="default context"):
+        pickle.dumps(x)
 
 
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
