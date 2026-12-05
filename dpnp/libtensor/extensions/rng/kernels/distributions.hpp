@@ -1006,149 +1006,93 @@ std::int64_t binomial_mode(const std::int64_t n, const T r, T &frac)
     return static_cast<std::int64_t>(m);
 }
 
-// Kachitvichyanukul and Schmeiser's BTPE algorithm, for p <= 0.5. The steps
-// are numbered as in NumPy's random_binomial_btpe().
+// Hormann's transformed rejection with squeeze (BTRS), for p <= 0.5 and
+// n*p > 30, rather than NumPy's BTPE, whose four regions and product loop
+// for draws near the mode diverge across work-items. BTPE's squeeze of the
+// log-factorial test is kept.
 //
-// Unlike NumPy's, the mode m is computed exactly in integers, every draw as
-// m plus an offset computed in floats, and the final acceptance test from
-// log-factorials whose large terms are gathered into one. Otherwise, above
-// 2**24 in single precision, or 2**53 in double, the draws would only take
-// the values of floats, and the test would cancel to noise.
+// The mode m is computed exactly in integers, every draw as m plus an
+// offset computed in floats, and the acceptance test from log-factorials
+// whose large terms are gathered into one. Otherwise, above 2**24 in single
+// precision, or 2**53 in double, the draws would only take the values of
+// floats, and the test would cancel to noise.
 template <typename T, typename BitGenT>
-std::int64_t binomial_btpe(BitGenT &bg, const std::int64_t n, const T p)
+std::int64_t binomial_btrs(BitGenT &bg, const std::int64_t n, const T p)
 {
     const T nf = static_cast<T>(n);
-    const T r = sycl::fmin(p, T(1) - p);
-    const T q = T(1) - r;
-    // fm = (n + 1) * r = m + g
+    const T q = T(1) - p;
+    const T nrq = nf * p * q;
+    const T spq = sycl::sqrt(nrq);
+    const T b = T(1.15) + T(2.53) * spq;
+    const T a = T(-0.0873) + T(0.0248) * b + T(0.01) * p;
+    const T alpha = (T(2.83) + T(5.1) / b) * spq;
+    const T vr = T(0.92) - T(4.2) / b;
+    const T log_alpha = sycl::log(alpha);
+
+    // (n + 1) * p = m + g, and c = n*p + 1/2 = m + c_off
     T g;
-    const std::int64_t m = binomial_mode<T>(n, r, g);
+    const std::int64_t m = binomial_mode<T>(n, p, g);
     const T mf = static_cast<T>(m);
-    const T nmf = static_cast<T>(n - m);
-    const T p1 =
-        sycl::floor(T(2.195) * sycl::sqrt(nf * r * q) - T(4.6) * q) + T(0.5);
-    // xm = m + 1/2, xl = xm - p1 and xr = xm + p1, all relative to m
-    const T xm = T(0.5);
-    const T xl = xm - p1;
-    const T xr = xm + p1;
-    const T c = T(0.134) + T(20.5) / (T(15.3) + mf);
-    // fm - xl = p1 + dm, xr - fm = p1 - dm and fm - xl * r = (n + 1 - xl) * r
-    // in absolute terms
-    const T dm = g - xm;
-    T a = (p1 + dm) / ((nmf + T(1) - xl) * r);
-    const T laml = a * (T(1) + a / T(2));
-    a = (p1 - dm) / ((mf + xr) * q);
-    const T lamr = a * (T(1) + a / T(2));
-    const T p2 = p1 * (T(1) + T(2) * c);
-    const T p3 = p2 + c / laml;
-    const T p4 = p3 + c / lamr;
-    const T nrq = nf * r * q;
+    const T c_off = g - p + T(0.5);
 
     for (;;) {
-        // Step 10
-        const T u = bg.template next_uniform<T>() * p4;
-        T v = bg.template next_uniform<T>();
-        std::int64_t y;
-        if (u <= p1) {
-            return m + static_cast<std::int64_t>(sycl::floor(xm - p1 * v + u));
-        }
-        else if (u <= p2) {
-            // Step 20
-            const T x = xl + (u - p1) / c;
-            v = v * c + T(1) - sycl::fabs(xm - x) / p1;
-            if (v > T(1)) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(sycl::floor(x));
-        }
-        else if (u <= p3) {
-            // Step 30; reject v == 0 before the undefined cast
-            if (v == T(0)) {
-                continue;
-            }
-            const T dy = sycl::floor(xl + sycl::log(v) / laml);
-            if (!(dy >= -mf - T(1))) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(dy);
-            if (y < 0) {
-                continue;
-            }
-            v = v * (u - p2) * laml;
-        }
-        else {
-            // Step 40; as above
-            if (v == T(0)) {
-                continue;
-            }
-            const T dy = sycl::floor(xr - sycl::log(v) / lamr);
-            if (!(dy <= nmf + T(1))) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(dy);
-            if (y > n) {
-                continue;
-            }
-            v = v * (u - p3) * lamr;
-        }
+        const T U = bg.template next_uniform<T>() - T(0.5);
+        const T V = bg.template next_uniform<T>();
+        const T us = T(0.5) - sycl::fabs(U);
+        const T dk = sycl::floor((T(2) * a / us + b) * U + c_off);
 
-        // Step 50
-        const std::int64_t k = (y > m) ? y - m : m - y;
-        const T kf = static_cast<T>(k);
-        if (!((k > 20) && (kf < nrq / T(2) - T(1)))) {
-            const T s = r / q;
-            const T aa = s * (nf + T(1));
-            T F = T(1);
-            if (m < y) {
-                for (std::int64_t i = m + 1; i <= y; ++i) {
-                    F *= (aa / static_cast<T>(i) - s);
-                }
-            }
-            else if (m > y) {
-                for (std::int64_t i = y + 1; i <= m; ++i) {
-                    F /= (aa / static_cast<T>(i) - s);
-                }
-            }
-            if (v > F) {
-                continue;
-            }
-            return y;
-        }
-
-        // Step 52
-        const T rho =
-            (kf / nrq) *
-            ((kf * (kf / T(3) + T(0.625)) + T(0.16666666666666666)) / nrq +
-             T(0.5));
-        const T t = -kf * kf / (T(2) * nrq);
-        // log(0.0) is fine here
-        const T A = sycl::log(v);
-        if (A < (t - rho)) {
-            return y;
-        }
-        if (A > (t + rho)) {
+        // k = m + dk must be on [0, n]; this also rejects us == 0
+        if (!(sycl::fabs(dk) < T(0x1p62))) {
             continue;
         }
+        const std::int64_t dk_i = static_cast<std::int64_t>(dk);
+        if ((dk_i < -m) || (dk_i > n - m)) {
+            continue;
+        }
+        const std::int64_t k = m + dk_i;
 
-        // log(f(y) / f(m)) = log(m! (n - m)! / (y! (n - y)!)) + d*log(r / q)
-        // with d = y - m, whose large terms make d*log((n - m)*r / (m*q)),
-        // where (n - m)*r - m*q = g - r
-        const T d = static_cast<T>(y - m);
+        if ((us >= T(0.07)) && (V <= vr)) {
+            return k;
+        }
+
+        // log(V*alpha/(a/us**2 + b)) <= log(f(k)/f(m)), where
+        // log(f(k)/f(m)) = log(m! (n - m)! / (k! (n - k)!)) + d*log(p/q) with
+        // d = k - m, whose large terms make d*log((n - m)*p / (m*q)), where
+        // (n - m)*p - m*q = g - p; log(0.0) is fine here
+        const T A = sycl::log(V) + log_alpha - sycl::log(a / (us * us) + b);
+        const T d = static_cast<T>(dk_i);
+
+        // the squeeze of BTPE's step 52: for 20 < |d| < npq/2 - 1,
+        // log(f(k)/f(m)) is within rho of -d**2/(2npq)
+        const T kf = sycl::fabs(d);
+        if ((kf > T(20)) && (kf < nrq / T(2) - T(1))) {
+            const T rho =
+                (kf / nrq) *
+                ((kf * (kf / T(3) + T(0.625)) + T(0.16666666666666666)) / nrq +
+                 T(0.5));
+            const T t = -kf * kf / (T(2) * nrq);
+            if (A < (t - rho)) {
+                return k;
+            }
+            if (A > (t + rho)) {
+                continue;
+            }
+        }
+
         T log_ratio;
-        if (sycl::min(sycl::min(m, y), sycl::min(n - m, n - y)) >= 16) {
-            log_ratio = logfactorial_diff_rest<T>(m, y) +
-                        logfactorial_diff_rest<T>(n - m, n - y) +
-                        d * sycl::log1p((g - r) / (mf * q));
+        if (sycl::min(sycl::min(m, k), sycl::min(n - m, n - k)) >= 16) {
+            log_ratio = logfactorial_diff_rest<T>(m, k) +
+                        logfactorial_diff_rest<T>(n - m, n - k) +
+                        d * sycl::log1p((g - p) / (mf * q));
         }
         else {
-            log_ratio = logfactorial_diff<T>(m, y) +
-                        logfactorial_diff<T>(n - m, n - y) +
-                        d * sycl::log(r / q);
+            log_ratio = logfactorial_diff<T>(m, k) +
+                        logfactorial_diff<T>(n - m, n - k) +
+                        d * sycl::log(p / q);
         }
-        if (A > log_ratio) {
-            continue;
+        if (A <= log_ratio) {
+            return k;
         }
-        return y;
     }
 }
 
@@ -1159,7 +1103,7 @@ std::int64_t
     binomial(BitGenT &bg, const std::int64_t n, const T p, const T q_host)
 {
     // Invalid params are only possible on the device, where they are not
-    // checked. BTPE rejects forever for a NaN p.
+    // checked. BTRS rejects forever for a NaN p.
     if (!(n >= 0) || !(p >= T(0) && p <= T(1))) {
         return std::numeric_limits<std::int64_t>::min();
     }
@@ -1172,14 +1116,14 @@ std::int64_t
         if (p * nf <= T(30)) {
             return binomial_inversion<T>(bg, n, p);
         }
-        return binomial_btpe<T>(bg, n, p);
+        return binomial_btrs<T>(bg, n, p);
     }
 
     const T q = sycl::isnan(q_host) ? T(1) - p : q_host;
     if (q * nf <= T(30)) {
         return n - binomial_inversion<T>(bg, n, q);
     }
-    return n - binomial_btpe<T>(bg, n, q);
+    return n - binomial_btrs<T>(bg, n, q);
 }
 
 template <typename T, typename BitGenT>
