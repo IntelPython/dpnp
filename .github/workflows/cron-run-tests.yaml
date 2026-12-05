@@ -2,8 +2,7 @@ name: Run tests suite
 on:
   # To be able to be triggered manually
   workflow_dispatch:
-  # To guarantee Maintained check is occasionally updated. See
-  # https://github.com/ossf/scorecard/blob/main/docs/checks.md#maintained
+  # Nightly test of the dpnp package of the latest tag
   schedule:
     - cron: '28 2 * * *'
 
@@ -13,7 +12,7 @@ env:
   # Pinned: Miniforge3 26.9.4-0 fails 'conda init' on Windows runners
   miniforge-version: '26.7.2-1'
   package-name: dpnp
-  channels-list: '-c dppy/label/dev -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels'
+  channels-list: '-c dppy/label/dev -c conda-forge --override-channels'
   test-env-name: test
   test-packages: 'pytest scipy'
   rerun-tests-max-attempts: 2
@@ -33,14 +32,10 @@ jobs:
       run:
         shell: ${{ matrix.runner == 'windows-2022' && 'cmd /C CALL {0}' || 'bash -el {0}' }}
 
-    permissions:
-      # Needed to cancel any previous runs that are not completed for a given workflow
-      actions: write
-
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.13']
+        python: ['3.11', '3.12', '3.13']
         runner: [ubuntu-latest, windows-2022]
         include:
           - python: '3.14'
@@ -68,11 +63,6 @@ jobs:
       python-install-spec: "python ${{ matrix.python_spec || format('{0}.*', matrix.python) }}"
 
     steps:
-      - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@d07a454dad7609a92316b57b23c9ccfd4f59af66 # 0.13.1
-        with:
-          access_token: ${{ github.token }}
-
       - name: Find the latest tag
         id: find_latest_tag
         uses: oprypin/find-latest-tag@6957ac556fa6d349727ecabfcaaf9f8e5ee37124 # v1.1.3
@@ -84,31 +74,23 @@ jobs:
         run: |
           echo "Latest tag is ${{ steps.find_latest_tag.outputs.tag }}"
 
+      # Only for the local setup-miniconda action; the tests run from the installed package
+      - name: Checkout DPNP repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
       - name: Setup miniconda
-        id: setup_miniconda
-        continue-on-error: true
-        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        uses: ./.github/actions/setup-miniconda
         with:
           miniforge-version: ${{ env.miniforge-version }}
-          use-mamba: 'true'
-          channels: conda-forge
-          conda-remove-defaults: 'true'
           python-version: ${{ matrix.python }}
+          channels: conda-forge
           activate-environment: ${{ env.test-env-name }}
 
-      - name: ReSetup miniconda
-        if: steps.setup_miniconda.outcome == 'failure'
-        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
-        with:
-          miniforge-version: ${{ env.miniforge-version }}
-          use-mamba: 'true'
-          channels: conda-forge
-          conda-remove-defaults: 'true'
-          python-version: ${{ matrix.python }}
-          activate-environment: ${{ env.test-env-name }}
-
-      - name: Install OCL CPU RT from Intel channel
-        run: mamba install intel-opencl-rt=*=intel_* ${{ env.channels-list }}
+      - name: Install OCL CPU RT
+        run: mamba install intel-opencl-rt ${{ env.channels-list }}
 
       - name: Install dpnp
         id: install_dpnp
@@ -124,19 +106,19 @@ jobs:
       - name: List installed packages
         run: mamba list
 
+      # conda-forge's intel-opencl-rt doesn't register its driver, and the loader reads only the registry
       - name: Activate OCL CPU RT
         if: matrix.runner == 'windows-2022'
         shell: pwsh
         run: |
-          $script_path="$env:CONDA_PREFIX\Scripts\set-intel-ocl-icd-registry.ps1"
-          if (Test-Path $script_path) {
-            &$script_path
-          } else {
-            Write-Warning "File $script_path was NOT found!"
+          $vendors = "HKLM:\SOFTWARE\Khronos\OpenCL\Vendors"
+          $drivers = @(Get-ChildItem -Recurse -Filter intelocl64.dll -Path "$env:CONDA_PREFIX\Library\bin")
+          if ($drivers.Count -eq 0) { throw "No OpenCL CPU driver (intelocl64.dll) under $env:CONDA_PREFIX\Library\bin" }
+          if (-not (Test-Path $vendors)) { New-Item -Path $vendors -Force | Out-Null }
+          foreach ($driver in $drivers) {
+            New-ItemProperty -Path $vendors -Name $driver.FullName -Value 0 -PropertyType DWord -Force | Out-Null
           }
-          # Check the variable assisting OpenCL CPU driver to find TBB DLLs which are not located where it expects them by default
-          $cl_cfg="$env:CONDA_PREFIX\Library\bin\cl.cfg"
-          Get-Content -Tail 5 -Path $cl_cfg
+          Get-ItemProperty -Path $vendors
 
       - name: Smoke test
         run: |

@@ -20,7 +20,7 @@
 #
 
 if(NOT Dpnp_FOUND)
-    find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.Module)
+    find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module)
 
     if(Python_EXECUTABLE)
         execute_process(
@@ -50,7 +50,7 @@ get_filename_component(_dpnp_dir "${Dpnp_INCLUDE_DIR}" DIRECTORY)
 find_path(
     Dpnp_TENSOR_INCLUDE_DIR
     kernels
-    PATHS "${_dpnp_dir}/tensor/libtensor/include"
+    PATHS "${_dpnp_dir}/libtensor/include"
     NO_DEFAULT_PATH
 )
 

@@ -24,7 +24,7 @@ Follow device driver installation instructions to complete the step.
 Python Interpreter
 ==================
 
-You will need Python 3.10, 3.11, 3.12, 3.13, 3.14 or 3.15 installed on your system.
+You will need Python 3.11, 3.12, 3.13, 3.14 or 3.15 installed on your system.
 If you do not have one yet the easiest way to do that is to install
 `Intel Distribution for Python*`_. It installs all essential Python numerical
 and machine learning packages optimized for the Intel hardware, including
@@ -37,22 +37,22 @@ in the next installation section.
 Installation
 ============
 
-Install Package from Intel(R) channel
--------------------------------------------
+Install Package from conda-forge or PyPI
+----------------------------------------
 
 You will need one of the commands below:
 
-* Conda: ``conda install dpnp -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels``
+* Conda: ``conda install dpnp -c conda-forge --override-channels``
 
-* Pip: ``python -m pip install --index-url https://software.repos.intel.com/python/pypi dpnp``
+* Pip: ``python -m pip install dpnp``
 
 These commands install dpnp package along with its dependencies, including
 ``dpctl`` package with `Data Parallel Control Library`_ and all required
 compiler runtimes and OneMKL.
 
 .. warning::
-    Packages from the Intel channel are meant to be used together with dependencies from the **conda-forge** channel, and might not
-    work correctly when used in an environment where packages from the ``anaconda`` default channel have been installed. It is
+    Packages from the **conda-forge** channel might not work correctly when used in an environment where packages from the
+    ``anaconda`` default channel have been installed. It is
     advisable to use the `miniforge <https://github.com/conda-forge/miniforge>`__ installer for ``conda``/``mamba``, as it comes with
     ``conda-forge`` as the only default channel.
 
@@ -70,17 +70,17 @@ Alternatively you can create and activate a local conda build environment:
     conda create -n build-env conda-build
     conda activate build-env
 
-And to build dpnp package from the sources:
+And to build dpnp package from the sources, with ``dpctl``'s dev build from ``dppy/label/dev``:
 
 .. code-block:: bash
 
-    conda-build conda-recipe -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels
+    conda-build conda-recipe -c dppy/label/dev -c conda-forge --override-channels --python 3.14
 
 Finally, to install the result package:
 
 .. code-block:: bash
 
-    conda install dpnp -c local
+    conda install dpnp -c local -c dppy/label/dev -c conda-forge --override-channels
 
 
 Build and Install with scikit-build
@@ -94,18 +94,18 @@ On Linux:
 
 .. code-block:: bash
 
-    conda create -n build-env dpctl cython dpcpp_linux-64 mkl-devel-dpcpp tbb-devel        \
-          onedpl-devel cmake scikit-build ninja versioneer pytest ocl-icd-system           \
-          -c dppy/label/dev -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels
+    conda create -n build-env dpctl cython dpcpp_linux-64 mkl-devel-dpcpp tbb-devel              \
+          onedpl-devel cmake "scikit-build<1.0" ninja versioneer pytest ocl-icd-system           \
+          -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
 On Windows:
 
 .. code-block:: bash
 
-    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel          \
-          onedpl-devel cmake scikit-build ninja versioneer pytest khronos-opencl-icd-loader\
-          -c dppy/label/dev -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels
+    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                \
+          onedpl-devel cmake "scikit-build<1.0" ninja versioneer pytest khronos-opencl-icd-loader\
+          -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
 To build and install the package on Linux OS, run:
@@ -230,7 +230,8 @@ needed when building C++ extensions with dpnp:
     python -m dpnp --tensor-include-dir  # print path to libtensor include directory
 
 These options are useful when building pybind11 extensions that use
-``dpnp4pybind11.hpp`` or libtensor kernel headers.
+``dpnp4pybind11.hpp`` or libtensor kernel headers. Such extensions must be
+compiled as C++20 or later.
 
 
 Testing

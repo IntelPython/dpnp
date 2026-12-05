@@ -43,13 +43,15 @@ available as a pybind11 extension.
 
 from warnings import warn
 
+import dpctl
 import dpctl.utils as dpu
 
 import dpnp
-import dpnp.backend.extensions.lapack._lapack_impl as li
+import dpnp.libtensor._blas_impl as bi
+import dpnp.libtensor._lapack_impl as li
 
 # pylint: disable=no-name-in-module
-import dpnp.tensor._tensor_impl as ti
+import dpnp.libtensor._tensor_impl as ti
 from dpnp.dpnp_utils import get_usm_allocations
 from dpnp.linalg.dpnp_utils_linalg import _common_type, _real_type
 
@@ -351,18 +353,293 @@ def _batched_lu_solve(lu, piv, b, res_type, trans=0):
     return b_h
 
 
-def _is_copy_required(a, res_type):
+def _batched_cho_solve(c, lower, b, res_type, res_usm_type, exec_q):
+    """Solve a batched equation system given Cholesky factors."""
+
+    def solve(c_f, b_f, uplo, _):
+        n, nrhs, batch_size = b_f.shape
+        if c_f.ndim == 2 and _fold_rhs_batch(
+            exec_q, res_type, batch_size, nrhs
+        ):
+            _potrs(c_f, dpnp.reshape(b_f, (n, -1), order="F"), uplo, exec_q)
+        else:
+            _cho_solve_trsm(c_f, b_f, uplo, exec_q)
+
+    # a transposed complex factor is solved with conj(A), see `_factor_f`
+    return _batched_tri_solve(
+        c, b, lower, True, solve, res_type, res_usm_type, exec_q
+    )
+
+
+def _batched_tri_solve(
+    a, b, lower, conj_flipped, solve, res_type, res_usm_type, exec_q
+):
+    """
+    Solve with the triangular matrices or factors `a` (..., n, n) for `b`
+    (n,) or (..., n, nrhs), one of them at least being batched.
+
+    The batch dimensions are broadcast, but an `a` with only size-1 batch
+    dimensions stays 2-D and is shared by the RHS batch.
+    `solve(a_f, b_f, uplo, flipped)` solves in place of the (n, nrhs, batch)
+    F-contiguous `b_f`, given `a_f`, `flipped` from `_factor_f` and `uplo`
+    for `a_f`. With `conj_flipped`, a flipped complex `a` is solved for
+    conj(b), and the solution is conjugated back.
+
+    """
+
+    b_ndim_orig = b.ndim
+    a_bcast, b = _align_lu_solve_broadcast(a, b)
+
+    if b.size == 0:
+        return dpnp.empty(
+            b.shape, dtype=res_type, usm_type=res_usm_type, sycl_queue=exec_q
+        )
+
+    n = a.shape[-1]
+    nrhs = b.shape[-1] if b_ndim_orig > 1 else 1
+    batch_size = a_bcast.size // (n * n)
+
+    # a single matrix, also with size-1 batch dimensions, is not broadcast
+    if a.size == n * n:
+        a = dpnp.reshape(a, (n, n))
+    else:
+        a = dpnp.reshape(a_bcast, (batch_size, n, n))
+    a_f, flipped, a_is_complex = _factor_f(a, res_type)
+    conj = conj_flipped and flipped and a_is_complex
+
+    # the solves overwrite `b`: copy it to (n, nrhs, batch) layout,
+    # through a view in its shape, so a broadcast `b` is not materialized
+    b_f = dpnp.empty(
+        (n, nrhs, batch_size),
+        dtype=res_type,
+        order="F",
+        usm_type=res_usm_type,
+        sycl_queue=exec_q,
+    )
+    b_nd = b if b_ndim_orig > 1 else b[..., None]
+    x = dpnp.reshape(dpnp.moveaxis(b_f, -1, 0), b_nd.shape, copy=False)
+    _copy_rhs(b_nd, x, conj, exec_q)
+
+    solve(a_f, b_f, int(lower != flipped), flipped)
+
+    if conj:
+        dpnp.conj(b_f, out=b_f)
+
+    return x if b_ndim_orig > 1 else x[..., 0]
+
+
+def _cho_solve_trsm(c_f, b_f, uplo, exec_q):
+    """
+    Solve ``A X = B`` in place of `b_f` given the Cholesky factors `c_f`.
+
+    `c_f` is a (n, n, batch) or a shared (n, n) and `b_f` a (n, nrhs, batch)
+    F-contiguous array.
+    Two batched triangular solves are used, since oneMKL 2026.2 potrs_batch
+    solves the batch one matrix at a time: 290x slower than two trsm_batch
+    calls for a (1000, 32, 32) batch on PVC and 14-290x on Panther Lake GPU
+    (internal MKLD-20341).
+
+    """
+
+    # A = F^H F for an upper factor F and A = F F^H for a lower one
+    # (oneapi::mkl::uplo: upper=0, lower=1; trans_op: 0=N, 2=C)
+    for trans_op in (2, 0) if uplo == 0 else (0, 2):
+        _trsm(c_f, b_f, uplo, trans_op, False, exec_q)
+
+
+def _factor_f(a, res_type):
+    """
+    Return the matrix `a` (n, n), or the stack `a` (batch, n, n), cast to
+    `res_type` in the column-major layout of oneMKL: an F-contiguous (n, n)
+    or (n, n, batch) array.
+
+    An F-ordered `a` is used as is, otherwise its C-contiguous copy is passed
+    transposed (flipped), so `uplo` is flipped and op(A) changes. A flipped
+    complex `a` gives conj(A) for op C, so the solves with it are done for
+    the conjugated RHS and solution (a real `a` cast to a complex type needs
+    none).
+    Also returns whether `a` is flipped and whether it was complex.
+
+    """
+
+    a_is_complex = dpnp.issubdtype(a.dtype, dpnp.complexfloating)
+    a = dpnp.astype(a, res_type, copy=False)
+
+    if a.ndim == 2:
+        if a.flags.f_contiguous:
+            return a, False, a_is_complex
+        return dpnp.ascontiguousarray(a).T, True, a_is_complex
+
+    a_f = dpnp.transpose(a, (1, 2, 0))
+    if a_f.flags.f_contiguous:
+        return a_f, False, a_is_complex
+    a = dpnp.ascontiguousarray(a)
+    return dpnp.transpose(a, (2, 1, 0)), True, a_is_complex
+
+
+def _fold_rhs_batch(exec_q, res_type, batch_size, nrhs):
+    """
+    Whether to solve with a 2-D factor in one potrs call, with the RHS batch
+    folded into the columns.
+
+    Otherwise, for a real type on GPU and a small batch, where oneMKL potrs
+    and trsm slow down above 16 columns (internal MKLD-20503), the factor is
+    shared by the batch in trsm_batch (stride 0).
+    The cutoffs were measured with oneMKL 2026.2 on Intel GPUs (PVC,
+    Battlemage, Panther Lake), so CUDA and HIP devices always fold.
+
+    """
+
+    dev = exec_q.sycl_device
+    return not (
+        dev.is_gpu
+        and dev.backend not in (dpctl.backend_type.cuda, dpctl.backend_type.hip)
+        and not dpnp.issubdtype(res_type, dpnp.complexfloating)
+        and 16 < batch_size * nrhs
+        and batch_size <= 32
+    )
+
+
+def _fold_tri_rhs(exec_q, res_type, batch_size, nrhs):
+    """
+    Whether to solve with a 2-D triangular matrix in one trsm call, with the
+    RHS batch folded into the columns.
+
+    The rule of `_fold_rhs_batch` for float64 only: for a single trsm with
+    oneMKL 2026.2, the shared matrix (stride 0) pays off in float64 on Intel
+    GPUs (PVC, Battlemage, Lunar Lake, Panther Lake; internal MKLD-20503),
+    while in float32 it is up to 1.9x slower on Alder Lake and at most 1.3x
+    faster elsewhere.
+
+    """
+
+    return res_type != dpnp.float64 or _fold_rhs_batch(
+        exec_q, res_type, batch_size, nrhs
+    )
+
+
+def _potrs(c_f, b_f, uplo, exec_q):
+    """Solve ``A X = B`` in place of the F-contiguous `b_f` with potrs."""
+
+    # Call the LAPACK extension function _potrs
+    # to solve the system of linear equations with a Cholesky-factored
+    # coefficient matrix, with multiple right-hand sides.
+    _manager = dpu.SequentialOrderManager[exec_q]
+    ht_ev, potrs_ev = li._potrs(
+        exec_q,
+        dpnp.get_usm_ndarray(c_f),
+        dpnp.get_usm_ndarray(b_f),
+        uplo,
+        depends=_manager.submitted_events,
+    )
+    _manager.add_event_pair(ht_ev, potrs_ev)
+
+
+def _trsm(a_f, b_f, uplo, trans_op, unit_diagonal, exec_q):
+    """
+    Solve ``op(A) X = B`` in place of the (n, nrhs, batch) F-contiguous `b_f`
+    for the F-contiguous (n, n, batch) or shared (n, n) `a_f`.
+
+    """
+
+    # Call the BLAS extension function _trsm_batch
+    # to solve the systems with triangular matrices
+    _manager = dpu.SequentialOrderManager[exec_q]
+    ht_ev, trsm_ev = bi._trsm_batch(
+        exec_q,
+        dpnp.get_usm_ndarray(a_f),
+        dpnp.get_usm_ndarray(b_f),
+        uplo,
+        trans_op=trans_op,
+        unit_diag=unit_diagonal,
+        depends=_manager.submitted_events,
+    )
+    _manager.add_event_pair(ht_ev, trsm_ev)
+
+
+def _tri_trans_op(trans, flipped):
+    """
+    Return op(A) for oneMKL, given `trans` (0, 1 or 2) of `solve_triangular`.
+
+    For a flipped `a` (see `_factor_f`), oneMKL sees `a.T`: it is solved with
+    its transpose for trans N, and with it for trans T and C (for a complex
+    `a`, the conjugated system is solved for trans C).
+
+    """
+
+    return int(trans == 0) if flipped else trans
+
+
+def _copy_rhs(src, dst, conj, exec_q):
+    """Copy `src` into `dst`, conjugating it if `conj` is ``True``."""
+
+    if conj and src.dtype == dst.dtype:
+        # fused copy and conjugation
+        dpnp.conj(src, out=dst)
+        return
+
+    _manager = dpu.SequentialOrderManager[exec_q]
+    ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
+        src=dpnp.get_usm_ndarray(src),
+        dst=dst.get_array(),
+        sycl_queue=exec_q,
+        depends=_manager.submitted_events,
+    )
+    _manager.add_event_pair(ht_ev, copy_ev)
+
+    if conj and dpnp.iscomplexobj(src):
+        dpnp.conj(dst, out=dst)
+
+
+def _rhs_f(b, a, overwrite_b, conj, res_type, res_usm_type, exec_q):
+    """
+    Return the right-hand side `b` to be solved in place with the matrix or
+    factor `a`: `b` itself or its F-contiguous copy of `res_type`, conjugated
+    if `conj` is ``True``.
+
+    """
+
+    # SciPy-compatible behavior
+    # Copy is required if:
+    # - overwrite_b is False (always copy),
+    # - dtype mismatch,
+    # - not F-contiguous,
+    # - not writeable,
+    # - USM type differs from the result one,
+    # - b overlaps `a` (e.g. `solve_triangular(a, a)`)
+    if (
+        not overwrite_b
+        or b.usm_type != res_usm_type
+        or _is_copy_required(b, res_type)
+        or ti._array_overlap(dpnp.get_usm_ndarray(a), dpnp.get_usm_ndarray(b))
+    ):
+        b_f = dpnp.empty_like(
+            b, order="F", dtype=res_type, usm_type=res_usm_type
+        )
+        _copy_rhs(b, b_f, conj, exec_q)
+    else:
+        # input is suitable for in-place modification
+        b_f = dpnp.get_result_array(b)
+        if conj:
+            dpnp.conj(b_f, out=b_f)
+    return b_f
+
+
+def _is_copy_required(a, res_type, allow_c_contig=False):
     """
     Determine if `a` needs to be copied before LU decomposition.
     This matches SciPy behavior: copy is needed unless input is suitable
     for in-place modification.
+
+    With `allow_c_contig`, C-contiguous input is also suitable
+    (as for the Cholesky decomposition).
     """
 
     if a.dtype != res_type:
         return True
-    if not a.flags["F_CONTIGUOUS"]:
+    if not (a.flags.f_contiguous or (allow_c_contig and a.flags.c_contiguous)):
         return True
-    if not a.flags["WRITABLE"]:
+    if not a.flags.writable:
         return True
 
     return False
@@ -445,6 +722,139 @@ def _pivots_to_permutation(piv, m):
         dpnp.put_along_axis(perm, j, val_i, axis=-1)  # scatter
 
     return perm
+
+
+def dpnp_cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
+    """
+    dpnp_cho_factor(a, lower=False, overwrite_a=False, check_finite=True)
+
+    Compute the Cholesky decomposition (SciPy-compatible behavior).
+
+    This function mimics the behavior of `scipy.linalg.cho_factor` including
+    support for `overwrite_a` and `check_finite`. Unless `a` is overwritten,
+    the triangle not used by the factorization is zeroed, as in SciPy 1.18.
+
+    """
+
+    res_type = _common_type(a)
+    a_sycl_queue = a.sycl_queue
+
+    if check_finite:
+        if not dpnp.isfinite(a).all():
+            raise ValueError("array must not contain infs or NaNs")
+
+    # accommodate empty arrays
+    if a.size == 0:
+        return dpnp.zeros_like(a, dtype=res_type, order="C"), lower
+
+    _manager = dpu.SequentialOrderManager[a_sycl_queue]
+
+    # SciPy-compatible behavior: factorize in place only 2D input
+    # of the result type which is writable and C- or F-contiguous
+    if (
+        overwrite_a
+        and a.ndim == 2
+        and not _is_copy_required(a, res_type, allow_c_contig=True)
+    ):
+        c = dpnp.get_result_array(a)
+        dep_ev = _manager.submitted_events
+    else:
+        a = dpnp.astype(a, res_type, copy=False)
+
+        # potrf references one triangle only: copy it and zero the other
+        c = dpnp.empty_like(a, order="C")
+        tri_fn = ti._tril if lower else ti._triu
+        ht_ev, copy_ev = tri_fn(
+            src=dpnp.get_usm_ndarray(a),
+            dst=c.get_array(),
+            k=0,
+            sycl_queue=a_sycl_queue,
+            depends=_manager.submitted_events,
+        )
+        _manager.add_event_pair(ht_ev, copy_ev)
+        dep_ev = [copy_ev]
+
+    # oneMKL is column-major and sees a C-contiguous `c` transposed,
+    # so flip `uplo` for it (oneapi::mkl::uplo: upper=0, lower=1)
+    if c.ndim == 2:
+        c_usm = dpnp.get_usm_ndarray(c)
+        if c.flags.c_contiguous:
+            uplo = int(not lower)
+        else:
+            # F-contiguous `c` (overwrite_a=True): pass its C-contiguous view
+            c_usm, uplo = c_usm.T, int(lower)
+
+        # Call the LAPACK extension function _potrf
+        # to compute the Cholesky decomposition
+        ht_ev, potrf_ev = li._potrf(a_sycl_queue, c_usm, uplo, depends=dep_ev)
+    else:
+        n = c.shape[-1]
+        batch_size = c.size // (n * n)
+
+        # Call the LAPACK extension function _potrf_batch
+        # to compute the Cholesky decomposition of a batch of matrices
+        ht_ev, potrf_ev = li._potrf_batch(
+            a_sycl_queue,
+            dpnp.reshape(c, (batch_size, n, n)).get_array(),
+            int(not lower),
+            n,
+            n * n,
+            batch_size,
+            depends=dep_ev,
+        )
+    _manager.add_event_pair(ht_ev, potrf_ev)
+
+    return c, lower
+
+
+def dpnp_cho_solve(c, lower, b, overwrite_b=False, check_finite=True):
+    """
+    dpnp_cho_solve(c, lower, b, overwrite_b=False, check_finite=True)
+
+    Solve an equation system given the Cholesky factorization
+    (SciPy-compatible behavior).
+
+    This function mimics the behavior of `scipy.linalg.cho_solve` including
+    support for `overwrite_b` and `check_finite`.
+
+    """
+
+    res_usm_type, exec_q = get_usm_allocations([c, b])
+    res_type = _common_type(c, b)
+
+    if check_finite:
+        # submit both checks before waiting for the first result
+        c_is_finite = dpnp.isfinite(c).all()
+        b_is_finite = dpnp.isfinite(b).all()
+        if not (c_is_finite and b_is_finite):
+            raise ValueError("array must not contain infs or NaNs")
+
+    # as SciPy, report the shapes of a single system
+    b_core = b.shape if b.ndim < 2 else b.shape[-2:]
+    if c.shape[-1] != b_core[0]:
+        raise ValueError(
+            f"incompatible dimensions ({c.shape[-2:]} and {b_core})"
+        )
+
+    if c.ndim > 2 or b.ndim > 2:
+        # SciPy always copies each 2D slice,
+        # so `overwrite_b` is ignored here
+        return _batched_cho_solve(c, lower, b, res_type, res_usm_type, exec_q)
+
+    # accommodate empty arrays
+    if b.size == 0:
+        return dpnp.empty_like(b, dtype=res_type, usm_type=res_usm_type)
+
+    c_f, flipped, c_is_complex = _factor_f(c, res_type)
+    uplo, conj = int(lower != flipped), flipped and c_is_complex
+
+    b_h = _rhs_f(b, c, overwrite_b, conj, res_type, res_usm_type, exec_q)
+    _potrs(c_f, b_h, uplo, exec_q)
+
+    if conj:
+        dpnp.conj(b_h, out=b_h)
+
+    return b_h
 
 
 def dpnp_lu_factor(a, overwrite_a=False, check_finite=True):
@@ -790,3 +1200,97 @@ def dpnp_lu_solve(lu, piv, b, trans=0, overwrite_b=False, check_finite=True):
     _manager.add_event_pair(ht_ev, getrs_ev)
 
     return b_h
+
+
+def dpnp_solve_triangular(
+    a,
+    b,
+    trans=0,
+    lower=False,
+    unit_diagonal=False,
+    overwrite_b=False,
+    check_finite=True,
+):
+    """
+    dpnp_solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False,
+                          overwrite_b=False, check_finite=True)
+
+    Solve the equation ``a x = b`` for `x`, assuming `a` is a triangular
+    matrix (SciPy-compatible behavior).
+
+    This function mimics the behavior of `scipy.linalg.solve_triangular`
+    including support for `overwrite_b` and `check_finite`, with `trans`
+    given as 0, 1 or 2.
+
+    """
+
+    res_usm_type, exec_q = get_usm_allocations([a, b])
+    res_type = _common_type(a, b)
+
+    # as SciPy, report the shapes of a single system
+    b_core = b.shape if b.ndim < 2 else b.shape[-2:]
+    if a.shape[-1] != b_core[0]:
+        raise ValueError(
+            f"shapes of a {a.shape[-2:]} and b {b_core} are incompatible"
+        )
+    batch_shape = dpnp.broadcast_shapes(a.shape[:-2], b.shape[:-2])
+    is_empty = 0 in batch_shape or 0 in b_core
+
+    # submit all checks before waiting for the first result
+    is_finite = (
+        (dpnp.isfinite(a).all(), dpnp.isfinite(b).all()) if check_finite else ()
+    )
+    # as SciPy, the diagonal is read only to solve a non-empty system
+    is_nonsingular = (
+        unit_diagonal
+        or is_empty
+        or dpnp.all(dpnp.diagonal(a, axis1=-2, axis2=-1))
+    )
+
+    if not all(is_finite):
+        raise ValueError("array must not contain infs or NaNs")
+    if not is_nonsingular:
+        # the first zero of the first singular matrix, as SciPy reports it
+        is_zero = dpnp.diagonal(a, axis1=-2, axis2=-1) == 0
+        idx = int(dpnp.argmax(dpnp.ravel(is_zero))) % a.shape[-1]
+        raise dpnp.linalg.LinAlgError(
+            f"singular matrix: resolution failed at diagonal {idx}"
+        )
+
+    if a.ndim > 2 or b.ndim > 2:
+
+        def solve(a_f, b_f, uplo, flipped):
+            n, nrhs, batch_size = b_f.shape
+            if a_f.ndim == 2 and _fold_tri_rhs(
+                exec_q, res_type, batch_size, nrhs
+            ):
+                b_f = dpnp.reshape(b_f, (n, -1, 1), order="F")
+            trans_op = _tri_trans_op(trans, flipped)
+            _trsm(a_f, b_f, uplo, trans_op, unit_diagonal, exec_q)
+
+        # `overwrite_b` only permits overwriting: a batched `b` is copied
+        return _batched_tri_solve(
+            a, b, lower, trans == 2, solve, res_type, res_usm_type, exec_q
+        )
+
+    # accommodate empty arrays
+    if is_empty:
+        return dpnp.empty_like(b, dtype=res_type, usm_type=res_usm_type)
+
+    a_f, flipped, a_is_complex = _factor_f(a, res_type)
+    conj = flipped and trans == 2 and a_is_complex
+
+    b_f = _rhs_f(b, a, overwrite_b, conj, res_type, res_usm_type, exec_q)
+    _trsm(
+        a_f,
+        dpnp.reshape(b_f, (a.shape[0], -1, 1), order="F"),
+        int(lower != flipped),
+        _tri_trans_op(trans, flipped),
+        unit_diagonal,
+        exec_q,
+    )
+
+    if conj:
+        dpnp.conj(b_f, out=b_f)
+
+    return b_f

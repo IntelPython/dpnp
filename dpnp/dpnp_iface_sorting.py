@@ -39,20 +39,173 @@ it contains:
 
 """
 
-from collections.abc import Sequence
+# pylint: disable=protected-access
+# pylint: disable=no-name-in-module
+
+import operator
+from typing import NamedTuple
+
+import dpctl.utils as dpu
+import numpy
 
 import dpnp
+import dpnp.libtensor._tensor_impl as ti
+import dpnp.libtensor._tensor_sorting_impl as sorting_ext
 import dpnp.tensor as dpt
 
-# pylint: disable=no-name-in-module
-from .dpnp_algo import (
-    dpnp_partition,
-)
 from .dpnp_array import dpnp_array
 from .dpnp_utils import (
     map_dtype_to_device,
 )
 from .tensor._numpy_helper import normalize_axis_index
+
+
+def _normalize_kth(kth, length, check_bounds=True):
+    """
+    Validate `kth` as NumPy does and return it as a list of non-negative
+    integers.
+
+    """
+
+    kth = numpy.asarray(kth)
+    if kth.ndim > 1:
+        raise ValueError("object too deep for desired array")
+    if kth.dtype == numpy.bool_:
+        raise ValueError("Booleans unacceptable as partition index")
+    if not numpy.issubdtype(kth.dtype, numpy.integer):
+        raise TypeError("Partition index must be integer")
+
+    kth = [int(k) for k in kth.ravel()]
+    if not check_bounds:
+        return kth
+    for i, k in enumerate(kth):
+        if k < 0:
+            k += length
+        if not 0 <= k < length:
+            raise ValueError(f"kth(={k}) out of bounds ({length})")
+        kth[i] = k
+    return kth
+
+
+def _partition_by_sort(dtype, n, sycl_device):
+    """
+    Whether rows of `n` elements of `dtype` are partitioned faster by a full
+    sort than by the work-group kernel of radix select on `sycl_device`.
+
+    """
+
+    if not sycl_device.is_gpu:
+        return False
+    dtype = dpnp.dtype(dtype)
+    # the sort gains for 4-byte keys only with few distinct values
+    if dtype.kind not in "iu" or dtype.itemsize < 8:
+        return False
+    # shorter rows are ranked by a sub-group each
+    sub_group_max_n = min(64, 8 * min(sycl_device.sub_group_sizes))
+    return sub_group_max_n < n <= 128
+
+
+def _wrap_partition_argpartition(a, kth, axis, kind, order, return_indices):
+    """
+    Partition `a` along `axis` about a single `kth` by radix select, falling
+    back to a full sort for several `kth`, for complex data types and for the
+    rows whose values `_partition_by_sort` finds a sort faster for.
+
+    """
+
+    dpnp.check_supported_arrays_type(a)
+
+    if kind != "introselect":
+        raise NotImplementedError(
+            "`kind` keyword argument is only supported with its default value."
+        )
+    if order is not None:
+        raise NotImplementedError(
+            "`order` keyword argument is only supported with its default value."
+        )
+
+    if axis is None:
+        a = dpnp.ravel(a)
+        axis = -1
+
+    nd = a.ndim
+    axis = normalize_axis_index(axis, nd)
+    # an empty array is partitioned whatever kth is
+    kth = _normalize_kth(kth, a.shape[axis], check_bounds=a.size > 0)
+
+    if len(kth) == 0:
+        # nothing is to be put in its sorted position
+        if not return_indices:
+            return dpnp.copy(a)
+        idx_shape = [1] * nd
+        idx_shape[axis] = a.shape[axis]
+        idx = dpnp.arange(
+            a.shape[axis],
+            dtype=dpnp.int64,
+            usm_type=a.usm_type,
+            sycl_queue=a.sycl_queue,
+        ).reshape(idx_shape)
+        return dpnp.broadcast_to(idx, a.shape).copy()
+    if (
+        a.size == 0
+        or len(kth) != 1
+        or dpnp.issubdtype(a.dtype, dpnp.complexfloating)
+        or (
+            not return_indices
+            and _partition_by_sort(a.dtype, a.shape[axis], a.sycl_device)
+        )
+    ):
+        sort_fn = dpnp.argsort if return_indices else dpnp.sort
+        return sort_fn(a, axis=axis)
+
+    usm_a = dpnp.get_usm_ndarray(a)
+    if axis != nd - 1:
+        perm = [i for i in range(nd) if i != axis] + [axis]
+        usm_a = dpt.permute_dims(usm_a, perm)
+
+    exec_q = usm_a.sycl_queue
+    _manager = dpu.SequentialOrderManager[exec_q]
+    dep_evs = _manager.submitted_events
+
+    # the rows are partitioned along the last axis of C-contiguous arrays
+    if not usm_a.flags.c_contiguous:
+        usm_tmp = dpt.empty_like(usm_a, order="C")
+        ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
+            src=usm_a, dst=usm_tmp, sycl_queue=exec_q, depends=dep_evs
+        )
+        _manager.add_event_pair(ht_ev, copy_ev)
+        usm_a = usm_tmp
+        dep_evs = [copy_ev]
+
+    if return_indices:
+        partition_fn = sorting_ext._argpartition
+        res_dt = dpt.int64
+    else:
+        partition_fn = sorting_ext._partition
+        res_dt = usm_a.dtype
+
+    usm_res = dpt.empty(
+        usm_a.shape,
+        dtype=res_dt,
+        usm_type=usm_a.usm_type,
+        order="C",
+        sycl_queue=exec_q,
+    )
+    ht_ev, part_ev = partition_fn(
+        usm_a, kth[0], usm_res, sycl_queue=exec_q, depends=dep_evs
+    )
+    _manager.add_event_pair(ht_ev, part_ev)
+
+    if axis != nd - 1:
+        inv_perm = sorted(range(nd), key=lambda d: perm[d])
+        usm_res = dpt.permute_dims(usm_res, inv_perm)
+    return dpnp_array._create_from_usm_ndarray(usm_res)
+
+
+# pylint:disable=missing-class-docstring
+class TopKResult(NamedTuple):
+    values: dpnp.ndarray
+    indices: dpnp.ndarray
 
 
 def _wrap_sort_argsort(
@@ -91,6 +244,79 @@ def _wrap_sort_argsort(
         usm_a, axis=axis, descending=descending, stable=stable, kind=kind
     )
     return dpnp_array._create_from_usm_ndarray(usm_res)
+
+
+def argpartition(a, kth, axis=-1, kind="introselect", order=None):
+    """
+    Perform an indirect partition along the given axis using the algorithm
+    specified by the `kind` keyword. It returns an array of indices of the
+    same shape as `a` that index data along the given axis in partitioned
+    order.
+
+    For full documentation refer to :obj:`numpy.argpartition`.
+
+    Parameters
+    ----------
+    a : {dpnp.ndarray, usm_ndarray}
+        Array to sort.
+    kth : {int, sequence of ints}
+        Element index to partition by. The k-th element will be in its final
+        sorted position and all smaller elements will be moved before it and
+        all larger elements behind it. The order of all elements in the
+        partitions is undefined. If provided with a sequence of k-th it will
+        partition all of them into their sorted position at once.
+    axis : {None, int}, optional
+        Axis along which to sort. If ``None``, the array is flattened before
+        sorting. The default is ``-1``, which sorts along the last axis.
+
+        Default: ``-1``.
+
+    Returns
+    -------
+    index_array : dpnp.ndarray
+        Array of indices that partition `a` along the specified axis. If `a`
+        is one-dimensional, ``a[index_array]`` yields a partitioned `a`. More
+        generally, ``dpnp.take_along_axis(a, index_array, axis=axis)`` always
+        yields the partitioned `a`, irrespective of dimensionality.
+
+    Limitations
+    -----------
+    Parameters `kind` and `order` are only supported with its default value.
+    Otherwise ``NotImplementedError`` exception will be raised.
+
+    See Also
+    --------
+    :obj:`dpnp.partition` : Describes partition algorithms used.
+    :obj:`dpnp.ndarray.partition` : Inplace partition.
+    :obj:`dpnp.argsort` : Full indirect sort.
+    :obj:`dpnp.take_along_axis` : Apply ``index_array`` from argpartition to
+                                  an array as if by calling partition.
+
+    Examples
+    --------
+    One dimensional array:
+
+    >>> import dpnp as np
+    >>> x = np.array([3, 4, 2, 1])
+    >>> x[np.argpartition(x, 3)]
+    array([2, 1, 3, 4]) # may vary
+    >>> x[np.argpartition(x, (1, 3))]
+    array([1, 2, 3, 4]) # may vary
+
+    Multi-dimensional array:
+
+    >>> x = np.array([[3, 4, 2], [1, 3, 1]])
+    >>> index_array = np.argpartition(x, kth=1, axis=-1)
+    >>> # below is the same as np.partition(x, kth=1)
+    >>> np.take_along_axis(x, index_array, axis=-1)
+    array([[2, 3, 4],
+           [1, 1, 3]])
+
+    """
+
+    return _wrap_partition_argpartition(
+        a, kth, axis, kind, order, return_indices=True
+    )
 
 
 def argsort(
@@ -269,60 +495,9 @@ def partition(a, kth, axis=-1, kind="introselect", order=None):
 
     """
 
-    dpnp.check_supported_arrays_type(a)
-
-    if kind != "introselect":
-        raise NotImplementedError(
-            "`kind` keyword argument is only supported with its default value."
-        )
-    if order is not None:
-        raise NotImplementedError(
-            "`order` keyword argument is only supported with its default value."
-        )
-
-    if axis is None:
-        a = dpnp.ravel(a)
-        axis = -1
-
-    nd = a.ndim
-    axis = normalize_axis_index(axis, nd)
-    length = a.shape[axis]
-
-    if isinstance(kth, int):
-        kth = (kth,)
-    elif not isinstance(kth, Sequence):
-        raise TypeError(
-            f"kth must be int or sequence of ints, but got {type(kth)}"
-        )
-    elif not all(isinstance(k, int) for k in kth):
-        raise TypeError("kth is a sequence, but not all elements are integers")
-
-    nkth = len(kth)
-    if nkth == 0 or a.size == 0:
-        return dpnp.copy(a)
-
-    # validate kth
-    kth = list(kth)
-    for i in range(nkth):
-        if kth[i] < 0:
-            kth[i] += length
-
-        if not 0 <= kth[i] < length:
-            raise ValueError(f"kth(={kth[i]}) out of bounds {length}")
-
-    dt = a.dtype
-    if (
-        nd > 1
-        or nkth > 1
-        or dpnp.issubdtype(dt, dpnp.unsignedinteger)
-        or dt in (dpnp.int8, dpnp.int16)
-        or dpnp.is_cuda_backend(a.get_array())
-    ):
-        # sort is a faster path in case of ndim > 1
-        return dpnp.sort(a, axis=axis)
-
-    desc = dpnp.get_dpnp_descriptor(a, copy_when_nondefault_queue=False)
-    return dpnp_partition(desc, kth[0], axis, kind, order).get_pyobj()
+    return _wrap_partition_argpartition(
+        a, kth, axis, kind, order, return_indices=False
+    )
 
 
 def sort(a, axis=-1, kind=None, order=None, *, descending=False, stable=None):
@@ -448,3 +623,136 @@ def sort_complex(a):
             b_dt = map_dtype_to_device(dpnp.complex128, b.sycl_device)
         return b.astype(b_dt)
     return b
+
+
+def top_k(a, k, /, *, axis=-1, mode="largest", sorted=True):
+    """
+    Returns the `k` largest or smallest elements and their indices along an
+    axis.
+
+    For full documentation refer to :obj:`numpy.top_k`.
+
+    Parameters
+    ----------
+    a : {dpnp.ndarray, usm_ndarray}
+        Input array.
+    k : int
+        The number of largest or smallest elements to return. `k` must be
+        a non-negative integer not greater than the size of `a` along `axis`.
+    axis : {None, int}, optional
+        Axis along which to find the largest or smallest elements. If
+        ``None``, the flattened array is used.
+
+        Default: ``-1``.
+    mode : {"largest", "smallest"}, optional
+        If ``"largest"``, the largest elements are returned. If
+        ``"smallest"``, the smallest elements are returned. NaN values (and
+        complex values with a NaN component) are ordered to the end regardless
+        of `mode`, so they are only returned if they are among the top `k`
+        values.
+
+        Default: ``"largest"``.
+    sorted : bool, optional
+        If ``True``, the top `k` elements are returned in sorted order:
+        largest-first for ``mode="largest"`` and smallest-first for
+        ``mode="smallest"``. If ``False``, the order of the elements is
+        unspecified.
+
+        Default: ``True``.
+
+    Returns
+    -------
+    values : dpnp.ndarray
+        The top `k` values of `a`, with the same data type as `a`. The shape
+        is that of `a` with the dimension along `axis` replaced by `k`.
+    indices : dpnp.ndarray
+        The indices of `values` along `axis`, with the same shape as `values`
+        and the default array index data type.
+
+    See Also
+    --------
+    :obj:`dpnp.tensor.top_k` : Array API version; returns the elements in an
+        unspecified order.
+    :obj:`dpnp.argpartition` : Indirect partition.
+    :obj:`dpnp.sort` : Full sorting.
+
+    Notes
+    -----
+    The returned indices are not guaranteed to be stable, i.e., the order of
+    the indices of equal values is not guaranteed to match their order in
+    `a`. This is the case regardless of the value of `sorted`.
+
+    In contrast to :obj:`numpy.top_k`, which returns empty arrays when `axis`
+    is empty, :obj:`dpnp.top_k` raises ``ValueError`` for an empty `axis` and
+    ``k > 0``, as it does for any `k` greater than the size of `axis`.
+
+    Examples
+    --------
+    >>> import dpnp as np
+    >>> a = np.array([[1, 2, 3, 4], [4, 3, 2, 1]])
+    >>> res = np.top_k(a, 2)
+    >>> res.values
+    array([[4, 3],
+           [4, 3]])
+    >>> res.indices
+    array([[3, 2],
+           [0, 1]])
+
+    >>> values, indices = np.top_k(a, 2, axis=0)
+    >>> values
+    array([[4, 3, 3, 4],
+           [1, 2, 2, 1]])
+    >>> indices
+    array([[1, 1, 0, 0],
+           [0, 0, 1, 1]])
+
+    >>> values, indices = np.top_k(a, 2, axis=1, mode="smallest")
+    >>> values
+    array([[1, 2],
+           [1, 2]])
+    >>> indices
+    array([[0, 1],
+           [3, 2]])
+
+    >>> values, indices = np.top_k(np.array([1.0, 2.0, 3.0, np.nan]), 2)
+    >>> values
+    array([3., 2.])
+    >>> indices
+    array([2, 1])
+
+    """
+
+    if mode not in ("largest", "smallest"):
+        raise ValueError(
+            f'mode(="{mode}") must be either "largest" or "smallest".'
+        )
+
+    usm_a = dpnp.get_usm_ndarray(a)
+    if axis is None:
+        usm_a = dpt.reshape(usm_a, (-1,))
+        axis = 0
+    else:
+        axis = normalize_axis_index(axis, ndim=usm_a.ndim)
+
+    k = operator.index(k)
+    n = usm_a.shape[axis]
+    descending = mode == "largest"
+
+    if sorted and 1 < k <= n < 2 * k:
+        # for large k a full sort is cheaper than selecting and then sorting
+        usm_inds = dpt.argsort(usm_a, axis=axis, descending=descending)
+        usm_inds = usm_inds[(slice(None),) * axis + (slice(k),)]
+        usm_vals = dpt.take_along_axis(usm_a, usm_inds, axis=axis)
+    else:
+        usm_vals, usm_inds = dpt.top_k(usm_a, k, axis=axis, mode=mode)
+
+        # tensor.top_k returns the elements in an unspecified order
+        if sorted and k > 1:
+            sort_inds = dpt.argsort(usm_vals, axis=axis, descending=descending)
+            usm_vals = dpt.take_along_axis(usm_vals, sort_inds, axis=axis)
+            usm_inds = dpt.take_along_axis(usm_inds, sort_inds, axis=axis)
+
+    return TopKResult(
+        dpnp_array._create_from_usm_ndarray(usm_vals),
+        dpnp_array._create_from_usm_ndarray(usm_inds),
+    )

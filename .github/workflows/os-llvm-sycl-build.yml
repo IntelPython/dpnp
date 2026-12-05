@@ -10,10 +10,10 @@ on:
 
 permissions: read-all
 
-# Only one build at a time per ref; a newer run supersedes an in-progress one.
+# Cancel superseded PR runs only; other runs get a unique group and always complete
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   install-compiler:
@@ -38,6 +38,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Blobless: all commits and tags for git describe, no gh-pages blobs
+          filter: blob:none
 
       - name: Load pinned SYCL build deps
         env:
@@ -126,11 +128,14 @@ jobs:
           persist-credentials: false
           repository: IntelPython/dpctl
           fetch-depth: 0
+          # Blobless: all commits and tags for git describe, no gh-pages blobs
+          filter: blob:none
           path: ${{ env.dpctl-repo-path }}
 
       - name: Install dpnp dependencies
+        # TODO: lift the scikit-build cap when dpnp (https://github.com/IntelPython/dpnp/issues/3222) and dpctl, which this job builds from source, move to scikit-build-core; 1.0 dropped the classic backend
         run: |
-          pip install numpy cython setuptools"<80" pytest scikit-build cmake ninja versioneer[toml]==0.29 \
+          pip install numpy cython setuptools"<80" pytest "scikit-build<1.0" cmake ninja versioneer[toml]==0.29 \
               mkl-devel-dpcpp onedpl-devel
 
       - name: Create set_allvars.sh

@@ -1,3 +1,4 @@
+import itertools
 import warnings
 
 import dpctl
@@ -20,6 +21,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_float_complex_dtypes,
+    get_float_dtypes,
     get_integer_dtypes,
     get_integer_float_dtypes,
     has_support_aspect64,
@@ -156,6 +158,1184 @@ def test_usm_ndarray_linearalgebra_batch(func):
     result = getattr(dpnp, func)(*dpt_args)
 
     assert isinstance(result, dpnp.ndarray)
+
+
+def _make_hpd_np(shape, dtype, order="C"):
+    """Random Hermitian positive-definite matrix (or a batch of them)."""
+    # integers are truncated: [-1, 1) would give only zeros
+    low, high = (-2, 2) if numpy.issubdtype(dtype, numpy.integer) else (-1, 1)
+    a = generate_random_numpy_array(shape, dtype, low=low, high=high)
+    n = shape[-1]
+    a = a @ numpy.swapaxes(a, -1, -2).conj() + n * numpy.eye(n, dtype=dtype)
+    return numpy.array(a, order=order)
+
+
+def _make_tri_np(shape, dtype, lower):
+    """
+    Random triangular matrix (or a batch of them), well conditioned also with
+    a unit diagonal, with large values in the other triangle, which must not
+    be read. The diagonal is ``n + 1``: wrong if read with a unit diagonal.
+
+    """
+
+    n = shape[-1]
+    if numpy.issubdtype(dtype, numpy.inexact):
+        # a small triangle keeps a unit diagonal dominant
+        a = generate_random_numpy_array(shape, dtype, low=-1, high=1)
+        a /= max(n, 1)
+        big = 1e3
+    else:
+        # integers are truncated: [-2, 2) gives -1, 0 and 1
+        a = generate_random_numpy_array(shape, dtype, low=-2, high=2)
+        big = 100
+    used = numpy.tri(n, k=-1, dtype=bool)
+    a = numpy.where(used if lower else used.T, a, numpy.asarray(big, dtype))
+    a[..., numpy.eye(n, dtype=bool)] = n + 1
+    return a
+
+
+def _solve_tri_np(a, b, trans=0, lower=False, unit_diagonal=False):
+    """NumPy reference of `solve_triangular`."""
+    t = numpy.tril(a) if lower else numpy.triu(a)
+    if unit_diagonal:
+        t[..., numpy.eye(a.shape[-1], dtype=bool)] = 1
+    if trans in (1, "T"):
+        t = numpy.swapaxes(t, -1, -2)
+    elif trans in (2, "C"):
+        t = numpy.swapaxes(t, -1, -2).conj()
+    return numpy.linalg.solve(t, b)
+
+
+def _with_layout(x_np, layout):
+    """dpnp copy of `x_np` in the C, F, strided or negative-stride layout."""
+    if layout in ("C", "F"):
+        return dpnp.array(x_np, order=layout)
+    if layout == "strided":
+        step = (slice(None, None, 2),) * x_np.ndim
+        base = numpy.zeros(tuple(2 * d for d in x_np.shape), x_np.dtype)
+        base[step] = x_np
+        return dpnp.array(base)[step]
+    flip = (slice(None, None, -1),) * x_np.ndim
+    return dpnp.array(x_np[flip])[flip]
+
+
+def _tri(a, lower):
+    xp = numpy if isinstance(a, numpy.ndarray) else dpnp
+    return xp.tril(a) if lower else xp.triu(a)
+
+
+def _other_tri(a, lower):
+    xp = numpy if isinstance(a, numpy.ndarray) else dpnp
+    return xp.triu(a, k=1) if lower else xp.tril(a, k=-1)
+
+
+def _cholesky_np(a, lower):
+    l_np = numpy.linalg.cholesky(a)
+    return l_np if lower else numpy.swapaxes(l_np, -1, -2).conj()
+
+
+class TestChoFactor:
+    @pytest.mark.parametrize("shape", [(1, 1), (2, 2), (3, 3), (5, 5)])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
+    def test_cho_factor(self, shape, lower, order, dtype):
+        a_np = _make_hpd_np(shape, dtype, order)
+        a_dp = dpnp.array(a_np, order=order)
+
+        c, low = dpnp.scipy.linalg.cho_factor(a_dp, lower=lower)
+        assert low is lower
+        assert c.flags.c_contiguous
+
+        expected = _cholesky_np(a_np, lower)
+        assert_dtype_allclose(
+            _tri(c, lower), expected, check_only_type_kind=True
+        )
+        assert (_other_tri(c, lower) == 0).all()
+
+    @pytest.mark.parametrize("shape", [(1, 1, 1), (2, 3, 3), (3, 2, 4, 4)])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_batched(self, shape, lower, order, dtype):
+        a_np = _make_hpd_np(shape, dtype, order)
+        a_dp = dpnp.array(a_np, order=order)
+
+        c, low = dpnp.scipy.linalg.cho_factor(a_dp, lower=lower)
+        # SciPy >= 1.18 returns `lower` tiled to the batch shape
+        assert low is lower
+        assert c.shape == shape
+
+        expected = _cholesky_np(a_np, lower)
+        assert_dtype_allclose(_tri(c, lower), expected)
+        assert (_other_tri(c, lower) == 0).all()
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_unused_triangle_ignored(self, lower, dtype):
+        a_np = _make_hpd_np((4, 4), dtype)
+        expected = _cholesky_np(a_np, lower)
+
+        # only the selected triangle has to be referenced
+        a_np[
+            numpy.triu_indices(4, 1) if lower else numpy.tril_indices(4, -1)
+        ] = numpy.nan
+        a_dp = dpnp.array(a_np)
+
+        c, _ = dpnp.scipy.linalg.cho_factor(
+            a_dp, lower=lower, check_finite=False
+        )
+        assert_dtype_allclose(_tri(c, lower), expected)
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_overwrite_inplace(self, lower, order, dtype):
+        a_np = _make_hpd_np((4, 4), dtype, order)
+        a_dp = dpnp.array(a_np, order=order)
+
+        c, _ = dpnp.scipy.linalg.cho_factor(a_dp, lower=lower, overwrite_a=True)
+        assert c is a_dp
+
+        assert_dtype_allclose(_tri(c, lower), _cholesky_np(a_np, lower))
+        # the other triangle keeps the input data
+        assert_array_equal(_other_tri(c, lower), _other_tri(a_np, lower))
+
+    @pytest.mark.parametrize("case", ["int", "batched", "strided"])
+    def test_overwrite_copy(self, case):
+        if case == "int":
+            a_dp = dpnp.array([[4, 2], [2, 3]], dtype=dpnp.int32)
+        elif case == "batched":
+            a_dp = dpnp.ones((2, 2, 2)) + dpnp.eye(2)
+        else:
+            a_dp = (dpnp.ones((4, 4)) + 4 * dpnp.eye(4))[::2, ::2]
+        a_orig = a_dp.copy()
+
+        c, _ = dpnp.scipy.linalg.cho_factor(a_dp, overwrite_a=True)
+        assert c is not a_dp
+        assert_array_equal(a_dp, a_orig)
+
+    def test_overwrite_read_only(self):
+        a_dp = dpnp.array([[4.0, 2.0], [2.0, 3.0]])
+        a_dp.flags["W"] = False
+        a_orig = a_dp.copy()
+
+        c, _ = dpnp.scipy.linalg.cho_factor(a_dp, overwrite_a=True)
+        assert c is not a_dp
+        assert_array_equal(a_dp, a_orig)
+
+    @pytest.mark.parametrize("overwrite_a", [False, True])
+    def test_usm_ndarray(self, overwrite_a):
+        a_np = _make_hpd_np((3, 3), dpnp.default_float_type(), order="F")
+        a = dpt.asarray(a_np, order="F")
+
+        c, low = dpnp.scipy.linalg.cho_factor(a, overwrite_a=overwrite_a)
+        assert isinstance(c, dpnp.ndarray)
+        assert_dtype_allclose(_tri(c, low), _cholesky_np(a_np, low))
+        assert numpy.array_equal(dpt.asnumpy(a), a_np) is not overwrite_a
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("seq", [list, tuple])
+    def test_lower_sequence(self, lower, seq):
+        a_dp = dpnp.array(_make_hpd_np((3, 3), dpnp.default_float_type()))
+        c, low = dpnp.scipy.linalg.cho_factor(a_dp, lower=seq([lower]))
+        assert low is lower
+        assert (_other_tri(c, lower) == 0).all()
+
+    @pytest.mark.parametrize("shape", [(0, 0), (2, 0, 0), (0, 2, 2)])
+    def test_empty(self, shape):
+        a_dp = dpnp.empty(shape)
+        c, low = dpnp.scipy.linalg.cho_factor(a_dp)
+        assert c.shape == shape
+        assert c.dtype == dpnp.default_float_type(sycl_queue=a_dp.sycl_queue)
+        assert low is False
+
+    def test_not_positive_definite(self):
+        a_dp = dpnp.array([[1.0, 2.0], [2.0, 1.0]])
+        assert_raises(
+            dpnp.linalg.LinAlgError, dpnp.scipy.linalg.cho_factor, a_dp
+        )
+
+        # failing matrix first: on an Arrow Lake iGPU under WSL only (not on
+        # native Linux), single-precision potrf_batch was seen to miss
+        # failures at odd batch indices
+        a_dp = dpnp.stack([-dpnp.eye(3), dpnp.eye(3), dpnp.eye(3)])
+        assert_raises(
+            dpnp.linalg.LinAlgError, dpnp.scipy.linalg.cho_factor, a_dp
+        )
+
+    @pytest.mark.parametrize("bad", [numpy.inf, -numpy.inf, numpy.nan])
+    @pytest.mark.parametrize("lower", [True, False])
+    def test_check_finite_raises(self, bad, lower):
+        a_dp = dpnp.array([[4.0, 2.0], [2.0, bad]])
+        assert_raises_regex(
+            ValueError,
+            "must not contain infs or NaNs",
+            dpnp.scipy.linalg.cho_factor,
+            a_dp,
+            lower=lower,
+        )
+
+        # like SciPy, the triangle not referenced is checked too
+        a_dp = dpnp.array([[4.0, 2.0], [2.0, 3.0]])
+        a_dp[(0, 1) if lower else (1, 0)] = bad
+        assert_raises_regex(
+            ValueError,
+            "must not contain infs or NaNs",
+            dpnp.scipy.linalg.cho_factor,
+            a_dp,
+            lower=lower,
+        )
+
+    @pytest.mark.parametrize("low", [numpy.array([True, False]), [True, False]])
+    def test_lower_array_errors(self, low):
+        # SciPy >= 1.18 accepts unequal values, dpnp does not
+        a_dp = dpnp.stack([dpnp.eye(2), 2 * dpnp.eye(2)])
+        assert_raises_regex(
+            ValueError,
+            "must be equal",
+            dpnp.scipy.linalg.cho_factor,
+            a_dp,
+            lower=low,
+        )
+
+    @pytest.mark.parametrize("low", [[], numpy.array([])])
+    def test_lower_empty(self, low):
+        # SciPy raises for an empty `lower`
+        assert_raises_regex(
+            ValueError,
+            "must not be empty",
+            dpnp.scipy.linalg.cho_factor,
+            dpnp.eye(2),
+            lower=low,
+        )
+
+    @pytest.mark.parametrize(
+        "low",
+        [
+            "False",
+            b"False",
+            ["False"],
+            "",
+            [""],
+            None,
+            1j,
+            numpy.array([1j]),
+            dpnp.array([1j]),
+        ],
+    )
+    def test_lower_invalid_type(self, low):
+        # SciPy raises for a string; None and complex are not bool either
+        assert_raises_regex(
+            ValueError,
+            "must be a bool",
+            dpnp.scipy.linalg.cho_factor,
+            dpnp.eye(2),
+            lower=low,
+        )
+
+    def test_errors(self):
+        a_dp = dpnp.ones((2, 3))
+        assert_raises_regex(
+            ValueError,
+            "Expected a square matrix",
+            dpnp.scipy.linalg.cho_factor,
+            a_dp,
+        )
+
+        a_dp = dpnp.ones(3)
+        assert_raises_regex(
+            ValueError,
+            r"got a1.shape=\(1, 3\)",
+            dpnp.scipy.linalg.cho_factor,
+            a_dp,
+        )
+
+        a_np = numpy.eye(2)
+        assert_raises(TypeError, dpnp.scipy.linalg.cho_factor, a_np)
+
+    @pytest.mark.parametrize("shape", [(), (1,)])
+    def test_scalar_like(self, shape):
+        # as in SciPy, viewed as a 1x1 matrix
+        c, _ = dpnp.scipy.linalg.cho_factor(dpnp.full(shape, 4.0))
+        assert_allclose(c, numpy.full((1, 1), 2.0))
+
+
+class TestChoSolve:
+    @pytest.mark.parametrize("n", [1, 2, 3, 5])
+    @pytest.mark.parametrize("rhs_cols", [None, 1, 3])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
+    def test_cho_solve(self, n, rhs_cols, lower, order, dtype):
+        a_np = _make_hpd_np((n, n), dtype)
+        b_shape = (n,) if rhs_cols is None else (n, rhs_cols)
+        b_np = generate_random_numpy_array(b_shape, dtype, order)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        # exercise both C- and F-contiguous factors
+        c = dpnp.array(c, order=order)
+        b_dp = dpnp.array(b_np, order=order)
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp)
+        assert x.shape == b_shape
+        assert_array_equal(b_dp, b_np)
+
+        expected = numpy.linalg.solve(a_np, b_np)
+        assert_dtype_allclose(x, expected, check_only_type_kind=True)
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_cholesky_factor(self, lower, dtype):
+        a_np = _make_hpd_np((4, 4), dtype)
+        b_np = generate_random_numpy_array((4, 2), dtype)
+
+        # a factor with zeroed other triangle, e.g. from dpnp.linalg.cholesky
+        c = dpnp.linalg.cholesky(dpnp.array(a_np), upper=not lower)
+        x = dpnp.scipy.linalg.cho_solve((c, lower), dpnp.array(b_np))
+
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+
+    @pytest.mark.parametrize("c_dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("b_dtype", ALL_DTYPES_NO_BOOL)
+    def test_mixed_dtypes(self, c_dtype, b_dtype):
+        a_np = _make_hpd_np((3, 3), c_dtype)
+        b_np = generate_random_numpy_array((3, 2), b_dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np))
+        x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
+
+        # the accuracy is limited by the precision of the factor
+        tol = 10 * numpy.finfo(c_dtype).resolution
+        expected = numpy.linalg.solve(a_np, b_np)
+        assert_allclose(x, expected, rtol=tol, atol=tol)
+
+    @pytest.mark.parametrize("c_shape", [(4, 4), (2, 4, 4)])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("overwrite_b", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    def test_real_factor_complex_rhs(self, c_shape, order, overwrite_b, dtype):
+        # a real factor needs no conjugation even for a complex result
+        b_dtype = numpy.result_type(dtype, numpy.complex64)
+        a_np = _make_hpd_np(c_shape, dtype)
+        b_np = generate_random_numpy_array(c_shape[:-1] + (2,), b_dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np))
+        c = dpnp.array(c, order=order)
+        b_dp = dpnp.array(b_np, order="F")
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp, overwrite_b=overwrite_b)
+        if overwrite_b and len(c_shape) == 2:
+            assert x is b_dp
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+
+    @pytest.mark.parametrize("b_shape", [(3,), (3, 2)])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_overwrite_inplace(self, b_shape, order, dtype):
+        a_np = _make_hpd_np((3, 3), dtype)
+        b_np = generate_random_numpy_array(b_shape, dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np))
+        c = dpnp.array(c, order=order)
+        b_dp = dpnp.array(b_np, order="F")
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp, overwrite_b=True)
+        assert x is b_dp
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+
+    @pytest.mark.parametrize("case", ["C-contig", "int", "strided"])
+    def test_overwrite_copy(self, case):
+        if case == "C-contig":
+            b_dp = dpnp.ones((3, 2), order="C")
+        elif case == "int":
+            b_dp = dpnp.ones((3, 2), dtype=dpnp.int32, order="F")
+        else:
+            b_dp = dpnp.ones((6, 2), order="F")[::2]
+
+        c, low = dpnp.scipy.linalg.cho_factor(4 * dpnp.eye(3))
+        b_orig = b_dp.copy()
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp, overwrite_b=True)
+        assert x is not b_dp
+        assert_array_equal(b_dp, b_orig)
+        assert_allclose(x, b_orig / 4)
+
+    def test_overwrite_read_only(self):
+        c, low = dpnp.scipy.linalg.cho_factor(4 * dpnp.eye(2))
+        b_dp = dpnp.ones(2)
+        b_dp.flags["W"] = False
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp, overwrite_b=True)
+        assert x is not b_dp
+        assert_allclose(x, numpy.full(2, 0.25))
+
+    @pytest.mark.parametrize(
+        "c_shape, b_shape",
+        [
+            ((1, 2, 2), (2,)),
+            ((2, 4, 4), (4,)),
+            ((2, 4, 4), (4, 3)),
+            ((2, 4, 4), (2, 4, 1)),
+            ((2, 4, 4), (1, 4, 3)),
+            ((2, 3, 4, 4), (1, 3, 4, 2)),
+            ((2, 3, 4, 4), (2, 1, 4, 2)),
+            ((3, 4, 4), (1, 1, 4, 2)),
+            ((4, 4), (2, 4, 3)),
+            ((4, 4), (2, 3, 4, 1)),
+        ],
+    )
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_batched(self, c_shape, b_shape, lower, order, dtype):
+        a_np = _make_hpd_np(c_shape, dtype)
+        b_np = generate_random_numpy_array(b_shape, dtype, order)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        c = dpnp.array(c, order=order)
+        b_dp = dpnp.array(b_np, order=order)
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp)
+
+        if b_np.ndim == 1:
+            b_exp = numpy.broadcast_to(b_np, c_shape[:-1])[..., None]
+            expected = numpy.linalg.solve(a_np, b_exp)[..., 0]
+        else:
+            expected = numpy.linalg.solve(a_np, b_np)
+        assert x.shape == expected.shape
+        assert_dtype_allclose(x, expected)
+        assert_array_equal(b_dp, b_np)
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_batched_column_major_factor(self, lower, dtype):
+        # each factor F-contiguous: passed to oneMKL without a copy
+        a_np = _make_hpd_np((3, 4, 4), dtype)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        c = dpnp.ascontiguousarray(c.mT).mT
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+
+    # on GPU, a real type with batch * nrhs > 16 and batch <= 32
+    # uses a shared factor, the rest is folded into one solve
+    @pytest.mark.parametrize(
+        "b_shape",
+        [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+    )
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("c_dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
+    def test_2d_factor_batched_rhs(self, b_shape, order, c_dtype, b_dtype):
+        # a 2-D factor is not broadcast to the RHS batch
+        a_np = _make_hpd_np((4, 4), c_dtype)
+        b_np = generate_random_numpy_array(b_shape, b_dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np))
+        c = dpnp.array(c, order=order)
+        b_dp = dpnp.array(b_np)
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b_dp)
+        assert x.shape == b_np.shape
+        assert_array_equal(b_dp, b_np)
+
+        tol = 10 * numpy.finfo(c_dtype).resolution
+        expected = numpy.linalg.solve(a_np, b_np)
+        assert_allclose(x, expected, rtol=tol, atol=tol)
+
+    @pytest.mark.parametrize("c_shape", [(4, 4), (1, 4, 4), (1, 1, 4, 4)])
+    @pytest.mark.parametrize("fold", [True, False])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_2d_factor_batched_rhs_path(
+        self, monkeypatch, c_shape, fold, lower, order, dtype
+    ):
+        # the shared factor is chosen on GPU only: force each path
+        calls = []
+        monkeypatch.setattr(
+            "dpnp.scipy.linalg._utils._fold_rhs_batch",
+            lambda *args: calls.append(args) or fold,
+        )
+        a_np = _make_hpd_np(c_shape, dtype)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        c = dpnp.array(c, order=order)
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+        # a factor with size-1 batch dimensions is not broadcast either
+        assert len(calls) == 1
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("xp", [numpy, dpnp])
+    def test_lower_array(self, lower, xp):
+        # SciPy >= 1.18 returns `lower` tiled to the batch shape
+        dtype = dpnp.default_float_type()
+        a_np = _make_hpd_np((3, 4, 4), dtype)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+
+        c, _ = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        expected = numpy.linalg.solve(a_np, b_np)
+        for low in [
+            xp.asarray(lower),
+            xp.full(3, lower),
+            xp.full((3, 1), lower),
+        ]:
+            x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
+            assert_dtype_allclose(x, expected)
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("seq", [list, tuple])
+    def test_lower_sequence(self, lower, seq):
+        # bool() of a non-empty sequence is True whatever its values
+        dtype = dpnp.default_float_type()
+        a_np = _make_hpd_np((3, 4, 4), dtype)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+
+        c, _ = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np), lower=lower)
+        expected = numpy.linalg.solve(a_np, b_np)
+        for low in [seq([lower]), seq([lower] * 3), seq([seq([lower])] * 3)]:
+            x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
+            assert_dtype_allclose(x, expected)
+
+    @pytest.mark.parametrize("low", [numpy.array([True, False]), [True, False]])
+    def test_lower_array_errors(self, low):
+        c, _ = dpnp.scipy.linalg.cho_factor(4 * dpnp.ones((2, 1, 1)))
+        assert_raises_regex(
+            ValueError,
+            "must be equal",
+            dpnp.scipy.linalg.cho_solve,
+            (c, low),
+            dpnp.ones(1),
+        )
+
+    @pytest.mark.parametrize("low", [[], numpy.array([])])
+    def test_lower_empty(self, low):
+        # SciPy raises for an empty `lower` and a non-empty batch of factors
+        c, _ = dpnp.scipy.linalg.cho_factor(4 * dpnp.ones((2, 1, 1)))
+        assert_raises_regex(
+            ValueError,
+            "must not be empty",
+            dpnp.scipy.linalg.cho_solve,
+            (c, low),
+            dpnp.ones(1),
+        )
+
+    @pytest.mark.parametrize(
+        "low",
+        [
+            "False",
+            b"False",
+            ["False"],
+            "",
+            [""],
+            None,
+            1j,
+            numpy.array([1j]),
+            dpnp.array([1j]),
+        ],
+    )
+    def test_lower_invalid_type(self, low):
+        # SciPy raises for a string; None and complex are not bool either
+        c, _ = dpnp.scipy.linalg.cho_factor(4 * dpnp.eye(2))
+        assert_raises_regex(
+            ValueError,
+            "must be a bool",
+            dpnp.scipy.linalg.cho_solve,
+            (c, low),
+            dpnp.ones(2),
+        )
+
+    def test_overwrite_b_overlaps_factor(self):
+        # SciPy overwrites `c` here, dpnp solves in a copy
+        a_np = _make_hpd_np((3, 3), dpnp.default_float_type())
+        c, low = dpnp.scipy.linalg.cho_factor(dpnp.array(a_np))
+        c = dpnp.array(c, order="F")
+        c_np = dpnp.asnumpy(c).copy()
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), c, overwrite_b=True)
+        assert x is not c
+        assert_array_equal(dpnp.asnumpy(c), c_np)
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, c_np))
+
+        # partially overlapping view of the factor
+        cv = c[:, :2]
+        x = dpnp.scipy.linalg.cho_solve((c, low), cv, overwrite_b=True)
+        assert_array_equal(dpnp.asnumpy(c), c_np)
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, c_np[:, :2]))
+
+    def test_overwrite_b_overlaps_strided_factor(self):
+        # a strided factor is copied before the solve: the overlap check
+        # must use the original `c`
+        base = dpnp.asarray(
+            [[2.0, 0.0], [5.0, 7.0], [1.0, 2.0], [6.0, 8.0]], order="F"
+        )
+        c = base[::2, :]
+        b = base[:2, 0]  # overlaps c[0, 0]
+        c_np = dpnp.asnumpy(c).copy()
+        b_np = dpnp.asnumpy(b).copy()
+
+        x = dpnp.scipy.linalg.cho_solve((c, False), b, overwrite_b=True)
+        assert x is not b
+        assert_array_equal(dpnp.asnumpy(c), c_np)
+        u_np = numpy.triu(c_np)
+        a_np = u_np.T @ u_np
+        assert_allclose(x, numpy.linalg.solve(a_np, b_np), rtol=1e-5)
+
+    def test_lower_array_empty(self):
+        # SciPy >= 1.18 tiles `lower` to a zero-size batch shape too
+        c = dpnp.ones((0, 2, 2))
+        low = numpy.tile(True, (0,))
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.ones(2))
+        assert x.shape == (0, 2)
+
+    @pytest.mark.parametrize(
+        "c_shape, b_shape, x_shape",
+        [
+            ((0, 0), (0,), (0,)),
+            ((0, 0), (0, 2), (0, 2)),
+            ((2, 2), (2, 0), (2, 0)),
+            ((2, 0, 0), (0,), (2, 0)),
+            # SciPy raises for a zero-size batch
+            ((0, 2, 2), (2,), (0, 2)),
+            ((2, 2), (0, 2, 1), (0, 2, 1)),
+            ((2, 2, 2), (2, 2, 0), (2, 2, 0)),
+        ],
+    )
+    def test_empty(self, c_shape, b_shape, x_shape):
+        c = dpnp.ones(c_shape)
+        b = dpnp.ones(b_shape)
+
+        x = dpnp.scipy.linalg.cho_solve((c, False), b)
+        assert x.shape == x_shape
+        assert x.dtype == dpnp.default_float_type(sycl_queue=c.sycl_queue)
+
+    @pytest.mark.parametrize("overwrite_b", [False, True])
+    def test_usm_ndarray(self, overwrite_b):
+        dtype = dpnp.default_float_type()
+        a_np = _make_hpd_np((3, 3), dtype)
+        b_np = generate_random_numpy_array((3, 2), dtype, order="F")
+
+        c, low = dpnp.scipy.linalg.cho_factor(dpt.asarray(a_np))
+        c, b = dpnp.get_usm_ndarray(c), dpt.asarray(b_np, order="F")
+
+        x = dpnp.scipy.linalg.cho_solve((c, low), b, overwrite_b=overwrite_b)
+        assert isinstance(x, dpnp.ndarray)
+        assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
+        assert numpy.array_equal(dpt.asnumpy(b), b_np) is not overwrite_b
+
+    @pytest.mark.parametrize("bad", [numpy.inf, -numpy.inf, numpy.nan])
+    def test_check_finite_raises(self, bad):
+        c, low = dpnp.scipy.linalg.cho_factor(4 * dpnp.eye(2))
+        b_dp = dpnp.array([1.0, bad])
+        assert_raises(ValueError, dpnp.scipy.linalg.cho_solve, (c, low), b_dp)
+
+        # unlike CuPy and like SciPy, the whole `c` is checked
+        c[1, 0] = bad
+        assert_raises(
+            ValueError, dpnp.scipy.linalg.cho_solve, (c, low), dpnp.ones(2)
+        )
+
+    @pytest.mark.parametrize(
+        "c_shape, b_shape, match",
+        [
+            ((3, 3), (2,), r"incompatible dimensions \(\(3, 3\) and \(2,\)\)"),
+            ((), (1,), "not square"),
+            ((3,), (3,), "not square"),
+            ((3, 2), (3,), "not square"),
+            # as SciPy, the shapes of a single system are reported
+            ((2, 3, 3), (2, 3), r"\(\(3, 3\) and \(2, 3\)\)"),
+            ((2, 3, 3), (2, 2, 1), r"\(\(3, 3\) and \(2, 1\)\)"),
+            ((2, 4, 4), (2,), r"\(\(4, 4\) and \(2,\)\)"),
+            ((4, 4), (2, 3, 1), r"\(\(4, 4\) and \(3, 1\)\)"),
+            ((2, 4, 4), (3, 4, 1), "Shape mismatch"),
+        ],
+    )
+    def test_shape_errors(self, c_shape, b_shape, match):
+        c, b = dpnp.ones(c_shape), dpnp.ones(b_shape)
+        assert_raises_regex(
+            ValueError, match, dpnp.scipy.linalg.cho_solve, (c, False), b
+        )
+
+    def test_errors(self):
+        assert_raises(
+            TypeError,
+            dpnp.scipy.linalg.cho_solve,
+            (numpy.eye(2), False),
+            dpnp.ones(2),
+        )
+
+
+class TestSolveTriangular:
+    @pytest.mark.parametrize("trans", [0, 1, 2, "N", "T", "C"])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("unit_diagonal", [True, False])
+    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    def test_solve_triangular(self, trans, lower, unit_diagonal, dtype):
+        a_np = _make_tri_np((5, 5), dtype, lower)
+        a = dpnp.array(a_np)
+
+        for b_shape in [(5,), (5, 1), (5, 3)]:
+            b_np = generate_random_numpy_array(b_shape, dtype)
+            b = dpnp.array(b_np)
+
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, b, trans=trans, lower=lower, unit_diagonal=unit_diagonal
+            )
+            expected = _solve_tri_np(a_np, b_np, trans, lower, unit_diagonal)
+            assert_dtype_allclose(x, expected, check_only_type_kind=True)
+            assert_array_equal(b, b_np)
+        assert_array_equal(a, a_np)
+
+    @pytest.mark.parametrize("layout", ["C", "F", "strided", "negative"])
+    @pytest.mark.parametrize("trans", [0, 1, 2])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_layout(self, layout, trans, lower, dtype):
+        a_np = _make_tri_np((4, 4), dtype, lower)
+        a = _with_layout(a_np, layout)
+
+        for b_shape in [(4,), (4, 1), (4, 17)]:
+            b_np = generate_random_numpy_array(b_shape, dtype)
+            b = _with_layout(b_np, layout)
+
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, b, trans=trans, lower=lower
+            )
+            assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans, lower))
+            assert_array_equal(b, b_np)
+        assert_array_equal(a, a_np)
+
+    @pytest.mark.parametrize("n", [1, 32, 33, 64])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("unit_diagonal", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_sizes(self, n, lower, unit_diagonal, dtype):
+        a_np = _make_tri_np((n, n), dtype, lower)
+        b_np = generate_random_numpy_array((n, 3), dtype)
+        a, b = dpnp.array(a_np), dpnp.array(b_np, order="F")
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, b, trans=trans, lower=lower, unit_diagonal=unit_diagonal
+            )
+            expected = _solve_tri_np(a_np, b_np, trans, lower, unit_diagonal)
+            assert_dtype_allclose(x, expected)
+
+    @pytest.mark.parametrize("diag", [0, numpy.inf, numpy.nan])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_unit_diagonal_not_read(self, diag, order, dtype):
+        # a zero is not singular, and NaN is fine without check_finite
+        a_np = _make_tri_np((4, 4), dtype, lower=True)
+        numpy.fill_diagonal(a_np, diag)
+        b_np = generate_random_numpy_array((4, 2), dtype)
+        a = dpnp.array(a_np, order=order)
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                a,
+                dpnp.array(b_np),
+                trans=trans,
+                lower=True,
+                unit_diagonal=True,
+                check_finite=False,
+            )
+            expected = _solve_tri_np(a_np, b_np, trans, True, True)
+            assert_dtype_allclose(x, expected)
+
+    @pytest.mark.parametrize("a_shape", [(4, 4), (2, 4, 4)])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("a_dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
+    def test_mixed_dtypes(self, a_shape, order, a_dtype, b_dtype):
+        # the conjugation for trans C is decided from the dtype of `a`
+        a_np = _make_tri_np(a_shape, a_dtype, lower=False)
+        b_np = generate_random_numpy_array(a_shape[:-1] + (2,), b_dtype)
+        a = dpnp.array(a_np, order=order)
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, dpnp.array(b_np), trans=trans
+            )
+            assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans))
+
+    @pytest.mark.parametrize(
+        "a_shape, b_shape",
+        [
+            ((1, 4, 4), (4,)),
+            ((3, 4, 4), (4,)),
+            ((3, 4, 4), (4, 2)),
+            ((3, 4, 4), (3, 4, 2)),
+            ((3, 4, 4), (1, 4, 2)),
+            ((2, 1, 4, 4), (1, 3, 4, 2)),
+            ((2, 3, 4, 4), (2, 1, 4, 2)),
+            ((3, 4, 4), (1, 1, 4, 2)),
+            ((4, 4), (2, 4, 3)),
+            ((4, 4), (2, 3, 4, 1)),
+            ((1, 1, 4, 4), (2, 4, 3)),
+        ],
+    )
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_batched(self, a_shape, b_shape, lower, order, dtype):
+        a_np = _make_tri_np(a_shape, dtype, lower)
+        b_np = generate_random_numpy_array(b_shape, dtype, order)
+        a, b = dpnp.array(a_np, order=order), dpnp.array(b_np, order=order)
+
+        for trans, unit_diagonal in itertools.product([0, 1, 2], [True, False]):
+            x = dpnp.scipy.linalg.solve_triangular(
+                a,
+                b,
+                trans=trans,
+                lower=lower,
+                unit_diagonal=unit_diagonal,
+                overwrite_b=True,
+            )
+            expected = _solve_tri_np(a_np, b_np, trans, lower, unit_diagonal)
+            assert x.shape == expected.shape
+            assert_dtype_allclose(x, expected)
+            # a batched `b` is always copied
+            assert_array_equal(b, b_np)
+
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_batched_column_major(self, lower, dtype):
+        # each matrix F-contiguous: passed to oneMKL without a copy
+        a_np = _make_tri_np((3, 4, 4), dtype, lower)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+        a = dpnp.ascontiguousarray(dpnp.array(a_np).mT).mT
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, dpnp.array(b_np), trans=trans, lower=lower
+            )
+            assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans, lower))
+
+    def test_broadcast_a(self):
+        dtype = dpnp.default_float_type()
+        a_np = _make_tri_np((4, 4), dtype, lower=True)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+        a = dpnp.broadcast_to(dpnp.array(a_np), (3, 4, 4))
+
+        x = dpnp.scipy.linalg.solve_triangular(a, dpnp.array(b_np), lower=True)
+        assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, lower=True))
+
+    # on GPU, float64 with batch * nrhs > 16 and batch <= 32
+    # uses a shared `a`, the rest is folded into one solve
+    @pytest.mark.parametrize(
+        "b_shape",
+        [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+    )
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("a_dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
+    def test_2d_a_batched_b(self, b_shape, order, a_dtype, b_dtype):
+        # a 2-D `a` is not broadcast to the RHS batch
+        a_np = _make_tri_np((4, 4), a_dtype, lower=False)
+        b_np = generate_random_numpy_array(b_shape, b_dtype)
+        a, b = dpnp.array(a_np, order=order), dpnp.array(b_np)
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(a, b, trans=trans)
+            assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans))
+            assert_array_equal(b, b_np)
+
+    @pytest.mark.parametrize("a_shape", [(4, 4), (1, 4, 4), (1, 1, 4, 4)])
+    @pytest.mark.parametrize("fold", [True, False])
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_2d_a_batched_b_path(
+        self, monkeypatch, a_shape, fold, lower, order, dtype
+    ):
+        # the shared `a` is chosen on GPU only: force each path
+        calls = []
+        monkeypatch.setattr(
+            "dpnp.scipy.linalg._utils._fold_tri_rhs",
+            lambda *args: calls.append(args) or fold,
+        )
+        a_np = _make_tri_np(a_shape, dtype, lower)
+        b_np = generate_random_numpy_array((3, 4, 2), dtype)
+        a, b = dpnp.array(a_np, order=order), dpnp.array(b_np)
+
+        for trans in [0, 1, 2]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                a, b, trans=trans, lower=lower
+            )
+            assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans, lower))
+        # an `a` with size-1 batch dimensions is not broadcast either
+        assert len(calls) == 3
+
+    @pytest.mark.parametrize("b_shape", [(4,), (4, 3)])
+    @pytest.mark.parametrize("trans", [0, 1, 2])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_overwrite_inplace(self, b_shape, trans, order, dtype):
+        a_np = _make_tri_np((4, 4), dtype, lower=True)
+        b_np = generate_random_numpy_array(b_shape, dtype)
+        a, b = dpnp.array(a_np, order=order), dpnp.array(b_np, order="F")
+
+        x = dpnp.scipy.linalg.solve_triangular(
+            a, b, trans=trans, lower=True, overwrite_b=True
+        )
+        assert x is b
+        assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans, True))
+
+    @pytest.mark.parametrize("case", ["C-contig", "int", "strided"])
+    def test_overwrite_copy(self, case):
+        if case == "C-contig":
+            b = dpnp.ones((3, 2), order="C")
+        elif case == "int":
+            b = dpnp.ones((3, 2), dtype=dpnp.int32, order="F")
+        else:
+            b = dpnp.ones((6, 2), order="F")[::2]
+        b_orig = b.copy()
+
+        x = dpnp.scipy.linalg.solve_triangular(
+            4 * dpnp.eye(3), b, overwrite_b=True
+        )
+        assert x is not b
+        assert_array_equal(b, b_orig)
+        assert_allclose(x, b_orig / 4)
+
+    def test_overwrite_read_only(self):
+        b = dpnp.ones(2)
+        b.flags["W"] = False
+
+        x = dpnp.scipy.linalg.solve_triangular(
+            4 * dpnp.eye(2), b, overwrite_b=True
+        )
+        assert x is not b
+        assert_allclose(x, numpy.full(2, 0.25))
+
+    def test_overwrite_b_overlaps_a(self):
+        # SciPy overwrites `a` here, dpnp solves in a copy
+        a_np = _make_tri_np((3, 3), dpnp.default_float_type(), lower=False)
+        a = dpnp.array(a_np, order="F")
+
+        x = dpnp.scipy.linalg.solve_triangular(a, a, overwrite_b=True)
+        assert x is not a
+        assert_array_equal(a, a_np)
+        assert_dtype_allclose(x, _solve_tri_np(a_np, a_np))
+
+        # partially overlapping view of `a`
+        x = dpnp.scipy.linalg.solve_triangular(a, a[:, :2], overwrite_b=True)
+        assert_array_equal(a, a_np)
+        assert_dtype_allclose(x, _solve_tri_np(a_np, a_np[:, :2]))
+
+    @pytest.mark.parametrize("overwrite_b", [False, True])
+    def test_usm_ndarray(self, overwrite_b):
+        dtype = dpnp.default_float_type()
+        a_np = _make_tri_np((3, 3), dtype, lower=False)
+        b_np = generate_random_numpy_array((3, 2), dtype, order="F")
+        a, b = dpt.asarray(a_np), dpt.asarray(b_np, order="F")
+
+        x = dpnp.scipy.linalg.solve_triangular(a, b, overwrite_b=overwrite_b)
+        assert isinstance(x, dpnp.ndarray)
+        assert_dtype_allclose(x, _solve_tri_np(a_np, b_np))
+        assert numpy.array_equal(dpt.asnumpy(b), b_np) is not overwrite_b
+
+        # a batch
+        a_np = _make_tri_np((2, 3, 3), dtype, lower=False)
+        x = dpnp.scipy.linalg.solve_triangular(dpt.asarray(a_np), b)
+        assert isinstance(x, dpnp.ndarray)
+        assert_dtype_allclose(x, _solve_tri_np(a_np, dpt.asnumpy(b)))
+
+    @pytest.mark.parametrize("trans", [True, numpy.int64(2), numpy.uint8(0)])
+    def test_trans_integer_types(self, trans):
+        dtype = dpnp.default_float_type()
+        a_np = _make_tri_np((3, 3), dtype, lower=False)
+        b_np = generate_random_numpy_array((3,), dtype)
+
+        x = dpnp.scipy.linalg.solve_triangular(
+            dpnp.array(a_np), dpnp.array(b_np), trans=trans
+        )
+        assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, int(trans)))
+
+    # SciPy accepts some of them, solves the transposed system for others
+    # or raises an error of its Fortran wrapper
+    @pytest.mark.parametrize("trans", [3, -1, "X", "n", "", 1.0, None, [0]])
+    def test_trans_invalid(self, trans):
+        assert_raises_regex(
+            ValueError,
+            "`trans` must be 0, 1, 2",
+            dpnp.scipy.linalg.solve_triangular,
+            dpnp.eye(2),
+            dpnp.ones(2),
+            trans=trans,
+        )
+
+    @pytest.mark.parametrize("lower", [True, False])
+    def test_lower_array(self, lower):
+        dtype = dpnp.default_float_type()
+        a_np = _make_tri_np((3, 3), dtype, lower)
+        b_np = generate_random_numpy_array((3,), dtype)
+        expected = _solve_tri_np(a_np, b_np, lower=lower)
+
+        for low in [dpnp.array(lower), numpy.full(2, lower), [lower]]:
+            x = dpnp.scipy.linalg.solve_triangular(
+                dpnp.array(a_np), dpnp.array(b_np), lower=low
+            )
+            assert_dtype_allclose(x, expected)
+
+    @pytest.mark.parametrize("low", ["False", None, [True, False], []])
+    def test_lower_invalid(self, low):
+        assert_raises(
+            ValueError,
+            dpnp.scipy.linalg.solve_triangular,
+            dpnp.eye(2),
+            dpnp.ones(2),
+            lower=low,
+        )
+
+    @pytest.mark.parametrize("idx", [0, 2, 4])
+    @pytest.mark.parametrize("zero", [0.0, -0.0])
+    @pytest.mark.parametrize("check_finite", [True, False])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_singular(self, idx, zero, check_finite, dtype):
+        a_np = _make_tri_np((5, 5), dtype, lower=True)
+        a_np[idx, idx] = zero
+        b = dpnp.ones((5, 2), dtype=dtype, order="F")
+
+        # as SciPy, the 0-based index is reported, before `b` is overwritten
+        for order in ["C", "F"]:
+            assert_raises_regex(
+                dpnp.linalg.LinAlgError,
+                f"singular matrix: resolution failed at diagonal {idx}$",
+                dpnp.scipy.linalg.solve_triangular,
+                dpnp.array(a_np, order=order),
+                b,
+                lower=True,
+                overwrite_b=True,
+                check_finite=check_finite,
+            )
+        assert_array_equal(b, numpy.ones((5, 2), dtype=dtype))
+
+    def test_singular_batched(self):
+        # as SciPy, the first singular matrix of the batch is reported
+        a_np = _make_tri_np((2, 3, 4, 4), dpnp.default_float_type(), False)
+        a_np[0, 2, 1, 1] = 0
+        a_np[1, 0, 3, 3] = 0
+        a = dpnp.array(a_np)
+
+        for b in [dpnp.ones(4), dpnp.ones((2, 1, 4, 2))]:
+            assert_raises_regex(
+                dpnp.linalg.LinAlgError,
+                "resolution failed at diagonal 1$",
+                dpnp.scipy.linalg.solve_triangular,
+                a,
+                b,
+            )
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_nan_diagonal_not_singular(self, dtype):
+        a = dpnp.eye(3, dtype=dtype)
+        a[1, 1] = dpnp.nan
+
+        x = dpnp.scipy.linalg.solve_triangular(
+            a, dpnp.ones(3, dtype=dtype), check_finite=False
+        )
+        assert dpnp.isnan(x[1]) and x[2] == 1
+
+    @pytest.mark.parametrize(
+        "a_shape, b_shape, x_shape",
+        [
+            ((0, 0), (0,), (0,)),
+            ((0, 0), (0, 2), (0, 2)),
+            ((2, 2), (2, 0), (2, 0)),
+            ((2, 0, 0), (0,), (2, 0)),
+            ((2, 0, 0), (2, 0, 3), (2, 0, 3)),
+            ((2, 2, 2), (2, 2, 0), (2, 2, 0)),
+            # SciPy raises for a zero-size batch
+            ((0, 2, 2), (2,), (0, 2)),
+            ((2, 2), (0, 2, 1), (0, 2, 1)),
+            ((1, 2, 2), (0, 2, 1), (0, 2, 1)),
+        ],
+    )
+    @pytest.mark.parametrize("dtype", [dpnp.int32, dpnp.float32])
+    def test_empty(self, a_shape, b_shape, x_shape, dtype):
+        # as SciPy, a singular `a` is not reported for an empty solution
+        a = dpnp.zeros(a_shape, dtype=dtype)
+        b = dpnp.ones(b_shape, dtype=dtype)
+
+        x = dpnp.scipy.linalg.solve_triangular(a, b)
+        assert x.shape == x_shape
+        if dtype == dpnp.int32:
+            assert x.dtype == dpnp.default_float_type(sycl_queue=a.sycl_queue)
+        else:
+            assert x.dtype == dtype
+
+    @pytest.mark.parametrize("bad", [numpy.inf, -numpy.inf, numpy.nan])
+    @pytest.mark.parametrize("where", ["used", "unused", "diag", "b"])
+    @pytest.mark.parametrize("a_shape", [(3, 3), (2, 3, 3)])
+    def test_check_finite(self, bad, where, a_shape):
+        a = dpnp.eye(3) + dpnp.zeros(a_shape)
+        b = dpnp.ones(3)
+        if where == "b":
+            b[1] = bad
+        else:
+            ij = {"used": (0, 2), "unused": (2, 0), "diag": (1, 1)}[where]
+            a[(...,) + ij] = bad
+
+        # as SciPy, the whole `a` is checked
+        assert_raises_regex(
+            ValueError,
+            "array must not contain infs or NaNs",
+            dpnp.scipy.linalg.solve_triangular,
+            a,
+            b,
+        )
+        if where == "unused":
+            x = dpnp.scipy.linalg.solve_triangular(a, b, check_finite=False)
+            assert_array_equal(x, numpy.ones(a_shape[:-1]))
+
+    def test_check_finite_empty_b(self):
+        a = dpnp.full((2, 2), dpnp.nan)
+        assert_raises(
+            ValueError, dpnp.scipy.linalg.solve_triangular, a, dpnp.ones((2, 0))
+        )
+
+    @pytest.mark.parametrize(
+        "a_shape, b_shape, match",
+        [
+            ((3, 3), (2,), r"shapes of a \(3, 3\) and b \(2,\) are incompat"),
+            ((3, 3), (2, 2), r"a \(3, 3\) and b \(2, 2\)"),
+            ((), (1,), "expected square matrix"),
+            ((3,), (3,), "expected square matrix"),
+            ((3, 2), (3,), "expected square matrix"),
+            ((2, 3, 4), (3,), "expected square matrix"),
+            # SciPy raises IndexError
+            ((3, 3), (), "at least one dimension"),
+            # as SciPy, the shapes of a single system are reported
+            ((2, 3, 3), (2, 3), r"a \(3, 3\) and b \(2, 3\)"),
+            ((2, 3, 3), (2, 2, 1), r"a \(3, 3\) and b \(2, 1\)"),
+            ((2, 4, 4), (2,), r"a \(4, 4\) and b \(2,\)"),
+            ((4, 4), (2, 3, 1), r"a \(4, 4\) and b \(3, 1\)"),
+            ((2, 4, 4), (3, 4, 1), "Shape mismatch"),
+        ],
+    )
+    def test_shape_errors(self, a_shape, b_shape, match):
+        a, b = dpnp.ones(a_shape), dpnp.ones(b_shape)
+        assert_raises_regex(
+            ValueError, match, dpnp.scipy.linalg.solve_triangular, a, b
+        )
+
+    def test_errors(self):
+        a, b = dpnp.eye(2), dpnp.ones(2)
+        assert_raises(
+            TypeError, dpnp.scipy.linalg.solve_triangular, numpy.eye(2), b
+        )
+        assert_raises(
+            TypeError, dpnp.scipy.linalg.solve_triangular, a, numpy.ones(2)
+        )
 
 
 class TestCholesky:

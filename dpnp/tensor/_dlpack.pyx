@@ -37,12 +37,7 @@ cdef extern from "numpy/npy_no_deprecated_api.h":
 cimport cpython
 cimport dpctl as c_dpctl
 cimport dpctl.memory as c_dpmem
-from dpctl._backend cimport (
-    DPCTLDevice_Delete,
-    DPCTLDevice_GetParentDevice,
-    DPCTLSyclDeviceRef,
-    DPCTLSyclUSMRef,
-)
+from dpctl._backend cimport DPCTLSyclUSMRef
 from dpctl._sycl_queue_manager cimport get_device_cached_queue
 from libc cimport stdlib
 from libc.stdint cimport int64_t, uint8_t, uint16_t, uint32_t, uint64_t
@@ -200,15 +195,6 @@ cdef void _managed_tensor_versioned_deleter(
         stdlib.free(dlmv_tensor)
 
 
-cdef object _get_default_context(c_dpctl.SyclDevice dev):
-    try:
-        default_context = dev.sycl_platform.default_context
-    except RuntimeError:
-        # RT does not support default_context
-        default_context = None
-
-    return default_context
-
 cdef int get_array_dlpack_device_id(
     usm_ndarray usm_ary
 ) except -1:
@@ -217,37 +203,17 @@ cdef int get_array_dlpack_device_id(
     """
     cdef c_dpctl.SyclQueue ary_sycl_queue
     cdef c_dpctl.SyclDevice ary_sycl_device
-    cdef DPCTLSyclDeviceRef pDRef = NULL
-    cdef int device_id = -1
 
     ary_sycl_queue = usm_ary.get_sycl_queue()
     ary_sycl_device = ary_sycl_queue.get_sycl_device()
 
-    default_context = _get_default_context(ary_sycl_device)
-    if default_context is None:
-        # check that ary_sycl_device is a non-partitioned device
-        pDRef = DPCTLDevice_GetParentDevice(ary_sycl_device.get_device_ref())
-        if pDRef is not NULL:
-            DPCTLDevice_Delete(pDRef)
-            raise DLPackCreationError(
-                "to_dlpack_capsule: DLPack can only export arrays allocated "
-                "on non-partitioned SYCL devices on platforms where "
-                "default_context oneAPI extension is not supported."
-            )
-    else:
-        if not usm_ary.sycl_context == default_context:
-            raise DLPackCreationError(
-                "to_dlpack_capsule: DLPack can only export arrays based on USM "
-                "allocations bound to a default platform SYCL context"
-            )
-    device_id = ary_sycl_device.get_device_id()
-
-    if device_id < 0:
+    default_context = ary_sycl_device.sycl_platform.default_context
+    if not usm_ary.sycl_context == default_context:
         raise DLPackCreationError(
-            "get_array_dlpack_device_id: failed to determine device_id"
+            "to_dlpack_capsule: DLPack can only export arrays based on USM "
+            "allocations bound to a default platform SYCL context"
         )
-
-    return device_id
+    return ary_sycl_device.get_device_id()
 
 
 cpdef to_dlpack_capsule(usm_ndarray usm_ary):
@@ -412,6 +378,8 @@ cpdef to_dlpack_versioned_capsule(usm_ndarray usm_ary, bint copied):
     cdef Py_ssize_t si = 1
 
     ary_base = usm_ary.get_base()
+    # read for 0-d arrays too, they are exported read-only otherwise
+    flags = usm_ary.flags_
 
     # Find ordinal number of the parent device
     device_id = get_array_dlpack_device_id(usm_ary)
@@ -436,7 +404,6 @@ cpdef to_dlpack_versioned_capsule(usm_ndarray usm_ary, bint copied):
         for i in range(nd):
             shape_strides_ptr[i] = shape_ptr[i]
         strides_ptr = usm_ary.get_strides()
-        flags = usm_ary.flags_
         if strides_ptr:
             for i in range(nd):
                 shape_strides_ptr[nd + i] = strides_ptr[i]
@@ -636,7 +603,8 @@ cdef class _DLManagedTensorOwner:
         self.dlm_tensor = NULL
 
     def __dealloc__(self):
-        if self.dlm_tensor:
+        # the deleter may be NULL if the tensor needs no cleanup
+        if self.dlm_tensor and self.dlm_tensor.deleter is not NULL:
             self.dlm_tensor.deleter(self.dlm_tensor)
             self.dlm_tensor = NULL
 
@@ -659,7 +627,8 @@ cdef class _DLManagedTensorVersionedOwner:
         self.dlmv_tensor = NULL
 
     def __dealloc__(self):
-        if self.dlmv_tensor:
+        # the deleter may be NULL if the tensor needs no cleanup
+        if self.dlmv_tensor and self.dlmv_tensor.deleter is not NULL:
             self.dlmv_tensor.deleter(self.dlmv_tensor)
             self.dlmv_tensor = NULL
 
@@ -793,6 +762,7 @@ cpdef object from_dlpack_capsule(object py_caps):
     cdef Py_ssize_t element_offset = 0
     cdef int64_t stride_i = -1
     cdef int64_t shape_i = -1
+    cdef int64_t c_stride = 1
 
     if cpython.PyCapsule_IsValid(py_caps, "dltensor"):
         dlm_tensor = <DLManagedTensor*>cpython.PyCapsule_GetPointer(
@@ -825,10 +795,7 @@ cpdef object from_dlpack_capsule(object py_caps):
     if dl_tensor.device.device_type == kDLOneAPI:
         device_id = dl_tensor.device.device_id
         root_device = dpctl.SyclDevice(str(<int>device_id))
-        try:
-            default_context = root_device.sycl_platform.default_context
-        except RuntimeError:
-            default_context = get_device_cached_queue(root_device).sycl_context
+        default_context = root_device.sycl_platform.default_context
         if dl_tensor.data is NULL:
             usm_type = b"device"
             q = get_device_cached_queue((default_context, root_device,))
@@ -859,9 +826,19 @@ cpdef object from_dlpack_capsule(object py_caps):
         if dl_tensor.ndim > 0:
             offset_min = 0
             offset_max = 0
-            for i in range(dl_tensor.ndim):
-                stride_i = dl_tensor.strides[i]
+            for i in range(dl_tensor.ndim - 1, -1, -1):
                 shape_i = dl_tensor.shape[i]
+                if shape_i == 0:
+                    # an empty tensor spans no elements
+                    offset_min = 0
+                    offset_max = 0
+                    break
+                # NULL strides mean C-contiguous before DLPack 1.2
+                if dl_tensor.strides is NULL:
+                    stride_i = c_stride
+                    c_stride *= shape_i
+                else:
+                    stride_i = dl_tensor.strides[i]
                 if shape_i > 1:
                     shape_i -= 1
                     if stride_i > 0:
@@ -885,7 +862,7 @@ cpdef object from_dlpack_capsule(object py_caps):
             cpython.PyCapsule_SetName(py_caps, "used_dltensor_versioned")
 
         if dl_tensor.data is NULL:
-            usm_mem = dpmem.MemoryUSMDevice(sz, q)
+            usm_mem = dpmem.MemoryUSMDevice(sz, queue=q)
         else:
             mem_ptr_delta = dl_tensor.byte_offset - (
                 element_offset * element_bytesize
@@ -975,11 +952,24 @@ cdef usm_ndarray _to_usm_ary_from_host_blob(object host_blob, dev : Device):
         Xusm_dtype = (
             "float32" if dt.char == "d" else "complex64"
         )
+        # the bytes are copied as is, so cast on the host first
+        np_ary = np_ary.astype(Xusm_dtype)
     else:
         Xusm_dtype = dt
+    if np_ary.size == 0:
+        # MemoryUSMDevice and copy_from_host reject zero bytes
+        return usm_ndarray(
+            np_ary.shape,
+            dtype=Xusm_dtype,
+            buffer="device",
+            buffer_ctor_kwargs={"queue": q},
+        )
     usm_mem = dpmem.MemoryUSMDevice(np_ary.nbytes, queue=q)
     usm_ary = usm_ndarray(np_ary.shape, dtype=Xusm_dtype, buffer=usm_mem)
-    usm_mem.copy_from_host(np.reshape(np_ary.view(dtype="u1"), -1))
+    # 0-d and non-C-contiguous arrays have no flat uint8 view
+    usm_mem.copy_from_host(
+        np.ascontiguousarray(np_ary).reshape(-1).view(dtype="u1")
+    )
     return usm_ary
 
 

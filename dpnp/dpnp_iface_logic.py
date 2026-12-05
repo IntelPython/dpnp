@@ -43,16 +43,21 @@ it contains:
 # pylint: disable=duplicate-code
 # pylint: disable=no-name-in-module
 
+import warnings
+
 import dpctl.utils as dpu
 import numpy
 
 import dpnp
-import dpnp.backend.extensions.ufunc._ufunc_impl as ufi
+import dpnp.libtensor._tensor_elementwise_impl as ti
 import dpnp.tensor as dpt
-import dpnp.tensor._tensor_elementwise_impl as ti
-from dpnp.tensor._type_utils import _resolve_weak_types_all_py_ints
 
-from .dpnp_algo.dpnp_elementwise_common import DPNPBinaryFunc, DPNPUnaryFunc
+from .dpnp_algo.dpnp_elementwise_common import (
+    DPNPBinaryComparisonFunc,
+    DPNPBinaryFunc,
+    DPNPUnaryFunc,
+    py_int_for_logical,
+)
 from .dpnp_array import dpnp_array
 from .dpnp_utils import get_usm_allocations
 from .exceptions import ExecutionPlacementError
@@ -108,7 +113,7 @@ def _isclose_scalar_tol(a, b, rtol, atol, equal_nan):
     )
 
     _manager = dpu.SequentialOrderManager[exec_q]
-    mem_ev, ht_ev = ufi._isclose_scalar(
+    mem_ev, ht_ev = ti._isclose_scalar(
         a.get_array(),
         b.get_array(),
         rtol,
@@ -657,12 +662,11 @@ array([ True,  True, False])
 
 """
 
-equal = DPNPBinaryFunc(
+equal = DPNPBinaryComparisonFunc(
     "equal",
     ti._equal_result_type,
     ti._equal,
     _EQUAL_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )
 
 
@@ -734,12 +738,11 @@ array([ True, False])
 
 """
 
-greater = DPNPBinaryFunc(
+greater = DPNPBinaryComparisonFunc(
     "greater",
     ti._greater_result_type,
     ti._greater,
     _GREATER_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )
 
 
@@ -812,12 +815,11 @@ array([ True,  True, False])
 
 """
 
-greater_equal = DPNPBinaryFunc(
+greater_equal = DPNPBinaryComparisonFunc(
     "greater_equal",
     ti._greater_equal_result_type,
     ti._greater_equal,
     _GREATER_EQUAL_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )
 
 
@@ -1106,9 +1108,6 @@ def isfortran(a):
     """
     Check if the array is Fortran contiguous but *not* C contiguous.
 
-    This function is obsolete. If you only want to check if an array is Fortran
-    contiguous use ``a.flags.f_contiguous`` instead.
-
     For full documentation refer to :obj:`numpy.isfortran`.
 
     Parameters
@@ -1122,6 +1121,12 @@ def isfortran(a):
         Returns ``True`` if the array is Fortran contiguous
         but *not* C contiguous.
 
+    Warnings
+    --------
+    This function is deprecated and will be removed in a future release.
+    Use ``a.flags.fnc`` instead, or ``a.flags.f_contiguous`` if you only need
+    to check for Fortran contiguity.
+
     Examples
     --------
     :obj:`dpnp.array` allows to specify whether the array is written in
@@ -1133,14 +1138,14 @@ def isfortran(a):
     >>> a
     array([[1, 2, 3],
            [4, 5, 6]])
-    >>> np.isfortran(a)
+    >>> a.flags.fnc
     False
 
     >>> b = np.array([[1, 2, 3], [4, 5, 6]], order='F')
     >>> b
     array([[1, 2, 3],
            [4, 5, 6]])
-    >>> np.isfortran(b)
+    >>> b.flags.fnc
     True
 
     The transpose of a C-ordered array is a FORTRAN-ordered array.
@@ -1149,23 +1154,29 @@ def isfortran(a):
     >>> a
     array([[1, 2, 3],
            [4, 5, 6]])
-    >>> np.isfortran(a)
+    >>> a.flags.fnc
     False
     >>> b = a.T
     >>> b
     array([[1, 4],
            [2, 5],
            [3, 6]])
-    >>> np.isfortran(b)
+    >>> b.flags.fnc
     True
 
     C-ordered arrays evaluate as ``False`` even if they are also
     FORTRAN-ordered.
 
-    >>> np.isfortran(np.array([1, 2], order='F'))
+    >>> np.array([1, 2], order='F').flags.fnc
     False
 
     """
+
+    warnings.warn(
+        "dpnp.isfortran is deprecated. Use a.flags.fnc instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
 
     dpnp.check_supported_arrays_type(a)
     return a.flags.fnc
@@ -1749,12 +1760,11 @@ array([ True, False])
 
 """
 
-less = DPNPBinaryFunc(
+less = DPNPBinaryComparisonFunc(
     "less",
     ti._less_result_type,
     ti._less,
     _LESS_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )
 
 
@@ -1826,12 +1836,11 @@ array([False,  True,  True])
 
 """
 
-less_equal = DPNPBinaryFunc(
+less_equal = DPNPBinaryComparisonFunc(
     "less_equal",
     ti._less_equal_result_type,
     ti._less_equal,
     _LESS_EQUAL_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )
 
 
@@ -1910,6 +1919,7 @@ logical_and = DPNPBinaryFunc(
     ti._logical_and_result_type,
     ti._logical_and,
     _LOGICAL_AND_DOCSTRING,
+    py_int_converter=py_int_for_logical,
 )
 
 
@@ -2053,6 +2063,7 @@ logical_or = DPNPBinaryFunc(
     ti._logical_or_result_type,
     ti._logical_or,
     _LOGICAL_OR_DOCSTRING,
+    py_int_converter=py_int_for_logical,
 )
 
 
@@ -2129,6 +2140,7 @@ logical_xor = DPNPBinaryFunc(
     ti._logical_xor_result_type,
     ti._logical_xor,
     _LOGICAL_XOR_DOCSTRING,
+    py_int_converter=py_int_for_logical,
 )
 
 
@@ -2199,10 +2211,9 @@ array([False,  True])
 
 """
 
-not_equal = DPNPBinaryFunc(
+not_equal = DPNPBinaryComparisonFunc(
     "not_equal",
     ti._not_equal_result_type,
     ti._not_equal,
     _NOT_EQUAL_DOCSTRING,
-    weak_type_resolver=_resolve_weak_types_all_py_ints,
 )

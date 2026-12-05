@@ -6,16 +6,17 @@ on:
 
 permissions: read-all
 
+# Cancel superseded PR runs only; other runs get a unique group and always complete
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   generate-coverage:
     name: Generate coverage and push to Coveralls.io
 
     runs-on: ubuntu-latest
     timeout-minutes: 180
-
-    permissions:
-      # Needed to cancel any previous runs that are not completed for a given workflow
-      actions: write
 
     defaults:
       run:
@@ -34,11 +35,6 @@ jobs:
       dpctl-pkg-txt: 'environments/dpctl_pkg.txt'
 
     steps:
-      - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@d07a454dad7609a92316b57b23c9ccfd4f59af66 # 0.13.1
-        with:
-          access_token: ${{ github.token }}
-
       - name: Add Intel repository
         if: env.oneapi-pkgs-env == ''
         run: |
@@ -64,6 +60,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Blobless: all commits and tags for git describe, no gh-pages blobs
+          filter: blob:none
 
       - name: Install conda-merge tool
         uses: BSFishy/pip-action@8f2d471d809dc20b6ada98c91910b6ae6243f318 # v1
@@ -79,23 +77,9 @@ jobs:
           cat ${{ env.environment-file }}
 
       - name: Setup miniconda
-        id: setup_miniconda
-        continue-on-error: true
-        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        uses: ./.github/actions/setup-miniconda
         with:
           miniforge-version: ${{ env.miniforge-version }}
-          use-mamba: 'true'
-          conda-remove-defaults: 'true'
-          environment-file: ${{ env.environment-file }}
-          activate-environment: 'coverage'
-
-      - name: ReSetup miniconda
-        if: steps.setup_miniconda.outcome == 'failure'
-        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
-        with:
-          miniforge-version: ${{ env.miniforge-version }}
-          use-mamba: 'true'
-          conda-remove-defaults: 'true'
           environment-file: ${{ env.environment-file }}
           activate-environment: 'coverage'
 
