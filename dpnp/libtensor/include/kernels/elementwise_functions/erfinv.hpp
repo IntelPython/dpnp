@@ -55,61 +55,45 @@ inline Tp p1evl(Tp x, const Tp *coeff, int i)
     return p;
 }
 
+// exp(-2): ndtri uses the central approximation on [exp(-2), 1 - exp(-2)]
 template <typename Tp>
-inline Tp ndtri(Tp y0)
+inline constexpr Tp ndtri_exp_minus2 = 0.13533528323661269189399949497248L;
+
+// ndtri(0.5 + d) for |d| <= 0.5 - exp(-2)
+template <typename Tp>
+inline Tp ndtri_central(const Tp d)
 {
-    Tp y;
-    int code = 1;
+    // sqrt(2*pi)
+    constexpr Tp root_2_pi = 2.50662827463100050241576528481105L;
 
-    if (y0 == 0.0) {
-        return -std::numeric_limits<Tp>::infinity();
-    }
-    else if (y0 == 1.0) {
-        return std::numeric_limits<Tp>::infinity();
-    }
-    else if (y0 < 0.0 || y0 > 1.0) {
-        return std::numeric_limits<Tp>::quiet_NaN();
-    }
+    // approximation for 0 <= |y - 0.5| <= 3/8
+    constexpr Tp p[] = {
+        -5.99633501014107895267E1, 9.80010754185999661536E1,
+        -5.66762857469070293439E1, 1.39312609387279679503E1,
+        -1.23916583867381258016E0,
+    };
+    constexpr Tp q[] = {
+        1.95448858338141759834E0, 4.67627912898881538453E0,
+        8.63602421390890590575E1, -2.25462687854119370527E2,
+        2.00260212380060660359E2, -8.20372256168333339912E1,
+        1.59056225126211695515E1, -1.18331621121330003142E0,
+    };
 
-    // exp(-2)
-    constexpr Tp exp_minus2 = 0.13533528323661269189399949497248L;
-    if (y0 > (1.0 - exp_minus2)) {
-        y = 1.0 - y0;
-        code = 0;
-    }
-    else {
-        y = y0;
-    }
+    const Tp d2 = d * d;
+    const Tp x = d + d * (d2 * polevl(d2, p, 4) / p1evl(d2, q, 8));
+    return x * root_2_pi;
+}
 
-    if (y > exp_minus2) {
-        // sqrt(2*pi)
-        constexpr Tp root_2_pi = 2.50662827463100050241576528481105L;
-
-        // approximation for 0 <= |y - 0.5| <= 3/8
-        constexpr Tp p[] = {
-            -5.99633501014107895267E1, 9.80010754185999661536E1,
-            -5.66762857469070293439E1, 1.39312609387279679503E1,
-            -1.23916583867381258016E0,
-        };
-        constexpr Tp q[] = {
-            1.95448858338141759834E0, 4.67627912898881538453E0,
-            8.63602421390890590575E1, -2.25462687854119370527E2,
-            2.00260212380060660359E2, -8.20372256168333339912E1,
-            1.59056225126211695515E1, -1.18331621121330003142E0,
-        };
-
-        y -= 0.5;
-        Tp y2 = y * y;
-        Tp x = y + y * (y2 * polevl(y2, p, 4) / p1evl(y2, q, 8));
-        return x * root_2_pi;
-    }
-
-    Tp x = sycl::sqrt(-2.0 * sycl::log(y));
-    Tp x0 = x - sycl::log(x) / x;
-    Tp z = 1.0 / x;
+// -ndtri(y) for 0 < y <= exp(-2)
+template <typename Tp>
+inline Tp ndtri_tail(const Tp y)
+{
+    const Tp x = sycl::sqrt(Tp(-2) * sycl::log(y));
+    const Tp x0 = x - sycl::log(x) / x;
+    const Tp z = Tp(1) / x;
 
     Tp x1;
-    if (x < 8.0) {
+    if (x < Tp(8)) {
         // approximation for 2 <= sqrt(-2*log(y)) < 8
         constexpr Tp p[] = {
             4.05544892305962419923E0,   3.15251094599893866154E1,
@@ -147,12 +131,30 @@ inline Tp ndtri(Tp y0)
 
         x1 = z * polevl(z, p, 8) / p1evl(z, q, 8);
     }
+    return x0 - x1;
+}
 
-    x = x0 - x1;
-    if (code != 0) {
-        x = -x;
+template <typename Tp>
+inline Tp ndtri(Tp y0)
+{
+    if (y0 == Tp(0)) {
+        return -std::numeric_limits<Tp>::infinity();
     }
-    return x;
+    else if (y0 == Tp(1)) {
+        return std::numeric_limits<Tp>::infinity();
+    }
+    else if (y0 < Tp(0) || y0 > Tp(1)) {
+        return std::numeric_limits<Tp>::quiet_NaN();
+    }
+
+    constexpr Tp exp_minus2 = ndtri_exp_minus2<Tp>;
+    if (y0 > (Tp(1) - exp_minus2)) {
+        return ndtri_tail(Tp(1) - y0);
+    }
+    if (y0 > exp_minus2) {
+        return ndtri_central(y0 - Tp(0.5));
+    }
+    return -ndtri_tail(y0);
 }
 
 template <typename Tp>
@@ -167,7 +169,6 @@ inline Tp erfinv(Tp y)
     constexpr Tp thresh = 1e-7;
 
     // For small arguments, use the Taylor expansion.
-    // Otherwise, y + 1 loses precision for |y| << 1.
     if ((-thresh < y) && (y < thresh)) {
         // 2/sqrt(pi)
         constexpr Tp inv_sqrtpi = 1.1283791670955125738961589031215452L;
@@ -177,7 +178,15 @@ inline Tp erfinv(Tp y)
     if ((lower < y) && (y < upper)) {
         // 1/sqrt(2)
         constexpr Tp one_div_root_2 = 0.7071067811865475244008443621048490L;
-        return ndtri(0.5 * (y + 1)) * one_div_root_2;
+
+        // ndtri((1 + y) / 2) with exact arguments: rounding 1 + y would lose
+        // the low bits of y near 0 and of 1 - |y| near +-1
+        const Tp a = sycl::fabs(y);
+        if (a <= Tp(1) - Tp(2) * ndtri_exp_minus2<Tp>) {
+            return ndtri_central(Tp(0.5) * y) * one_div_root_2;
+        }
+        const Tp x = ndtri_tail(Tp(0.5) * (Tp(1) - a)) * one_div_root_2;
+        return (y < Tp(0)) ? -x : x;
     }
     else if (y == lower) {
         return -std::numeric_limits<Tp>::infinity();
@@ -203,7 +212,7 @@ inline Tp erfcinv(Tp y)
     if ((lower < y) && (y < upper)) {
         // 1/sqrt(2)
         constexpr Tp one_div_root_2 = 0.7071067811865475244008443621048490L;
-        return -ndtri(0.5 * y) * one_div_root_2;
+        return -ndtri(Tp(0.5) * y) * one_div_root_2;
     }
     else if (y == lower) {
         return std::numeric_limits<Tp>::infinity();

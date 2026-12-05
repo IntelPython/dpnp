@@ -9,6 +9,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_complex_dtypes,
+    get_float_dtypes,
 )
 from .third_party.cupy.testing import installed, with_requires
 
@@ -173,3 +174,23 @@ class TestInverse:
         x = dpnp.empty(5, dtype=dt)
         with pytest.raises(ValueError):
             getattr(dpnp.scipy.special, func)(x)
+
+
+@with_requires("scipy")
+class TestErfinv:
+    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize("step", [1, -1])
+    def test_near_zero_and_one(self, dt, step):
+        import scipy.special
+
+        eps = numpy.finfo(dt).epsneg
+        a = numpy.array(
+            [2e-7, -2e-7, 1e-6, 1e-4, 1 - eps, 1 - 3 * eps, eps - 1], dtype=dt
+        )
+        # a negative step takes the SYCL kernel instead of oneMKL VM
+        ia = dpnp.array(a)[::step]
+
+        result = dpnp.scipy.special.erfinv(ia)
+        expected = scipy.special.erfinv(a)[::step]
+        # relative only: an absolute tolerance would hide the small values
+        assert_allclose(result, expected, rtol=8 * numpy.finfo(dt).resolution)
