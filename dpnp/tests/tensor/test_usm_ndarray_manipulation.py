@@ -27,6 +27,8 @@
 # *****************************************************************************
 
 import itertools
+import subprocess
+import sys
 
 import dpctl
 import numpy as np
@@ -1677,6 +1679,50 @@ def test_repeat_0_size():
     res = dpt.repeat(x, repetitions, axis=1)
     axis_sz = 2 * x.shape[1]
     assert res.shape == (0, axis_sz, 0)
+
+
+# Prints the total of the cumulative sum of a `repeats` array of five 2s taken
+# with the step given as the first argument.
+_CUMSUM_AFTER_HOST_TASKS = """
+import sys
+import dpctl
+import dpnp.libtensor._tensor_impl as ti
+import dpnp.tensor as dpt
+step = int(sys.argv[1])
+q = dpctl.SyclQueue(property="in_order")
+x = dpt.arange(2**20, 0, -1, sycl_queue=q)
+reps = dpt.full(5 * step, 2, dtype="i8", sycl_queue=q)[::step]
+cumsum = dpt.empty(5, dtype="i8", sycl_queue=q)
+for _ in range(10):
+    # the host task keeping the indices alive takes the GIL after the sort
+    dpt.take(x, dpt.argsort(x))
+    total = ti._cumsum_1d(reps, cumsum, sycl_queue=q)
+q.wait()
+print(total)
+"""
+
+
+@pytest.mark.parametrize("step", [1, 2], ids=["contig", "strided"])
+def test_cumsum_1d_after_gil_host_tasks(step):
+    get_queue_or_skip()
+
+    timeout = 120  # seconds, a run takes a few
+    try:
+        # `-X gil=1` so the GIL is held on free-threaded builds too
+        res = subprocess.run(
+            [sys.executable, "-X", "gil=1", "-c", _CUMSUM_AFTER_HOST_TASKS]
+            + [str(step)],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        pytest.fail(
+            f"no progress in {timeout}s: _cumsum_1d holds the GIL while "
+            "waiting on a host task that needs it"
+        )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "10"
 
 
 def test_result_type_bug_1874():
