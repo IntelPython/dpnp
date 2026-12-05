@@ -95,6 +95,26 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
+def _reconstruct_from_host(array_class, host_array, usm_type, sycl_queue):
+    """
+    Rebuild an unpickled array from its host copy on `sycl_queue`.
+
+    Pickles refer to this function, so keep its name and signature.
+
+    """
+
+    # explicit dtype raises instead of downcasting on devices without fp64
+    res = dpnp.asarray(
+        host_array,
+        dtype=host_array.dtype,
+        usm_type=usm_type,
+        sycl_queue=sycl_queue,
+    )
+    if array_class is not dpnp_array:
+        res = res.view(type=array_class)
+    return res
+
+
 # pylint: disable=too-many-public-methods
 class dpnp_array:
     """
@@ -259,7 +279,16 @@ class dpnp_array:
         """
         return self.copy(order="K")
 
-    # '__deepcopy__',
+    def __deepcopy__(self, memo, /):  # pylint: disable=unused-argument
+        """
+        Used if :func:`copy.deepcopy` is called on an array. Return a copy of
+        the array.
+
+        Equivalent to ``a.copy(order="K")``.
+
+        """
+        return self.copy(order="K")
+
     # '__dir__',
 
     def __divmod__(self, other, /):
@@ -549,7 +578,33 @@ class dpnp_array:
         """Return ``divmod(value, self)``."""
         return dpnp.divmod(other, self)
 
-    # '__reduce__',
+    def __reduce__(self):
+        """
+        Used by :mod:`pickle` to serialize the array.
+
+        The data is copied to the host and pickled together with the array
+        type, the USM type and the SYCL queue. Unpickling allocates the array
+        with the original USM type on the queue as :mod:`dpctl` restores it:
+        a queue with default properties comes back as the cached queue of its
+        device, and arrays pickled in one call that share an ``"in_order"``
+        or ``"enable_profiling"`` queue come back on one new queue.
+
+        Pickling raises :exc:`pickle.PicklingError` if the device of the
+        queue is not a root device, or its context is not the default context
+        of that device. Unpickling raises :exc:`pickle.UnpicklingError` if
+        the device is not available.
+
+        """
+        return (
+            _reconstruct_from_host,
+            (
+                type(self),
+                self.asnumpy(order="A"),
+                self.usm_type,
+                self.sycl_queue,
+            ),
+        )
+
     # '__reduce_ex__',
 
     def __repr__(self):
