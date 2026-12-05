@@ -945,7 +945,7 @@ class TestPickle:
     def test_no_fp64(self):
         # unpickling keeps the dtype instead of downcasting float64 data
         func, args = dpnp.ones(3, dtype="f4").__reduce__()
-        args = (args[0], numpy.ones(3, dtype="f8"), args[2])
+        args = (args[0], numpy.ones(3, dtype="f8"), *args[2:])
         with pytest.raises(ValueError, match="double-precision"):
             func(*args)
 
