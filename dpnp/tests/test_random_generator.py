@@ -562,6 +562,7 @@ class TestPCG64DXSM:
         assert ri.halves_per_item == {
             "_random_raw": {u4: 1, u8: 2},
             "_uniform": {f4: 1, f8: 2},
+            "_permutation_keys": {u4: 1, u8: 2},
         }
 
     def test_jumped_streams_differ(self):
