@@ -219,7 +219,7 @@ class BitGenerator:
         """
         raise NotImplementedError
 
-    def _fill(self, kernel, params, result, **kwargs):
+    def _fill(self, kernel, params, result, *, n_items=None, **kwargs):
         """
         Fill the C-contiguous array `result` by `kernel` of the extension,
         with the distribution parameters `params`.
@@ -227,7 +227,9 @@ class BitGenerator:
         Each parameter is either a Python scalar or a C-contiguous array of
         the data type the kernel expects for it, whose size divides the size
         of `result`. A smaller array repeats along `result`, which the kernel
-        reads cyclically. Keyword arguments are passed to `kernel` as is.
+        reads cyclically. `n_items` is the number of items the kernel draws
+        for, such as the rows of a multinomial result, and the size of
+        `result` by default. Keyword arguments are passed to `kernel` as is.
 
         """
 
@@ -238,7 +240,9 @@ class BitGenerator:
         ]
 
         seed_words, counter_lo, counter_hi = self._launch(
-            kernel, result_usm.dtype, result_usm.size
+            kernel,
+            result_usm.dtype,
+            result_usm.size if n_items is None else n_items,
         )
 
         exec_q = self._sycl_queue
