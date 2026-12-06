@@ -345,6 +345,25 @@ class TestPhilox4x3210:
             depends=dpu.SequentialOrderManager[q].submitted_events,
         )
 
+    def test_too_many_param_arrays(self):
+        # rejected before the kernel is submitted
+        res = dpnp.get_usm_ndarray(dpnp.empty(9, dtype=dpnp.float32))
+        p = dpnp.get_usm_ndarray(dpnp.ones(9, dtype=dpnp.float32))
+        q = res.sycl_queue
+        assert_raises_regex(
+            ValueError,
+            "Too many parameter arrays",
+            ri._normal,
+            q,
+            int(ri.engine_id.philox4x32x10),
+            [1],
+            0,
+            0,
+            [p, p, p, p],
+            res,
+            depends=dpu.SequentialOrderManager[q].submitted_events,
+        )
+
 
 class TestDefaultRng:
     def test_reproducible(self):
