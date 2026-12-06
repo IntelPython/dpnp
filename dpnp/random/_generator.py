@@ -3344,53 +3344,34 @@ class Generator:
         res = dpnp.empty(
             batch + (d,), dtype=_int64, usm_type=usm_type, sycl_queue=queue
         )
+        rows = math.prod(batch)
+        if rows == 0:
+            return res
 
-        # Draw the categories in turn, each from a binomial of the trials
-        # left with the probability of the category conditioned on not
-        # being any of the previous ones
-        # a float32 device complement of p rounded to 1 is 0, so batched
-        # host pvals take theirs on the host then
-        host_p = on_host and (pvals.ndim == 1 or ft == numpy.float32)
-        if host_p:
-            remaining = numpy.ones_like(pvals[..., 0])
+        # The kernel draws each row from the binomials of its categories in
+        # turn, of the trials left with the probability of the category
+        # conditioned on not being any of the previous ones. Parameters
+        # broadcast along the leading dimensions only repeat along the rows.
+        pv = dpnp.asarray(pvals, dtype=ft, usm_type=usm_type, sycl_queue=queue)
+        if not _repeats_along_samples(pv.shape[:-1], batch):
+            pv = dpnp.broadcast_to(pv, batch + (d,))
+        pv = dpnp.ascontiguousarray(pv).reshape(-1, d)
+        if _is_array(n):
+            dn = dpnp.asarray(
+                n, dtype=_int64, usm_type=usm_type, sycl_queue=queue
+            )
+            if not _repeats_along_samples(dn.shape, batch):
+                dn = dpnp.broadcast_to(dn, batch)
+            dn = dpnp.ascontiguousarray(dn).reshape(-1)
         else:
-            pvals = dpnp.asarray(
-                pvals, dtype=ft, usm_type=usm_type, sycl_queue=queue
-            )
-            remaining = dpnp.ones_like(pvals[..., 0])
-        dn = (
-            dpnp.asarray(n, usm_type=usm_type, sycl_queue=queue)
-            if _is_array(n)
-            else n
+            dn = int(n)
+        self._bit_generator._fill(
+            ri._multinomial,
+            (dn, pv),
+            res.reshape(rows, d),
+            n_items=rows,
+            double_precision=ft == numpy.float64,
         )
-        for j in range(d - 1):
-            pj = pvals[..., j]
-            if host_p:
-                # 1 - prob in float64, as binomial takes it from the host
-                live = remaining > 0
-                with numpy.errstate(divide="ignore", invalid="ignore"):
-                    prob = numpy.where(live, pj / remaining, 0.0)
-                    q = numpy.where(live, (remaining - pj) / remaining, 1.0)
-                prob, q = prob.clip(0, 1), q.clip(0, 1)
-                if prob.ndim == 0:
-                    prob, q = float(prob), float(q)
-            else:
-                prob = dpnp.where(
-                    remaining > 0, dpnp.clip(pj / remaining, 0, 1), 0
-                )
-                q = numpy.nan
-            x = self._discrete_sample(
-                ri._binomial,
-                (),
-                batch,
-                usm_type,
-                kernel_params=(dn, prob, q),
-                param_types=(_int64, None, None),
-            )
-            res[..., j] = x
-            dn = dn - x
-            remaining = remaining - pj
-        res[..., d - 1] = dn
         return res
 
     def multivariate_hypergeometric(
