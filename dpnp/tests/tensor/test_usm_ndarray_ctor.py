@@ -1085,6 +1085,25 @@ def test_to_device_other_context_waits_for_fill():
     assert np.array_equal(dpt.asnumpy(Y), np.full(4, 7, dtype="i4"))
 
 
+@pytest.mark.parametrize("write_through_view", [False, True])
+def test_to_device_view_ordered_after_source(write_through_view):
+    q = get_queue_or_skip()
+    q2 = dpctl.SyclQueue(q.sycl_context, q.sycl_device)
+    X = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    X[...] = 5
+
+    Y = X.to_device(q2)
+    assert Y.sycl_queue == q2
+    assert Y.usm_data._pointer == X.usm_data._pointer
+    if write_through_view:
+        Y[...] = 7
+        q2.wait()
+        assert np.array_equal(dpt.asnumpy(X), np.full(4, 7, dtype="i4"))
+    else:
+        assert np.array_equal(dpt.asnumpy(Y), np.full(4, 5, dtype="i4"))
+
+
 def test_astype():
     try:
         X = dpt.empty((5, 5), dtype="i4")

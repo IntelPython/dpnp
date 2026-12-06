@@ -1147,8 +1147,8 @@ cdef class usm_ndarray:
                 :class:`dpctl.SyclQueue`, or a :class:`dpnp.tensor.Device`
                 object returned by :attr:`dpnp.tensor.usm_ndarray.device`.
             stream (:class:`dpctl.SyclQueue`, optional):
-                Execution queue to synchronize with. If ``None``,
-                synchronization is not performed.
+                Execution queue to synchronize with. If ``None`` and a view
+                is returned, the queue of the view is synchronized with.
 
         Returns:
             usm_ndarray:
@@ -1161,9 +1161,14 @@ cdef class usm_ndarray:
         cdef c_dpmem._Memory arr_buf
         d = Device.create_device(target_device)
 
+        same_context = (d.sycl_context == self.sycl_context)
+        if stream is None and same_context:
+            # the view shares memory with `self`, so order its queue
+            # after the work submitted to the queue of `self`
+            stream = d.sycl_queue
         _validate_and_use_stream(stream, self.sycl_queue)
 
-        if (d.sycl_context == self.sycl_context):
+        if same_context:
             arr_buf = <c_dpmem._Memory> self.usm_data
             QRef = (<c_dpctl.SyclQueue> d.sycl_queue).get_queue_ref()
             view_buffer = c_dpmem._Memory.create_from_usm_pointer_size_qref(
