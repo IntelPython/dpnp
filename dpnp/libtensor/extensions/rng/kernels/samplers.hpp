@@ -90,6 +90,41 @@ public:
     }
 };
 
+// The sort keys of a random permutation of each row of `row_len` elements:
+// the raw output with its bits under `mask` replaced by the index of the
+// element in its row, which must fit under `mask`. The keys of a row are
+// distinct, and sorting them orders the indices by the random bits above.
+template <typename T>
+class PermutationKeySampler : public SamplerBase<T, T, T>
+{
+private:
+    Param<T> mask_;
+    Param<T> row_len_;
+
+public:
+    static constexpr unsigned halves_per_item = sizeof(T) / 4;
+    static constexpr unsigned words_per_item = halves_per_item;
+
+    PermutationKeySampler(const Param<T> &mask, const Param<T> &row_len)
+        : mask_(mask), row_len_(row_len)
+    {
+    }
+
+    template <typename BitGenT, typename IndexT>
+    T operator()(BitGenT &bg, const IndexT i)
+    {
+        T raw;
+        if constexpr (sizeof(T) == 8) {
+            raw = bg.next_uint64();
+        }
+        else {
+            raw = bg.next_uint32();
+        }
+        const T mask = mask_[i];
+        return (raw & ~mask) | static_cast<T>(i.value % row_len_[i]);
+    }
+};
+
 // Uniform on [low, high)
 template <typename T>
 class UniformSampler : public SamplerBase<T, T, T>

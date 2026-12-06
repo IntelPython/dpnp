@@ -70,4 +70,5 @@ PYBIND11_MODULE(_rng_impl, m, py::mod_gil_not_used())
     rng_ns::init_poisson(m);
     rng_ns::init_binomial(m);
     rng_ns::init_discrete(m);
+    rng_ns::init_rows(m);
 }

@@ -134,6 +134,20 @@ def _is_array(x):
     return dpnp.is_supported_array_type(x) or numpy.ndim(x) > 0
 
 
+def _permutation_random_bits(n):
+    """
+    The random bits above the index in the sort key of an element of a
+    random permutation of `n` elements, as in PyTorch's randperm: as many as
+    keep all of them distinct with probability 0.9.
+
+    """
+
+    nd = float(n)
+    return min(
+        64, math.ceil(math.log2(nd - (6 * nd * nd + 1) / (12 * math.log(0.9))))
+    )
+
+
 def _repeats_along_samples(param_shape, shape):
     """
     Whether a parameter of `param_shape` broadcasts to `shape` along the
@@ -892,15 +906,53 @@ class Generator:
             double_precision=ft == numpy.float64,
         )
 
-    def _permutation_index(self, n, usm_type=None):
+    def _permutation_index(self, n, usm_type=None, rows=None):
         """
         A random permutation of ``arange(n)``, as ``int64`` values allocated
-        with `usm_type`.
+        with `usm_type`, or with `rows`, an array of shape ``(rows, n)``
+        holding an independent permutation in each row.
+
+        Every element takes a sort key of random bits above its index, so
+        that the keys of a row are distinct and one radix sort of their
+        values orders a row. As in PyTorch's randperm, the random bits are
+        as many as make equal ones unlikely, and the elements of a run of
+        equal random bits are then shuffled, which makes every permutation
+        equally likely.
 
         """
 
-        keys = self._bit_generator.random_raw(max(n, 0), usm_type=usm_type)
-        return dpnp.argsort(keys)
+        n = max(n, 0)
+        shape = (n,) if rows is None else (rows, n)
+        if n <= 1 or math.prod(shape) == 0:
+            return dpnp.zeros(
+                shape,
+                dtype=_int64,
+                usm_type="device" if usm_type is None else usm_type,
+                sycl_queue=self.sycl_queue,
+            )
+        usm_type = "device" if usm_type is None else usm_type
+        idx_bits = (n - 1).bit_length()
+        key_dt = (
+            numpy.dtype(numpy.uint32)
+            if idx_bits + _permutation_random_bits(n) <= 32
+            else numpy.dtype(numpy.uint64)
+        )
+        if idx_bits >= key_dt.itemsize * 8:
+            raise ValueError(f"cannot permute {n} elements")
+        bg = self._bit_generator
+        keys = dpnp.empty(
+            shape, dtype=key_dt, usm_type=usm_type, sycl_queue=self.sycl_queue
+        )
+        bg._fill(ri._permutation_keys, ((1 << idx_bits) - 1, n), keys)
+        # radix sort pays off only for long rows
+        keys = dpnp.sort(
+            keys, axis=-1, kind="radixsort" if n >= 2**16 else None
+        )
+        idx = dpnp.empty(
+            shape, dtype=_int64, usm_type=usm_type, sycl_queue=self.sycl_queue
+        )
+        bg._fill(ri._permutation_from_keys, (keys, idx_bits, n), idx)
+        return idx
 
     def random(self, size=None, dtype=None, out=None, *, usm_type=None):
         """
@@ -3530,8 +3582,11 @@ class Generator:
             res = dpnp.take(dpnp.ravel(x), idx).reshape(x.shape)
         else:
             axis = normalize_axis_index(axis, x.ndim)
-            keys = self._bit_generator.random_raw(x.shape, usm_type=x.usm_type)
-            idx = dpnp.argsort(keys, axis=axis)
+            moved = dpnp.moveaxis(x, axis, -1)
+            n = moved.shape[-1]
+            rows = math.prod(moved.shape[:-1])
+            idx = self._permutation_index(n, x.usm_type, rows=rows)
+            idx = dpnp.moveaxis(idx.reshape(moved.shape), -1, axis)
             res = dpnp.take_along_axis(x, idx, axis=axis)
 
         if out is None:

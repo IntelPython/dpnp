@@ -35,6 +35,7 @@ set(_module_src
     # the OpenCL CPU)
     ${CMAKE_CURRENT_SOURCE_DIR}/normal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rng_py.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rows.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/uniform.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/exponential.cpp
