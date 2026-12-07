@@ -1103,7 +1103,7 @@ def test_to_device_view_ordered_after_source(access):
     elif access == "read":
         assert np.array_equal(dpt.asnumpy(Y), np.full(4, 5, dtype="i4"))
     else:
-        # a USM copy depends only on the events of the view's order manager
+        # a USM copy skips a pending barrier (internal CMPLRLLVM-80464)
         Z = dpt.copy(Y)
         assert np.array_equal(dpt.asnumpy(Z), np.full(4, 5, dtype="i4"))
 

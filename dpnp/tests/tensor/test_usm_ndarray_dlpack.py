@@ -401,7 +401,7 @@ def test_from_dlpack_orders_import_after_exporter(access):
         y.sycl_queue.wait()
         assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
     else:
-        # a USM copy depends only on the events of the import's order manager
+        # a USM copy skips a pending barrier (internal CMPLRLLVM-80464)
         z = dpt.copy(y)
         assert np.array_equal(dpt.asnumpy(z), np.full(4, 5, dtype="i4"))
 
