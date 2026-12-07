@@ -1,3 +1,6 @@
 # dokimi `repo scan` settings, see .github/workflows/agent-guidance.yml
 # A path a tracked .gitignore ignores is a build output, so count it as ignored rather than unresolved
 gitignored = "ignore"
+# A backticked name that no tracked non-doc file has (a renamed function or module) is a failed
+# claim, not an unresolved one; a name from outside this repository needs an [[ignore]] entry.
+identifiers = "fail"

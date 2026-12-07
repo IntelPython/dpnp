@@ -53,7 +53,7 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | oneMath build, open-source LLVM SYCL build | `check-onemath.yaml`, `os-llvm-sycl-build.yml` | no |
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
 | Coverage (Coveralls), zizmor | `generate_coverage.yaml`, `zizmor.yml` | no |
-| Agent guidance check, dokimi (`repo scan` of every `AGENTS.md`: fails on a failed claim, lists the unresolved ones in the job summary) | `agent-guidance.yml`, manifest `.github/dokimi/repo.yaml`, settings `.dokimi/scan.toml` | no |
+| Agent guidance check, dokimi (`repo scan` of every `AGENTS.md`: fails on a failed claim, a backticked name that no tracked file has included, lists the unresolved ones in the job summary) | `agent-guidance.yml`, manifest `.github/dokimi/repo.yaml`, settings `.dokimi/scan.toml` | no |
 
 GitHub-hosted runners have no GPU, so tests there run on a CPU device: a green run says nothing about GPUs or devices without fp64.
 
