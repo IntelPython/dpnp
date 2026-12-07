@@ -5,7 +5,7 @@
 
 ## Layout
 - `*.py`: Array API functions; `_elementwise_funcs.py` holds the elementwise function objects
-- `*.pyx`: Cython modules, all built by glob (`*.pxd`: their declarations, plus `cdef inline` helpers such as `Flags._create` in `_flags.pxd`). `_usmarray.pyx` defines `usm_ndarray`; the `public` and `api` declarations in it and `_usmarray.pxd` generate `dpnp/include/dpnp/tensor/_usmarray*.h`
+- `*.pyx`: Cython modules, all built by glob (`*.pxd`: their declarations, plus `cdef inline` helpers such as `Flags._create` in `_flags.pxd`). `_usmarray.pyx` defines `usm_ndarray`; the `public` and `api` declarations in it and `_usmarray.pxd` generate `_usmarray.h` and `_usmarray_api.h` in the build directory, installed into `dpnp/include/dpnp/tensor/` (another `.pyx` with such declarations needs `HEADERS` in `CMakeLists.txt`, or what includes its headers rebuilds a build late)
 - C++ kernels and bindings (`_tensor_impl`, `_tensor_elementwise_impl`, `_tensor_reductions_impl`, `_tensor_sorting_impl`, `_tensor_accumulation_impl`, `_tensor_linalg_impl`) are in `dpnp/libtensor/` (see `dpnp/libtensor/AGENTS.md`) and imported as `dpnp.libtensor._tensor_*_impl`
 - Tests: `dpnp/tests/tensor/`
 
