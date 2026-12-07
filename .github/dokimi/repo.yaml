@@ -11,3 +11,11 @@ guidance:
   # no file" warning to every run.
   globs:
     - "{**/AGENTS.md,**/AGENTS.override.md,**/CLAUDE.md,**/GEMINI.md,**/SKILL.md,skills/**/*.md,.claude/rules/**/*.md,.claude/skills/**/*.md,.cursor/rules/**/*.mdc,.github/copilot-instructions.md,.github/instructions/**/*.md,.github/agents/**/*.agent.md}"
+
+  # The docs the instruction files point to for setup, build, test and CI steps. dokimi checks
+  # their claims too (also_scan) without counting them as instruction files, and a missing
+  # one makes the scan incomplete, which fails the job.
+  also_scan:
+    - README.md
+    - ci/README.md
+    - benchmarks/README.md
