@@ -220,6 +220,11 @@ def build_and_install(
         env["CMAKE_EXECUTABLE"] = cmake_executable
     if generator:
         env["CMAKE_GENERATOR"] = generator
+        if not generator.startswith("Visual Studio"):
+            # set by conda's Visual Studio activation, but only supported by
+            # the Visual Studio generators
+            env.pop("CMAKE_GENERATOR_PLATFORM", None)
+            env.pop("CMAKE_GENERATOR_TOOLSET", None)
     run(cmd, env=env, cwd=setup_dir)
 
 

@@ -114,11 +114,16 @@ To build and install the package on Linux OS, run:
 
     CC=icx CXX=icpx python -m pip install --no-build-isolation .
 
-To build and install the package on Windows OS, run:
+To build and install the package on Windows OS, run the commands below. The
+activation of the conda environment sets up the Visual Studio build
+environment, which the build needs, and selects a Visual Studio generator,
+which the commands replace with Ninja:
 
 .. code-block:: bat
 
     set CMAKE_GENERATOR=Ninja
+    set CMAKE_GENERATOR_PLATFORM=
+    set CMAKE_GENERATOR_TOOLSET=
     set CC=icx
     set CXX=icx
     python -m pip install --no-build-isolation .
