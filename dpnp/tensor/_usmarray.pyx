@@ -36,6 +36,7 @@ import warnings
 import dpctl
 import dpctl.memory as dpmem
 import numpy as np
+from dpctl.utils import SequentialOrderManager
 
 from dpctl._backend cimport DPCTLSyclUSMRef
 from dpctl._sycl_device_factory cimport _cached_default_device
@@ -179,6 +180,11 @@ cdef object _as_zero_dim_ndarray(object usm_ary):
     return view
 
 
+cdef void _wait_for_submitted(c_dpctl.SyclQueue q) except *:
+    "Wait for the work that dpnp submitted to `q`, e.g. a scalar fill"
+    dpctl.SyclEvent.wait_for(SequentialOrderManager[q].submitted_events)
+
+
 cdef inline void _check_0d_scalar_conversion(object usm_ary) except *:
     "Raise TypeError if array cannot be converted to a Python scalar"
     if (usm_ary.ndim != 0):
@@ -226,7 +232,10 @@ cdef void _validate_and_use_stream(
                 f" got {type(stream)} instead"
             )
         ev = self_queue.submit_barrier()
-        stream.submit_barrier(dependent_events=[ev])
+        stream_ev = stream.submit_barrier(dependent_events=[ev])
+        # USM copies on `stream` skip its pending barrier (internal
+        # CMPLRLLVM-80464), so record the barrier in its order manager
+        SequentialOrderManager[stream].add_event_pair(stream_ev, stream_ev)
 
 cdef class usm_ndarray:
     """ usm_ndarray(shape, dtype=None, strides=None, buffer="device", \
@@ -1141,8 +1150,8 @@ cdef class usm_ndarray:
                 :class:`dpctl.SyclQueue`, or a :class:`dpnp.tensor.Device`
                 object returned by :attr:`dpnp.tensor.usm_ndarray.device`.
             stream (:class:`dpctl.SyclQueue`, optional):
-                Execution queue to synchronize with. If ``None``,
-                synchronization is not performed.
+                Execution queue to synchronize with. If ``None`` and a view
+                is returned, the queue of the view is synchronized with.
 
         Returns:
             usm_ndarray:
@@ -1155,9 +1164,14 @@ cdef class usm_ndarray:
         cdef c_dpmem._Memory arr_buf
         d = Device.create_device(target_device)
 
+        same_context = (d.sycl_context == self.sycl_context)
+        if stream is None and same_context:
+            # the view shares memory with `self`, so order its queue
+            # after the work submitted to the queue of `self`
+            stream = d.sycl_queue
         _validate_and_use_stream(stream, self.sycl_queue)
 
-        if (d.sycl_context == self.sycl_context):
+        if same_context:
             arr_buf = <c_dpmem._Memory> self.usm_data
             QRef = (<c_dpctl.SyclQueue> d.sycl_queue).get_queue_ref()
             view_buffer = c_dpmem._Memory.create_from_usm_pointer_size_qref(
@@ -1180,6 +1194,8 @@ cdef class usm_ndarray:
             copy_buffer = type(self.usm_data)(
                 nbytes, queue=d.sycl_queue
             )
+            # the copy goes through the host without dependencies
+            _wait_for_submitted(self.sycl_queue)
             copy_buffer.copy_from_device(self.usm_data)
             res = usm_ndarray(
                 self.shape,
@@ -1390,6 +1406,8 @@ cdef class usm_ndarray:
                     copy_buffer = type(self.usm_data)(
                         nbytes, queue=self.sycl_queue
                     )
+                    # the copy is submitted without dependencies
+                    _wait_for_submitted(self.sycl_queue)
                     copy_buffer.copy_from_device(self.usm_data)
                     _copied_arr = usm_ndarray(
                         self.shape,

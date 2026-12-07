@@ -71,6 +71,21 @@ class TestDLPack:
         z = y[::2]
         assert z.__dlpack_device__()[0] == dpnp.DLDeviceType.kDLOneAPI
 
+    def test_import_ordered_after_exporter(self):
+        q = dpctl.SyclQueue()
+        x = dpnp.zeros(4, dtype="i4", sycl_queue=q)
+        a = dpnp.full((1024, 1024), 1 / 1024, dtype="f4", sycl_queue=q)
+        for _ in range(4):
+            # keeps the device busy, so that the fill of x is still queued
+            a = dpnp.matmul(a, a)
+        x[...] = 5
+
+        y = dpnp.from_dlpack(x)
+        assert y.sycl_queue != x.sycl_queue
+        y[...] = 7
+        y.sycl_queue.wait()
+        assert_array_equal(x, numpy.full(4, 7, dtype="i4"))
+
     def test_ndim0(self):
         x = dpnp.array(1.0)
         y = dpnp.from_dlpack(x)
