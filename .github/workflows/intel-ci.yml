@@ -285,7 +285,7 @@ jobs:
         run: |
           for d in */; do
             pushd "$d" > /dev/null
-            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja || exit 1
+            CC=icx CXX=icpx python -m pip install --no-build-isolation --no-deps -e . || exit 1
             if [ -d tests ]; then
               python -m pytest tests || exit 1
             fi

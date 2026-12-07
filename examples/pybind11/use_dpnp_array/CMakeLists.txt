@@ -65,5 +65,3 @@ target_include_directories(
 )
 
 install(TARGETS ${py_module_name} DESTINATION use_dpnp_array)
-
-set(ignoreMe "${SKBUILD}")
