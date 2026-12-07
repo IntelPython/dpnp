@@ -58,7 +58,9 @@ from dpnp.libtensor._tensor_impl import default_device_fp_type
 
 from ._dlpack import get_build_dlpack_version
 
-from ._flags cimport Flags
+# by its full name, so coverage finds the inline code of _flags.pxd
+from dpnp.tensor._flags cimport Flags
+
 from ._slicing cimport _is_buffer
 
 from ._slicing import _basic_slice_meta
