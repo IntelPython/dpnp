@@ -185,16 +185,8 @@ std::pair<sycl::event, sycl::event>
         return {sycl::event(), sycl::event()};
     }
 
-    const char *src_data = src.get_data();
-    char *dst_data = dst.get_data();
-
-    sycl::event comp_ev;
-    {
-        // radix select waits for its kernels if a submission throws
-        py::gil_scoped_release release;
-        comp_ev =
-            fn(exec_q, n_iters, n_values, kth, src_data, dst_data, depends);
-    }
+    sycl::event comp_ev = fn(exec_q, n_iters, n_values, kth, src.get_data(),
+                             dst.get_data(), depends);
     sycl::event ht_ev =
         dpnp::utils::keep_args_alive(exec_q, {src, dst}, {comp_ev});
 
