@@ -130,8 +130,13 @@ execute_process(
     OUTPUT_VARIABLE Dpctl_Cython_INCLUDE_DIR
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
-set(CYTHON_FLAGS "-t -w \"${CMAKE_SOURCE_DIR}\" -I \"${Dpctl_Cython_INCLUDE_DIR}\"")
-find_package(Cython REQUIRED)
+set(CYTHON_ARGS -I "${Dpctl_Cython_INCLUDE_DIR}")
+# as scikit-build's UseCython did, for gdb and #line back to the .pyx sources
+if(CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
+    list(APPEND CYTHON_ARGS --gdb --line-directives)
+endif()
+find_package(Cython MODULE REQUIRED VERSION 3.1)
+include(UseCython)
 
 # CMake finds a wheel's <prefix>/lib/cmake/dpctl only with <prefix>/bin on PATH,
 # so not in a Windows venv (Scripts) or in one that isn't activated
@@ -361,8 +366,14 @@ else()
     message(FATAL_ERROR "Unsupported system.")
 endif()
 
-# install dpnp-config.cmake for find_package() support
-foreach(_dest IN ITEMS dpnp/resources/cmake lib/cmake/dpnp)
+# install dpnp-config.cmake for find_package() support; lib/cmake/dpnp goes
+# into the environment's prefix, not into site-packages
+if(DEFINED SKBUILD_DATA_DIR)
+    set(_dpnp_config_dest ${SKBUILD_DATA_DIR}/lib/cmake/dpnp)
+else()
+    set(_dpnp_config_dest lib/cmake/dpnp)
+endif()
+foreach(_dest IN ITEMS dpnp/resources/cmake ${_dpnp_config_dest})
     install(FILES ${CMAKE_SOURCE_DIR}/cmake/dpnp-config.cmake DESTINATION ${_dest})
 endforeach()
 
@@ -372,6 +383,15 @@ install(
         ${CMAKE_SOURCE_DIR}/dpnp/include/dpnp4pybind11.hpp
         ${CMAKE_SOURCE_DIR}/dpnp/include/usm_ndarray_constants.h
     DESTINATION dpnp/include
+)
+
+# install the libtensor headers next to the compiled modules, where
+# dpnp.get_include() finds them also in an editable install
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/dpnp/libtensor/include/
+    DESTINATION dpnp/libtensor/include
+    FILES_MATCHING
+    REGEX "\\.h(pp)?$"
 )
 
 # Define flags for CMAKE_BUILD_TYPE=Coverage
@@ -398,10 +418,6 @@ if(DPNP_GENERATE_COVERAGE)
 
     # Add profiling flags
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${PROFILE_FLAGS}")
-endif()
-
-if(DEFINED SKBUILD)
-    set(_ignore_me ${SKBUILD})
 endif()
 
 add_subdirectory(dpnp)

@@ -1,24 +1,18 @@
 [build-system]
-build-backend = "setuptools.build_meta"
+build-backend = "scikit_build_core.build"
 requires = [
   # TODO: keep in sync with [project.dependencies]
-  "build>=1.2.2",
-  "cmake>=3.31.6",
   "cython>=3.1.0",
+  "cython-cmake>=0.2",
   # WARNING: use only dpctl version available on PyPi
   "dpctl>=0.23.0",
   # dpctl's import at build time needs them, which its dev wheels don't declare
   "intel-cmplr-lib-rt",
   "intel-sycl-rt",
-  "ninja>=1.11.1; platform_system!='Windows'",
   # NOTE: no DPNP restriction on NumPy version, so follow NumPy's drop schedule
   "numpy>=1.26.0",
-  # TODO: lift the cap when the build moves to scikit-build-core (https://github.com/IntelPython/dpnp/issues/3222); 1.0 dropped the classic backend
-  "scikit-build>=0.18.1,<1.0",
-  "setuptools>=79.0.1",
-  "wheel>=0.45.1",
-  # WARNING: check with doc how to upgrade
-  "versioneer[toml]==0.29"
+  "scikit-build-core>=1.0",
+  "setuptools-scm>=8"
 ]
 
 [project]
@@ -208,6 +202,9 @@ source = [
 [tool.cython-lint]
 max-line-length = 80
 
+[[tool.dynamic-metadata]]
+provider = { module = "_version_provider", path = "scripts" }
+
 [tool.gh-ci.pin-compatible]
 # What the wheels need at run time, which conda packages get from the recipe:
 # each >= the version the build installed of what it maps to, < its next major
@@ -267,9 +264,30 @@ notes = ["FIXME", "XXX"]
 extension-pkg-allow-list = ["numpy"]
 generated-members = ["numpy.*", "finfo.*", "iinfo.*"]
 
-[tool.versioneer]
-VCS = "git"
-parentdir_prefix = "dpnp-"
-style = "pep440"
-versionfile_build = "dpnp/_version.py"
-versionfile_source = "dpnp/_version.py"
+[tool.scikit-build]
+# persistent, for incremental rebuilds
+build-dir = "build/{wheel_tag}"
+cmake.version = ">=3.31.6"
+minimum-version = "build-system.requires"
+ninja.version = ">=1.11.1"
+# the package files the wheel had with setup.py: no build scripts, no Cython
+# or C++ sources
+wheel.exclude = [
+  "dpnp/**/AGENTS.md",
+  "dpnp/**/CMakeLists.txt",
+  "dpnp/**/*.pxd",
+  "dpnp/**/*.pyx",
+  "dpnp/backend/",
+  "dpnp/cmake/",
+  "dpnp/libtensor/extensions/",
+  "dpnp/libtensor/source/",
+  "dpnp/tensor/include/",
+  "dpnp/tests/tests_perf/"
+]
+wheel.packages = ["dpnp"]
+
+[[tool.scikit-build.generate]]
+path = "dpnp/_version.py"
+template = '''
+__version__ = version = "${version}"
+'''

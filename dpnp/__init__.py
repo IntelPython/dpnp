@@ -64,7 +64,7 @@ from .tensor import __array_api_version__, DLDeviceType
 
 from .dpnp_array import dpnp_array as ndarray
 from .dpnp_array_api_info import __array_namespace_info__
-from ._version import get_versions
+from ._version import __version__
 from . import exceptions as exceptions
 from . import fft as fft
 from . import lib as lib
@@ -1063,7 +1063,3 @@ __all__ += [
 
 # add submodules
 __all__ += ["exceptions", "fft", "lib", "linalg", "random", "scipy"]
-
-
-__version__ = get_versions()["version"]
-del get_versions

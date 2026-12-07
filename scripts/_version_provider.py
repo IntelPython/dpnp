@@ -1,5 +1,5 @@
 # *****************************************************************************
-# Copyright (c) 2025, Intel Corporation
+# Copyright (c) 2026, Intel Corporation
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -26,53 +26,36 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 # *****************************************************************************
 
-import skbuild
-import versioneer
+"""scikit-build-core version provider for ``TAG[+DISTANCE.gHASH[.dirty]]``
 
-skbuild.setup(
-    version=versioneer.get_version(),
-    cmdclass=versioneer.get_cmdclass(),
-    packages=[
-        "dpnp",
-        "dpnp.tensor",
-        "dpnp.dpnp_algo",
-        "dpnp.dpnp_utils",
-        "dpnp.exceptions",
-        "dpnp.fft",
-        "dpnp.lib",
-        "dpnp.linalg",
-        "dpnp.memory",
-        "dpnp.random",
-        "dpnp.scipy",
-        "dpnp.scipy._lib",
-        "dpnp.scipy.linalg",
-        "dpnp.scipy.sparse",
-        "dpnp.scipy.sparse.linalg",
-        "dpnp.scipy.special",
-    ],
-    package_data={
-        "dpnp": [
-            "include/*.h*",
-            "libdpnp_backend_c.so",
-            "dpnp_backend_c.lib",
-            "dpnp_backend_c.dll",
-            "resources/cmake/*.cmake",
-            "libtensor/include/ext/*.h*",
-            "libtensor/include/ext/*/*.h*",
-            "libtensor/include/kernels/*.h*",
-            "libtensor/include/kernels/*/*.h*",
-            "libtensor/include/utils/*.h*",
-            "tests/*.*",
-            "tests/tensor/*.py",
-            "tests/tensor/*/*.py",
-            "tests/testing/*.py",
-            "tests/third_party/*.py",
-            "tests/third_party/cupy/*.py",
-            "tests/third_party/cupy/*/*.py",
-            "tests/third_party/cupyx/*.py",
-            "tests/third_party/cupyx/*/*.py",
-            "tests/third_party/cupyx/*/*/*.py",
-        ],
-    },
-    include_package_data=False,
-)
+The version versioneer computed: setuptools-scm's default scheme fails on a
+commit after an ``X.Y.ZdevN`` tag with N > 0, which dpnp makes every cycle.
+"""
+
+
+def _version_scheme(version):
+    return version.format_with("{tag}")
+
+
+def _local_scheme(version):
+    if version.exact:
+        return ""
+    return version.format_choice(
+        "+{distance}.{node}", "+{distance}.{node}.dirty"
+    )
+
+
+def dynamic_metadata(settings, project):
+    from setuptools_scm import get_version
+
+    return {
+        "version": get_version(
+            version_scheme=_version_scheme,
+            local_scheme=_local_scheme,
+            dist_name=project["name"],
+        )
+    }
+
+
+def get_requires_for_dynamic_metadata(settings):
+    return ["setuptools-scm>=8"]

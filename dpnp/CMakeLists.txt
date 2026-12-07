@@ -28,7 +28,7 @@
 # *****************************************************************************
 
 function(build_dpnp_cython_ext _trgt _src _dest)
-    add_cython_target(${_trgt} ${_src} CXX OUTPUT_VAR _generated_src)
+    cython_transpile(${_src} LANGUAGE CXX OUTPUT_VARIABLE _generated_src)
     message(STATUS "Using ${_trgt}")
 
     python_add_library(${_trgt} MODULE WITH_SOABI ${_generated_src})
@@ -88,7 +88,7 @@ endfunction()
 
 function(build_dpnp_tensor_ext _trgt _src _dest)
     cmake_parse_arguments(BUILD_DPNP_TENSOR "" "RELATIVE_PATH" "" ${ARGN})
-    add_cython_target(${_trgt} ${_src} CXX OUTPUT_VAR _generated_src)
+    cython_transpile(${_src} LANGUAGE CXX OUTPUT_VARIABLE _generated_src)
     python_add_library(${_trgt} MODULE WITH_SOABI ${_generated_src})
     target_link_libraries(${_trgt} PRIVATE Python::NumPy)
     if(DPNP_GENERATE_COVERAGE)
@@ -129,20 +129,22 @@ function(build_dpnp_tensor_ext _trgt _src _dest)
     set_target_properties(${_trgt} PROPERTIES INSTALL_RPATH ${_rpath_value})
 
     install(TARGETS ${_trgt} LIBRARY DESTINATION ${_dest})
-    install(
-        FILES ${_generated_api_h}
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/dpnp/include/${_dest}
-        OPTIONAL
-    )
-    install(
-        FILES ${_generated_public_h}
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/dpnp/include/${_dest}
-        OPTIONAL
-    )
+    install(FILES ${_generated_api_h} DESTINATION dpnp/include/${_dest} OPTIONAL)
+    install(FILES ${_generated_public_h} DESTINATION dpnp/include/${_dest} OPTIONAL)
     if(DPNP_GENERATE_COVERAGE)
-        get_filename_component(_original_src_dir ${_src} DIRECTORY)
-        file(RELATIVE_PATH _rel_dir ${CMAKE_SOURCE_DIR} ${_original_src_dir})
-        install(FILES ${_generated_src} DESTINATION ${CMAKE_INSTALL_PREFIX}/${_rel_dir})
+        # Cython.Coverage looks for the generated source next to the .pyx file
+        add_custom_target(
+            ${_trgt}_copy_cxx
+            ALL
+            COMMAND
+                ${CMAKE_COMMAND} -DSOURCE_FILE=${_generated_src}
+                -DDEST=${CMAKE_CURRENT_SOURCE_DIR} -P
+                ${CMAKE_SOURCE_DIR}/dpnp/cmake/copy_existing.cmake
+            DEPENDS ${_trgt}
+            VERBATIM
+            COMMENT
+                "Copying Cython-generated source for target ${_trgt} to dpnp source layout"
+        )
     endif()
 endfunction()
 
