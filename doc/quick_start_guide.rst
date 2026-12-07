@@ -83,19 +83,19 @@ Finally, to install the result package:
     conda install dpnp -c local -c dppy/label/dev -c conda-forge --override-channels
 
 
-Build and Install with scikit-build
------------------------------------
+Build and Install with scikit-build-core
+----------------------------------------
 
-Another way to build and install dpnp package from the source is to use Python
-``setuptools`` and ``scikit-build``. You will need to create a local conda
-build environment by command below depending on hosting OS.
+Another way to build and install dpnp package from the source is to use ``pip``
+with ``scikit-build-core``. You will need to create a local conda build
+environment by command below depending on hosting OS.
 
 On Linux:
 
 .. code-block:: bash
 
-    conda create -n build-env dpctl cython dpcpp_linux-64 mkl-devel-dpcpp tbb-devel              \
-          onedpl-devel cmake "scikit-build<1.0" ninja versioneer pytest ocl-icd-system           \
+    conda create -n build-env dpctl cython cython-cmake dpcpp_linux-64 mkl-devel-dpcpp tbb-devel \
+          onedpl-devel cmake scikit-build-core setuptools-scm ninja pytest ocl-icd-system        \
           -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
@@ -103,24 +103,29 @@ On Windows:
 
 .. code-block:: bash
 
-    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                \
-          onedpl-devel cmake "scikit-build<1.0" ninja versioneer pytest khronos-opencl-icd-loader\
-          -c dppy/label/dev -c conda-forge --override-channels
+    conda create -n build-env dpctl cython cython-cmake dpcpp_win-64 mkl-devel-dpcpp tbb-devel   \
+          onedpl-devel cmake scikit-build-core setuptools-scm ninja pytest                       \
+          khronos-opencl-icd-loader -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
 To build and install the package on Linux OS, run:
 
 .. code-block:: bash
 
-    python setup.py build_ext --inplace -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icpx
-    python -m pip install -e . --no-build-isolation
+    CC=icx CXX=icpx python -m pip install --no-build-isolation .
 
 To build and install the package on Windows OS, run:
 
-.. code-block:: bash
+.. code-block:: bat
 
-    python setup.py build_ext --inplace -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icx
-    python -m pip install -e . --no-build-isolation
+    set CMAKE_GENERATOR=Ninja
+    set CC=icx
+    set CXX=icx
+    python -m pip install --no-build-isolation .
+
+To develop, add ``-e`` to make an editable install. The build is kept in
+``build/``, so running the same command again after a change of the C++ or
+Cython sources rebuilds only what the change affects.
 
 Alternatively, to develop on Linux or Windows OS, you can use the driver script:
 
