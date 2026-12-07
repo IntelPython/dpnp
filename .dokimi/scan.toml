@@ -1,0 +1,3 @@
+# dokimi `repo scan` settings, see .github/workflows/agent-guidance.yml
+# A path a tracked .gitignore ignores is a build output, so count it as ignored rather than unresolved
+gitignored = "ignore"
