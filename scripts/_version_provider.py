@@ -52,6 +52,8 @@ def dynamic_metadata(settings, project):
         "version": get_version(
             version_scheme=_version_scheme,
             local_scheme=_local_scheme,
+            # versioneer's version of a tree without git metadata
+            fallback_version="0+unknown",
             dist_name=project["name"],
         )
     }
