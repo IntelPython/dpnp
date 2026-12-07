@@ -55,6 +55,21 @@ size of shared object with offloading sections"
     OFF
 )
 
+# An in-place build with scikit-build copied the generated _usmarray headers
+# there, where the includes of dpnp/include find them before those of this build
+set(_dpnp_stale_headers_dir ${CMAKE_SOURCE_DIR}/dpnp/include/dpnp/tensor)
+if(
+    EXISTS ${_dpnp_stale_headers_dir}/_usmarray.h
+    OR EXISTS ${_dpnp_stale_headers_dir}/_usmarray_api.h
+)
+    message(
+        FATAL_ERROR
+        "Remove ${_dpnp_stale_headers_dir} from your checkout: an in-place build "
+        "of an older dpnp left its _usmarray headers there, which the build "
+        "would use instead of the current ones"
+    )
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE BOTH)
