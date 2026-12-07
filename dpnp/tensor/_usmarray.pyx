@@ -232,7 +232,9 @@ cdef void _validate_and_use_stream(
                 f" got {type(stream)} instead"
             )
         ev = self_queue.submit_barrier()
-        stream.submit_barrier(dependent_events=[ev])
+        stream_ev = stream.submit_barrier(dependent_events=[ev])
+        # USM copies on `stream` depend only on its order manager's events
+        SequentialOrderManager[stream].add_event_pair(stream_ev, stream_ev)
 
 cdef class usm_ndarray:
     """ usm_ndarray(shape, dtype=None, strides=None, buffer="device", \

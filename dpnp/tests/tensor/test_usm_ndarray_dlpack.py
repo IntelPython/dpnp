@@ -387,7 +387,8 @@ def test_from_dlpack_0d_view_is_writable():
     assert int(x) == 7
 
 
-def test_from_dlpack_orders_import_after_exporter():
+@pytest.mark.parametrize("access", ["write", "copy"])
+def test_from_dlpack_orders_import_after_exporter(access):
     q = get_queue_or_skip()
     x = dpt.zeros(4, dtype="i4", sycl_queue=q)
     queue_long_kernel(q)
@@ -395,9 +396,14 @@ def test_from_dlpack_orders_import_after_exporter():
 
     y = dpt.from_dlpack(x)
     assert y.sycl_queue != x.sycl_queue
-    y[...] = 7
-    y.sycl_queue.wait()
-    assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
+    if access == "write":
+        y[...] = 7
+        y.sycl_queue.wait()
+        assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
+    else:
+        # a USM copy depends only on the events of the import's order manager
+        z = dpt.copy(y)
+        assert np.array_equal(dpt.asnumpy(z), np.full(4, 5, dtype="i4"))
 
 
 @pytest.mark.parametrize(
