@@ -26,13 +26,36 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 # *****************************************************************************
 
-from skbuild import setup
+"""scikit-build-core version provider for ``TAG[+DISTANCE.gHASH[.dirty]]``
 
-setup(
-    name="use_dpnp_array",
-    version="0.0.1",
-    description="Example of using dpnp::tensor::usm_ndarray with pybind11",
-    author="Intel Corporation",
-    license="BSD-3-Clause",
-    packages=["use_dpnp_array"],
-)
+The version versioneer computed: setuptools-scm's default scheme fails on a
+commit after an ``X.Y.ZdevN`` tag with N > 0, which dpnp makes every cycle.
+"""
+
+
+def _version_scheme(version):
+    return version.format_with("{tag}")
+
+
+def _local_scheme(version):
+    if version.exact:
+        return ""
+    return version.format_choice(
+        "+{distance}.{node}", "+{distance}.{node}.dirty"
+    )
+
+
+def dynamic_metadata(settings, project):
+    from setuptools_scm import get_version
+
+    return {
+        "version": get_version(
+            version_scheme=_version_scheme,
+            local_scheme=_local_scheme,
+            dist_name=project["name"],
+        )
+    }
+
+
+def get_requires_for_dynamic_metadata(settings):
+    return ["setuptools-scm>=8"]

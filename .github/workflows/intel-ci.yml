@@ -157,6 +157,10 @@ jobs:
         with:
           python-version: "3.14"
 
+      # CMake builds with Ninja and icx, which need MSVC's environment; scikit-build set it up, scikit-build-core doesn't
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        if: matrix.platform == 'windows'
+
       - name: Install cibuildwheel
         run: python -m pip install --no-input -r environments/cibuildwheel.txt
 
@@ -281,7 +285,7 @@ jobs:
         run: |
           for d in */; do
             pushd "$d" > /dev/null
-            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja || exit 1
+            CC=icx CXX=icpx python -m pip install --no-build-isolation --no-deps -e . || exit 1
             if [ -d tests ]; then
               python -m pytest tests || exit 1
             fi
