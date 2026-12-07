@@ -1,8 +1,9 @@
 name: Check agent guidance (dokimi)
 
-# Checks the commands, paths and targets named in every AGENTS.md against the tree, with
-# no model and no secrets. The job fails on a broken manifest, a failed claim or an incomplete
-# scan; an unresolved claim is only listed in the job summary.
+# Checks the commands, paths and targets named in the agent instruction files that
+# .github/dokimi/repo.yaml matches (every AGENTS.md today) against the tree, with no model and
+# no secrets. The job fails on a broken manifest, a failed claim or an incomplete scan; an
+# unresolved claim is only listed in the job summary.
 
 on:
   push:

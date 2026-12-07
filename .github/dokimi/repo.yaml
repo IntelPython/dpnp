@@ -4,4 +4,10 @@ schema: repo_manifest.v1
 id: dpnp
 source: {url: https://github.com/IntelPython/dpnp}
 guidance:
-  globs: ["**/AGENTS.md"]
+  # Every instruction file a coding agent loads, after dokimi's list per agent
+  # (dokimi/repos/environment/instructions.py): AGENTS.md, CLAUDE.md, GEMINI.md, skills, Claude
+  # Code and Cursor rules, and Copilot's files under .github. It is one {a,b} brace, which matches
+  # when any alternative does, so the kinds of files the tree does not have add no "glob matches
+  # no file" warning to every run.
+  globs:
+    - "{**/AGENTS.md,**/AGENTS.override.md,**/CLAUDE.md,**/GEMINI.md,**/SKILL.md,skills/**/*.md,.claude/rules/**/*.md,.claude/skills/**/*.md,.cursor/rules/**/*.mdc,.github/copilot-instructions.md,.github/instructions/**/*.md,.github/agents/**/*.agent.md}"
