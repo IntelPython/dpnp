@@ -23,7 +23,7 @@ doc/reference/*.inc
 .coverage
 *.lcov
 dpnp/**/*.cxx
-dpnp_pytest.*
+dpnp*_pytest.*
 
 # Backup files kept after git merge/rebase
 *.orig
@@ -34,7 +34,7 @@ example3
 # moved cmake scripts
 dpnp/resources/cmake
 
-*dpnp_backend*
+dpnp/*dpnp_backend_c.*
 dpnp/include/dpnp/tensor/*.h
 dpnp/**/*.pyd
 *~
