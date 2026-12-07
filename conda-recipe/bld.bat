@@ -3,7 +3,8 @@
 :: in the build prefix and are off the linker's default LIB
 set "LIB=%BUILD_PREFIX%\Library\lib;%LIB%"
 
-"%PYTHON%" setup.py clean --all
+:: don't reuse a build directory copied with the source tree
+if exist build rmdir /s /q build
 
 set "MKLROOT=%PREFIX%/Library"
 set "TBB_ROOT_HINT=%PREFIX%/Library"
@@ -26,6 +27,9 @@ set "CC=icx"
 set "CXX=icx"
 
 set "CMAKE_GENERATOR=Ninja"
+:: Set by the VS activation, but not supported by Ninja
+set "CMAKE_GENERATOR_PLATFORM="
+set "CMAKE_GENERATOR_TOOLSET="
 :: make CMake verbose
 set "VERBOSE=1"
 
