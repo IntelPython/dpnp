@@ -87,8 +87,19 @@ function(build_dpnp_cython_ext _trgt _src _dest)
 endfunction()
 
 function(build_dpnp_tensor_ext _trgt _src _dest)
-    cmake_parse_arguments(BUILD_DPNP_TENSOR "" "RELATIVE_PATH" "" ${ARGN})
-    cython_transpile(${_src} LANGUAGE CXX OUTPUT_VARIABLE _generated_src)
+    cmake_parse_arguments(BUILD_DPNP_TENSOR "HEADERS" "RELATIVE_PATH" "" ${ARGN})
+    set(_header_args)
+    if(BUILD_DPNP_TENSOR_HEADERS)
+        # the headers Cython writes for cdef public and api declarations are
+        # outputs too, so what includes them rebuilds in the same build
+        set(_header_args PUBLIC_HEADER_VARIABLE _public_h API_HEADER_VARIABLE _api_h)
+    endif()
+    cython_transpile(
+        ${_src}
+        LANGUAGE CXX
+        OUTPUT_VARIABLE _generated_src
+        ${_header_args}
+    )
     python_add_library(${_trgt} MODULE WITH_SOABI ${_generated_src})
     target_link_libraries(${_trgt} PRIVATE Python::NumPy)
     if(DPNP_GENERATE_COVERAGE)

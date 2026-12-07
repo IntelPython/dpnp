@@ -3,7 +3,7 @@ build-backend = "scikit_build_core.build"
 requires = [
   # TODO: keep in sync with [project.dependencies]
   "cython>=3.1.0",
-  "cython-cmake>=0.2",
+  "cython-cmake>=0.3",
   # WARNING: use only dpctl version available on PyPi
   "dpctl>=0.23.0",
   # dpctl's import at build time needs them, which its dev wheels don't declare

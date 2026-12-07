@@ -40,7 +40,7 @@ requirements:
     - scikit-build-core >=1.0
     - setuptools-scm >=8
     - cython >=3.1.0
-    - cython-cmake >=0.2
+    - cython-cmake >=0.3
     - numpy >=1.26.0
     - dpctl >={{ required_dpctl_version }}
     - mkl-devel-dpcpp >={{ required_mkl_version }},<{{ max_compiler_and_mkl_version }}
