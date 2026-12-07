@@ -1,7 +1,8 @@
-name: Prune docs of closed pull requests
+name: Prune gh-pages
 
 # Removes pull/<N> previews from gh-pages that the clean job of build-sphinx.yml
-# missed, e.g. because its push failed.
+# missed, e.g. because its push failed, then squashes the gh-pages history into
+# one commit, so that a clone doesn't download every old preview.
 
 on:
   schedule:
@@ -12,7 +13,7 @@ permissions: read-all
 
 jobs:
   prune:
-    name: Remove docs of closed pull requests
+    name: Prune gh-pages
 
     # disable scheduled workflow to be run in forks
     if: github.event.repository.fork == false
@@ -36,3 +37,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/update_gh_pages.sh prune
+
+      - name: Squash the gh-pages history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/update_gh_pages.sh squash
