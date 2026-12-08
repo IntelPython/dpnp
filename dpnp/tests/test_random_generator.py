@@ -617,6 +617,20 @@ class TestFloatMethods:
         assert abs(res.var() * kappa - 1) < 0.05
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("scale", [1e20, 1e-25])
+    def test_triangular_scale(self, scale, dtype):
+        # mode * right overflowed to inf, and underflowed to the endpoints
+        n = 10**5
+        res = default_rng(0).triangular(
+            0.0, scale, 2 * scale, size=n, dtype=dtype
+        )
+        res = dpnp.asnumpy(res).astype(numpy.float64) / scale
+        assert ((res > 0) & (res < 2)).all()
+        # triangular(0, 1, 2) has mean 1 and variance 1 / 6
+        assert abs(res.mean() - 1) < 5 * numpy.sqrt(1 / 6 / n)
+        assert abs(res.var() - 1 / 6) < 0.01
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
         "name, params, lo, hi",
         [
