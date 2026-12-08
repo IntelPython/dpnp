@@ -199,11 +199,14 @@ inline Tp erfinv(Tp y)
 
     constexpr Tp thresh = 1e-7;
 
-    // For small arguments, use the Taylor expansion.
+    // For small arguments, use the Taylor expansion; without the cubic term
+    // float64 is up to 18 ulp off near thresh.
     if ((-thresh < y) && (y < thresh)) {
         // 2/sqrt(pi)
         constexpr Tp inv_sqrtpi = 1.1283791670955125738961589031215452L;
-        return y / inv_sqrtpi;
+        // pi/12
+        constexpr Tp pi_div_12 = 0.2617993877991494365385536152732919L;
+        return (y + pi_div_12 * y * y * y) / inv_sqrtpi;
     }
 
     if ((lower < y) && (y < upper)) {
