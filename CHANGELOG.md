@@ -79,7 +79,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed wrong results and crashes of `dpnp.fft` functions in builds with oneMath, which released the FFT descriptor before the transform ran [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Fixed `dpnp.ndarray.to_device` and `dpnp.tensor.usm_ndarray.to_device` to a device in another SYCL context, and `__dlpack__` with `copy=True`, copying the array before work queued to compute it completed [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Fixed `dpnp.ndarray.to_device` and `dpnp.tensor.usm_ndarray.to_device` returning a view on a queue that wasn't ordered after the work queued on the original queue, so a write or read through the view could run before that work [#3182](https://github.com/IntelPython/dpnp/pull/3182)
-* Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#NNNN](https://github.com/IntelPython/dpnp/pull/NNNN)
+* Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 
 ### Security
 
