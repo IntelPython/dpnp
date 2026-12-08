@@ -617,6 +617,15 @@ class TestFloatMethods:
         assert abs(res.var() * kappa - 1) < 0.05
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("mu", [100.0, -100.0])
+    def test_vonmises_large_kappa_large_mu(self, mu, dtype):
+        # NumPy wraps the wrapped normal by one turn, leaving it near mu
+        res = default_rng(0).vonmises(mu, 1e7, size=10**4, dtype=dtype)
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        assert ((res >= -numpy.pi) & (res <= numpy.pi)).all()
+        assert numpy.abs(numpy.sin(res - mu)).max() < 0.01
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("scale", [1e20, 1e-25])
     def test_triangular_scale(self, scale, dtype):
         # mode * right overflowed to inf, and underflowed to the endpoints
