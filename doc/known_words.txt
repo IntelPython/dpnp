@@ -11,6 +11,8 @@ broadcastable
 broadcasted
 byteorder
 cardinalis
+cauchy
+chisquare
 Cholesky
 combinatorially
 conda
@@ -38,6 +40,7 @@ Frobenius
 fs
 getter
 Golub
+gumbel
 Hadamard
 Hanning
 histogrammed
@@ -50,6 +53,8 @@ intp
 ints
 iterable
 Lanczos
+laplace
+lognormal
 Lomax
 Mersenne
 meshgrid
@@ -78,7 +83,9 @@ Nyquist
 oneAPI
 ord
 orthonormal
+pareto
 radix
+rayleigh
 Penrose
 Philox
 Polyutils
@@ -123,7 +130,10 @@ Vandermonde
 vectorized
 Vetterline
 von
+vonmises
+wald
 Weibull
+weibull
 whitespace
 ziggurat
 Zipf
