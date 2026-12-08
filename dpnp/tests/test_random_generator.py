@@ -671,6 +671,13 @@ class TestFloatMethods:
         assert abs(res.mean() - 0.5) < 0.01
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_beta_large(self, dtype):
+        # the sum of the two gamma draws overflowed, giving 0
+        a = 0.6 * float(numpy.finfo(dtype).max)
+        res = default_rng(0).beta(a, a, size=10**4, dtype=dtype)
+        assert (abs(dpnp.asnumpy(res) - 0.5) < 1e-3).all()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
         "a, b", [(1e-3, 1e-3), (0.01, 0.01), (0.3, 1e-4), (50.0, 0.01)]
     )
