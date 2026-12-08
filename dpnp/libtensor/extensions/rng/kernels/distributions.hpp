@@ -368,17 +368,17 @@ T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
 template <typename T, typename BitGenT>
 T triangular(BitGenT &bg, const T left, const T mode, const T right)
 {
+    // NumPy's leftbase * base and rightbase * base overflow or underflow
+    // for large or small finite parameters, so scale by base last
     const T base = right - left;
-    const T leftbase = mode - left;
-    const T ratio = leftbase / base;
-    const T leftprod = leftbase * base;
-    const T rightprod = (right - mode) * base;
+    const T ratio = (mode - left) / base;
+    const T rightratio = (right - mode) / base;
 
     const T U = bg.template next_uniform<T>();
     if (U <= ratio) {
-        return left + sycl::sqrt(U * leftprod);
+        return left + base * sycl::sqrt(U * ratio);
     }
-    return right - sycl::sqrt((T(1) - U) * rightprod);
+    return right - base * sycl::sqrt((T(1) - U) * rightratio);
 }
 
 // Best and Fisher's algorithm, with the fallbacks of NumPy's
