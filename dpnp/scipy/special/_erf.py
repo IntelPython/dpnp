@@ -396,7 +396,7 @@ array([       -inf, -0.67448975,  0.        ,  0.67448975,         inf])
 Verify that the standard normal cumulative distribution function of ``y`` is
 ``x``:
 
->>> 0.5 * (1 + np.scipy.special.erf(y / np.sqrt(2)))
+>>> 0.5 * (1 + np.scipy.special.erf(y / 2**0.5))
 array([0.  , 0.25, 0.5 , 0.75, 1.  ])
 
 """
@@ -406,4 +406,6 @@ ndtri = DPNPErf(
     ti._erf_result_type,
     ti._ndtri,
     _NDTRI_DOCSTRING,
+    mkl_fn_to_call="_mkl_erf_to_call",
+    mkl_impl_fn="_ndtri",
 )

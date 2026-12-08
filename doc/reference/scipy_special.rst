@@ -18,8 +18,8 @@ Error function and Fresnel integrals
    erfinv
    erfcinv
 
-Statistical functions
----------------------
+Raw statistical functions
+-------------------------
 
 .. autosummary::
    :toctree: generated/

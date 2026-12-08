@@ -202,12 +202,16 @@ class TestNdtri:
     @pytest.mark.skipif(
         not has_support_aspect64(), reason="1e-300 and 1 - 1e-12 need fp64"
     )
-    def test_tails(self):
+    @pytest.mark.parametrize("strided", [False, True])
+    def test_tails(self, strided):
         import scipy.special
 
         # 1e-300 and 1 - 1e-12 are only resolved by the tail expansions
         a = numpy.array([1e-300, 1e-100, 1e-16, 1e-8, 1 - 1e-8, 1 - 1e-12])
         ia = dpnp.array(a)
+        if strided:
+            # a reversed view skips the oneMKL VM path and runs the kernel
+            a, ia = a[::-1], ia[::-1]
 
         result = dpnp.scipy.special.ndtri(ia)
         expected = scipy.special.ndtri(a)
@@ -220,7 +224,8 @@ class TestNdtri:
         assert_allclose(result, expected, rtol=self.tol)
 
     def test_inverse_of_cdf(self):
-        x = dpnp.linspace(-4, 4, 33)
+        # beyond |x| = 3 a float32 p can't resolve x to tol
+        x = dpnp.linspace(-3, 3, 25)
         p = 0.5 * (1 + dpnp.scipy.special.erf(x / numpy.sqrt(2)))
         result = dpnp.scipy.special.ndtri(p)
         assert_allclose(result, x, rtol=self.tol, atol=self.tol)
