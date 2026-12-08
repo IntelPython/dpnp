@@ -559,6 +559,22 @@ class TestFloatMethods:
         assert (dpnp.asnumpy(res) > 0).all()
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("frac", [0.3, 0.9])
+    def test_wald_large_mean(self, frac, dtype):
+        # mean * n**2 overflowed to a spurious 0, and mean + X to the wrong
+        # branch; wald(c * m, c * s) is c times wald(m, s)
+        c = frac * float(numpy.finfo(dtype).max)
+        n = 10**5
+        res = default_rng(0).wald(c, c, size=n, dtype=dtype)
+        res = dpnp.asnumpy(res).astype(numpy.float64) / c
+        ref = dpnp.asnumpy(default_rng(1).wald(1.0, 1.0, size=n))
+        assert (res > 0).all()
+        # samples above 1 / frac overflow to inf, as they should
+        for q in (0.1, 0.3, 0.6):
+            expected = numpy.quantile(ref, q)
+            assert abs(numpy.quantile(res, q) - expected) < 0.03 * expected
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("dfnum, dfden", [(2e19, 2e19), (3e38, 3e38)])
     def test_f_large_df(self, dfnum, dfden, dtype):
         # the products of a chi-square and the other degrees of freedom

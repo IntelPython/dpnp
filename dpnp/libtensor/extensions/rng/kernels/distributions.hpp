@@ -333,16 +333,33 @@ T logistic(BitGenT &bg, const T loc, const T scale)
 // which cancels to 0 for large Y. This is the same value as
 // mean/(sqrt(t) + sqrt(t + 1))**2 with t = Y/(4*scale), which doesn't
 // overflow for a large scale and gives mean for an infinite one, as NumPy.
+// Neither Y nor the square is formed, since they overflow for a large mean.
 template <typename T, typename BitGenT>
 T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
 {
     const T n = normal(bg);
-    const T Y = mean * n * n;
-    const T t = Y / scale * T(0.25);
-    const T r = sycl::sqrt(t) + sycl::sqrt(t + T(1));
-    const T X = mean / (r * r);
+    const T nn = n * n;
+    const T ratio = mean / scale;
+    // n == 0 gives X = mean, also when the ratio overflows
+    const T t =
+        (nn > T(0) || sycl::isnan(ratio)) ? ratio * (nn * T(0.25)) : T(0);
+    T X;
+    if (t <= T(1)) {
+        const T r = sycl::sqrt(t) + sycl::sqrt(t + T(1));
+        X = mean / (r * r);
+    }
+    else {
+        // mean / r**2 = (scale / n**2) * q**2 with q = 2 sqrt(t) / r
+        const T q = T(2) / (T(1) + sycl::sqrt(T(1) + T(1) / t));
+        X = (scale / nn) * (q * q);
+    }
+    if (sycl::isinf(mean)) {
+        // as NumPy, rather than the limit scale / n**2
+        X = std::numeric_limits<T>::quiet_NaN();
+    }
     const T U = bg.template next_uniform<T>();
-    if (U <= mean / (mean + X)) {
+    // mean / (mean + X), where X <= mean but mean + X can overflow
+    if (U <= T(1) / (T(1) + X / mean)) {
         return X;
     }
     return mean * (mean / X);
