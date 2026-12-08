@@ -56,8 +56,8 @@ jobs:
           - python: '3.15'
             runner: windows-2022
             python_spec: '3.15.* *_cp315'
-          # TODO: add free-threaded builds ('3.15.* *_cp315t') once NumPy and
-          # dpctl cp315t builds are available
+          # TODO: add free-threaded builds ('3.15.* *_cp315t') once a tagged dpnp
+          # has cp315t builds
 
     env:
       python-install-spec: "python ${{ matrix.python_spec || format('{0}.*', matrix.python) }}"
