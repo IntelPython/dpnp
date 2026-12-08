@@ -35,41 +35,67 @@ from ..helper import (
     get_queue_or_skip,
     skip_if_dtype_not_supported,
 )
-from .utils import (
-    _all_dtypes,
-    _compare_dtypes,
-)
+from .utils import _all_dtypes
+
+_names = ["isfinite", "isinf", "isnan"]
 
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
-def test_equal_dtype_matrix(op1_dtype, op2_dtype):
+@pytest.mark.parametrize("name", _names)
+@pytest.mark.parametrize("dtype", _all_dtypes)
+def test_isfp_out_type(name, dtype):
     q = get_queue_or_skip()
-    skip_if_dtype_not_supported(op1_dtype, q)
-    skip_if_dtype_not_supported(op2_dtype, q)
+    skip_if_dtype_not_supported(dtype, q)
 
-    sz = 127
-    ar1 = dpt.ones(sz, dtype=op1_dtype)
-    ar2 = dpt.ones_like(ar1, dtype=op2_dtype)
+    X = dpt.asarray(0, dtype=dtype, sycl_queue=q)
+    assert getattr(dpt, name)(X).dtype == dpt.bool
 
-    r = dpt.equal(ar1, ar2)
-    assert isinstance(r, dpt.usm_ndarray)
-    expected_dtype = np.equal(
-        np.zeros(1, dtype=op1_dtype), np.zeros(1, dtype=op2_dtype)
-    ).dtype
-    assert _compare_dtypes(r.dtype, expected_dtype, sycl_queue=q)
-    assert r.shape == ar1.shape
-    assert (dpt.asnumpy(r) == np.full(r.shape, True, dtype=r.dtype)).all()
-    assert r.sycl_queue == ar1.sycl_queue
 
-    ar3 = dpt.ones(sz, dtype=op1_dtype)
-    ar4 = dpt.ones(2 * sz, dtype=op2_dtype)
+@pytest.mark.parametrize("name", _names)
+def test_isfp_output(name):
+    q = get_queue_or_skip()
+    dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
-    r = dpt.equal(ar3[::-1], ar4[::2])
-    assert isinstance(r, dpt.usm_ndarray)
-    expected_dtype = np.equal(
-        np.ones(1, dtype=op1_dtype), np.ones(1, dtype=op2_dtype)
-    ).dtype
-    assert _compare_dtypes(r.dtype, expected_dtype, sycl_queue=q)
-    assert r.shape == ar3.shape
-    assert (dpt.asnumpy(r) == np.full(r.shape, True, dtype=r.dtype)).all()
+    for v in [np.nan, np.inf]:
+        X = dpt.asarray(v, sycl_queue=q)
+        assert dpt.asnumpy(dpt_fn(X)) == np_fn(np.asarray(v))
+
+
+def _check(dpt_fn, np_fn, Ynp, q):
+    Y = dpt.asarray(Ynp, sycl_queue=q)
+    assert np.array_equal(dpt.asnumpy(dpt_fn(Y)), np_fn(Ynp))
+
+    r = dpt.empty_like(Y, dtype="bool")
+    dpt_fn(Y, out=r)
+    assert np.array_equal(dpt.asnumpy(r), np_fn(Ynp))
+
+
+@pytest.mark.parametrize("name", _names)
+@pytest.mark.parametrize("dtype", ["c8", "c16"])
+def test_isfp_complex(name, dtype):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    vals = [
+        complex(np.nan, np.nan),
+        complex(1, np.nan),
+        complex(np.nan, 1),
+        complex(np.inf, np.inf),
+        complex(1, np.inf),
+        complex(np.inf, 1),
+        complex(np.inf, np.nan),
+        complex(2, 1),
+    ]
+    Ynp = np.repeat(np.array(vals, dtype=dtype), 123)
+    _check(getattr(dpt, name), getattr(np, name), Ynp, q)
+
+
+@pytest.mark.parametrize("name", _names)
+@pytest.mark.parametrize("dtype", ["f2", "f4", "f8"])
+def test_isfp_floats(name, dtype):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    vals = [np.nan, 1, np.inf, -np.inf]
+    for mult in [123, 137, 255, 271, 272]:
+        Ynp = np.repeat(np.array(vals, dtype=dtype), mult)
+        _check(getattr(dpt, name), getattr(np, name), Ynp, q)
