@@ -396,6 +396,16 @@ T vonmises(BitGenT &bg, StandardNormal<T> &normal, const T mu, const T kappa)
         return pi * (T(2) * bg.template next_uniform<T>() - T(1));
     }
 
+    // adding pi to wrap would round the angle to a multiple of ulp(pi),
+    // which in float takes small angles to 0
+    auto wrap = [](const T angle) {
+        if (sycl::fabs(angle) <= pi) {
+            return angle;
+        }
+        const T mod = sycl::fmod(sycl::fabs(angle) + pi, T(2) * pi) - pi;
+        return (angle < T(0)) ? -mod : mod;
+    };
+
     // s and s - 1, which for large kappa is close to 0: W is then close to
     // 1, so 1 - W, s - W and the angle are computed without cancellation
     T s, sm1;
@@ -422,15 +432,10 @@ T vonmises(BitGenT &bg, StandardNormal<T> &normal, const T mu, const T kappa)
         sm1 = one_m_rho * one_m_rho / (T(2) * rho);
     }
     else {
-        // a wrapped normal approximates the distribution for large kappa
-        T result = mu + sycl::sqrt(T(1) / kappa) * normal(bg);
-        if (result < -pi) {
-            result += T(2) * pi;
-        }
-        if (result > pi) {
-            result -= T(2) * pi;
-        }
-        return result;
+        // a wrapped normal approximates the distribution for large kappa;
+        // NumPy wraps it by one turn only, which leaves a large mu outside
+        // [-pi, pi]
+        return wrap(mu + sycl::sqrt(T(1) / kappa) * normal(bg));
     }
 
     // W = (1 + s Z) / (s + Z) for Z = cos(pi U), through 1 - W =
@@ -458,16 +463,6 @@ T vonmises(BitGenT &bg, StandardNormal<T> &normal, const T mu, const T kappa)
     if (U < T(0.5)) {
         result = -result;
     }
-    result += mu;
-    // adding pi to wrap would round the angle to a multiple of ulp(pi),
-    // which in float takes small angles to 0
-    if (sycl::fabs(result) <= pi) {
-        return result;
-    }
-
-    const bool neg = (result < T(0));
-    T mod = sycl::fabs(result);
-    mod = sycl::fmod(mod + pi, T(2) * pi) - pi;
-    return neg ? -mod : mod;
+    return wrap(result + mu);
 }
 } // namespace dpnp::kernels::rng

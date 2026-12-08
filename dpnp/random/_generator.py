@@ -1724,7 +1724,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,
+        the samples are in [-pi, pi] also for `kappa` above ``1e6`` and `mu`
+        outside [-3 pi, 3 pi].
 
         Examples
         --------
