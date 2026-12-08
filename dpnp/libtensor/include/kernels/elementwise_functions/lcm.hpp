@@ -28,8 +28,11 @@
 
 #pragma once
 
-#include <oneapi/dpl/numeric>
+#include <type_traits>
+
 #include <sycl/sycl.hpp>
+
+#include "utils/math_utils.hpp"
 
 namespace dpnp::tensor::kernels::lcm
 {
@@ -47,16 +50,13 @@ struct LcmFunctor
         if (in1 == 0 || in2 == 0)
             return 0;
 
-        resT res = in1 / oneapi::dpl::gcd(in1, in2) * in2;
+        resT res = in1 / dpnp::tensor::math_utils::gcd(in1, in2) * in2;
         if constexpr (std::is_signed_v<argT1>) {
             if (res < 0) {
                 return -res;
             }
         }
         return res;
-
-        // TODO: undo the w/a once ONEDPL-1320 is resolved
-        // return oneapi::dpl::lcm(in1, in2);
     }
 };
 } // namespace dpnp::tensor::kernels::lcm

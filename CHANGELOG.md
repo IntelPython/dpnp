@@ -52,6 +52,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Removed the `USE_GROUP_LOAD_STORE` macro from the libtensor header `utils/sycl_utils.hpp`, so `sub_group_load` and `sub_group_store` always use the `sycl_ext_oneapi_group_load_store` extension; the `sycl::sub_group` member load/store fallback it selected does not compile with DPC++ 2026.0, the minimum supported compiler [#3174](https://github.com/IntelPython/dpnp/pull/3174)
 * Removed the legacy implementation of `dpnp.partition` from the backend [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Removed the Intel channel conda recipe and the `conda-package.yml` workflow; `conda-recipe/` is now the conda-forge recipe that was `conda-recipe-cf/` [#3151](https://github.com/IntelPython/dpnp/pull/3151)
+* Removed the oneDPL build dependency (`onedpl-devel`); `dpnp.gcd` and `dpnp.lcm` no longer use it [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 
 ### Fixed
 

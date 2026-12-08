@@ -94,9 +94,6 @@ find_package(
     PATHS ${path_to_cmake_dir}
 )
 
-set(ONEDPL_PAR_BACKEND tbb)
-find_package(oneDPL REQUIRED PATHS ${path_to_cmake_dir})
-
 include(GNUInstallDirs)
 
 # find Python before enabling pybind11

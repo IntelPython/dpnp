@@ -46,7 +46,6 @@ requirements:
     - versioneer ==0.29
     - dpctl >={{ required_dpctl_version }}
     - mkl-devel-dpcpp >={{ required_mkl_version }},<{{ max_compiler_and_mkl_version }}
-    - onedpl-devel
     - tbb-devel
   run:
     - python

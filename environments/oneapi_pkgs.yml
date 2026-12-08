@@ -4,5 +4,4 @@ channels:
 dependencies:
   - dpcpp_linux-64
   - mkl-devel-dpcpp
-  - onedpl-devel
   - tbb-devel
