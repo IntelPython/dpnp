@@ -8,6 +8,7 @@ These keep zizmor (`zizmor.yml`, fails on medium or higher findings) and the Ope
 - Never inline untrusted contexts (`github.event.*`, `github.head_ref`, `inputs.*`) in `run:`; pass them through `env:`. Prefer `env:` for every value in new code.
 - Every job sets `timeout-minutes`; for a job that calls a reusable workflow, set it inside the called workflow.
 - `actionlint` runs in pre-commit.
+- A workflow with a check the `master` ruleset requires (`intel-ci.yml`, `pre-commit.yml`, `zizmor.yml`) also runs on `merge_group`: `master` merges through a merge queue, which waits for those checks on that event. Other workflows don't, as the push run on `master` tests the same commit. A step only for pull requests checks `github.event_name == 'pull_request'` or `github.event.pull_request`.
 - Set up conda with the local `.github/actions/setup-miniconda` action, which retries a failed setup once, instead of calling `conda-incubator/setup-miniconda` directly; a job that checks dpnp out into a subdirectory uses it from there (`./source/.github/actions/setup-miniconda`).
 - `workflows/intel-ci.yml` is Intel CI: its conda matrix is `conda-recipe/conda_build_config.yaml`, its wheel matrix the Python classifiers in `pyproject.toml`, and its upload and cleanup jobs run only for pushes to `master` and tags in IntelPython/dpnp; see `ci/README.md`.
 - `workflows/array-api-skips.txt` lists array-api-tests node IDs skipped by the conformance job; precede each with a comment naming the upstream issue.
