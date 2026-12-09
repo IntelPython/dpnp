@@ -1067,6 +1067,17 @@ class TestRationalFunctions:
         result = getattr(dpnp, func)(ia, b)
         assert_array_equal(result, expected)
 
+    @pytest.mark.parametrize("func", ["gcd", "lcm"])
+    @pytest.mark.parametrize("dt", get_integer_dtypes(no_unsigned=True))
+    def test_signs_and_zeros(self, func, dt):
+        a = numpy.array([-12, 12, -12, 0, -7, 0], dtype=dt)
+        b = numpy.array([20, -20, -20, -5, 0, 0], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        expected = getattr(numpy, func)(a, b)
+        result = getattr(dpnp, func)(ia, ib)
+        assert_array_equal(result, expected)
+
     @pytest.mark.parametrize("sign", [1, -1])
     @pytest.mark.parametrize("dt", get_integer_dtypes(no_unsigned=True))
     def test_gcd_overflow(self, sign, dt):
