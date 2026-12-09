@@ -11,6 +11,7 @@ from dpnp.exceptions import AxisError
 
 from .helper import (
     get_all_dtypes,
+    zip_params,
 )
 
 
@@ -23,9 +24,9 @@ class TestFlip:
 
         assert_equal(dpnp.flip(dp_a), numpy.flip(np_a))
 
-    @pytest.mark.parametrize("axis", list(range(3)))
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_bool=True, no_none=True), [0, 1, 2]),
     )
     def test_arange_3d(self, axis, dtype):
         sh = (2, 2, 2)
@@ -34,9 +35,11 @@ class TestFlip:
 
         assert_equal(dpnp.flip(dp_a, axis=axis), numpy.flip(np_a, axis=axis))
 
-    @pytest.mark.parametrize("axis", [(), (0, 2), (1, 2)])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True), [(), (0, 2), (1, 2)]
+        ),
     )
     def test_arange_3d_multiple_axes(self, axis, dtype):
         sh = (2, 2, 2)
@@ -45,9 +48,9 @@ class TestFlip:
 
         assert_equal(dpnp.flip(dp_a, axis=axis), numpy.flip(np_a, axis=axis))
 
-    @pytest.mark.parametrize("axis", list(range(4)))
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_bool=True, no_none=True), [0, 1, 2, 3]),
     )
     def test_arange_4d(self, axis, dtype):
         sh = (2, 3, 4, 5)

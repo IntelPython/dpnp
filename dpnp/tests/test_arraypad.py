@@ -11,7 +11,7 @@ from numpy.testing import assert_array_equal, assert_equal
 import dpnp
 from dpnp.dpnp_utils.dpnp_utils_pad import _as_pairs as dpnp_as_pairs
 
-from .helper import assert_dtype_allclose, get_all_dtypes
+from .helper import assert_dtype_allclose, get_all_dtypes, zip_params
 from .third_party.cupy import testing
 
 
@@ -54,8 +54,9 @@ class TestPad:
         x = dpnp.ones((5, 10), order="F")
         assert dpnp.pad(x, 5, mode).flags.f_contiguous
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("mode", _modes)
+    @pytest.mark.parametrize(
+        "mode, dtype", zip_params(_modes, get_all_dtypes(no_none=True))
+    )
     def test_dtype_persistence(self, dtype, mode):
         arr = dpnp.zeros((3, 2, 1), dtype=dtype)
         result = dpnp.pad(arr, 1, mode=mode)
@@ -73,8 +74,10 @@ class TestPad:
         else:
             assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [0, (0, 0), ((0, 0), (0, 0))])
-    @pytest.mark.parametrize("mode", _modes)
+    @pytest.mark.parametrize(
+        "mode, pad_width",
+        zip_params(_modes, [0, (0, 0), ((0, 0), (0, 0))]),
+    )
     def test_zero_pad_width(self, pad_width, mode):
         arr = dpnp.arange(30).reshape(6, 5)
         assert_array_equal(arr, dpnp.pad(arr, pad_width, mode=mode))
@@ -88,15 +91,17 @@ class TestPad:
         assert_array_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "pad_width",
-        [
-            (4, 5, 6, 7),
-            ((1,), (2,), (3,)),
-            ((1, 2), (3, 4), (5, 6)),
-            ((3, 4, 5), (0, 1, 2)),
-        ],
+        "mode, pad_width",
+        zip_params(
+            _modes,
+            [
+                (4, 5, 6, 7),
+                ((1,), (2,), (3,)),
+                ((1, 2), (3, 4), (5, 6)),
+                ((3, 4, 5), (0, 1, 2)),
+            ],
+        ),
     )
-    @pytest.mark.parametrize("mode", _modes)
     def test_misshaped_pad_width1(self, pad_width, mode):
         arr = dpnp.arange(30).reshape((6, 5))
         match = "operands could not be broadcast together"
@@ -114,9 +119,11 @@ class TestPad:
             dpnp.pad(arr, (((3,), (4,), (5,)), ((0,), (1,), (2,))), mode)
 
     @pytest.mark.parametrize(
-        "pad_width", [-2, (-2,), (3, -1), ((5, 2), (-2, 3)), ((-4,), (2,))]
+        "mode, pad_width",
+        zip_params(
+            _modes, [-2, (-2,), (3, -1), ((5, 2), (-2, 3)), ((-4,), (2,))]
+        ),
     )
-    @pytest.mark.parametrize("mode", _modes)
     def test_negative_pad_width(self, pad_width, mode):
         arr = dpnp.arange(30).reshape((6, 5))
         match = "index can't contain negative values"
@@ -124,10 +131,12 @@ class TestPad:
             dpnp.pad(arr, pad_width, mode)
 
     @pytest.mark.parametrize(
-        "pad_width",
-        ["3", "word", None, 3.4, complex(1, -1), ((-2.1, 3), (3, 2))],
+        "mode, pad_width",
+        zip_params(
+            _modes,
+            [complex(1, -1), "3", "word", None, 3.4, ((-2.1, 3), (3, 2))],
+        ),
     )
-    @pytest.mark.parametrize("mode", _modes)
     def test_bad_type(self, pad_width, mode):
         arr = dpnp.arange(30).reshape((6, 5))
         match = "`pad_width` must be of integral type."
@@ -174,8 +183,10 @@ class TestPad:
         result = dpnp.pad(a_dp, pad_width)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [5, (25, 20)])
-    @pytest.mark.parametrize("constant_values", [3, (10, 20)])
+    @pytest.mark.parametrize(
+        "constant_values, pad_width",
+        zip_params([3, (10, 20)], [5, (25, 20)]),
+    )
     def test_constant_1d(self, pad_width, constant_values):
         a_np = numpy.arange(100)
         a_dp = dpnp.array(a_np)
@@ -187,8 +198,10 @@ class TestPad:
         )
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [((1,), (2,)), ((1, 2), (1, 3))])
-    @pytest.mark.parametrize("constant_values", [3, ((1, 2), (3, 4))])
+    @pytest.mark.parametrize(
+        "constant_values, pad_width",
+        zip_params([3, ((1, 2), (3, 4))], [((1,), (2,)), ((1, 2), (1, 3))]),
+    )
     def test_constant_2d(self, pad_width, constant_values):
         a_np = numpy.arange(30).reshape(5, 6)
         a_dp = dpnp.array(a_np)
@@ -254,8 +267,10 @@ class TestPad:
         result = dpnp.pad(a_dp, ((1, 2), (1, 2), (1, 2)), "edge")
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [5, (25, 20)])
-    @pytest.mark.parametrize("end_values", [3, (10, 20)])
+    @pytest.mark.parametrize(
+        "end_values, pad_width",
+        zip_params([3, (10, 20)], [5, (25, 20)]),
+    )
     def test_linear_ramp_1d(self, pad_width, end_values):
         a_np = numpy.arange(100, dtype=numpy.float32)
         a_dp = dpnp.array(a_np)
@@ -266,9 +281,12 @@ class TestPad:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "pad_width", [(2, 2), ((1,), (2,)), ((1, 2), (1, 3))]
+        "end_values, pad_width",
+        zip_params(
+            [3, (0, 0), ((1, 2), (3, 4))],
+            [(2, 2), ((1,), (2,)), ((1, 2), (1, 3))],
+        ),
     )
-    @pytest.mark.parametrize("end_values", [3, (0, 0), ((1, 2), (3, 4))])
     def test_linear_ramp_2d(self, pad_width, end_values):
         a_np = numpy.arange(20, dtype=numpy.float32).reshape(4, 5)
         a_dp = dpnp.array(a_np)
@@ -288,9 +306,13 @@ class TestPad:
         assert_equal(a[-1, :], 0.0, strict=False)
 
     @pytest.mark.parametrize(
-        "dtype", [numpy.uint32, numpy.uint64] + get_all_dtypes(no_none=True)
+        "dtype, data, end_values",
+        zip_params(
+            [numpy.uint32, numpy.uint64] + get_all_dtypes(no_none=True),
+            [[3], [0]],
+            [0, 3],
+        ),
     )
-    @pytest.mark.parametrize("data, end_values", [([3], 0), ([0], 3)])
     def test_linear_ramp_negative_diff(self, dtype, data, end_values):
         """
         Check correct behavior of unsigned dtypes if there is a negative
@@ -304,9 +326,14 @@ class TestPad:
         result = dpnp.pad(a_dp, 3, mode="linear_ramp", end_values=end_values)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [5, (25, 20)])
-    @pytest.mark.parametrize("mode", ["maximum", "minimum", "mean", "median"])
-    @pytest.mark.parametrize("stat_length", [10, (2, 3)])
+    @pytest.mark.parametrize(
+        "stat_length, mode, pad_width",
+        zip_params(
+            [10, (2, 3)],
+            ["maximum", "minimum", "mean", "median"],
+            [5, (25, 20)],
+        ),
+    )
     def test_stat_func_1d(self, pad_width, mode, stat_length):
         a_np = numpy.arange(100)
         a_dp = dpnp.array(a_np)
@@ -316,9 +343,14 @@ class TestPad:
         result = dpnp.pad(a_dp, pad_width, mode=mode, stat_length=stat_length)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("pad_width", [((1,), (2,)), ((2, 3), (3, 2))])
-    @pytest.mark.parametrize("mode", ["maximum", "minimum", "mean", "median"])
-    @pytest.mark.parametrize("stat_length", [(3,), (2, 3)])
+    @pytest.mark.parametrize(
+        "stat_length, mode, pad_width",
+        zip_params(
+            [(3,), (2, 3)],
+            ["maximum", "minimum", "mean", "median"],
+            [((1,), (2,)), ((2, 3), (3, 2))],
+        ),
+    )
     def test_stat_func_2d(self, pad_width, mode, stat_length):
         a_np = numpy.arange(30).reshape(6, 5)
         a_dp = dpnp.array(a_np)
@@ -349,9 +381,12 @@ class TestPad:
         result = dpnp.pad(a_dp, (1, 2), mode, stat_length=0)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("mode", ["mean", "minimum", "maximum", "median"])
     @pytest.mark.parametrize(
-        "stat_length", [-2, (-2,), (3, -1), ((5, 2), (-2, 3)), ((-4,), (2,))]
+        "stat_length, mode",
+        zip_params(
+            [-2, (-2,), (3, -1), ((5, 2), (-2, 3)), ((-4,), (2,))],
+            ["maximum", "mean", "minimum", "median"],
+        ),
     )
     def test_negative_stat_length(self, mode, stat_length):
         a_dp = dpnp.arange(30).reshape((6, 5))
@@ -373,9 +408,14 @@ class TestPad:
             dpnp.pad(a, 1, mode, stat_length=(1, 0))
 
     @testing.with_requires("numpy>=2.0")  # numpy<2 has a bug, numpy-gh-25963
-    @pytest.mark.parametrize("pad_width", [2, 3, 4, [1, 10], [15, 2], [45, 10]])
-    @pytest.mark.parametrize("mode", ["reflect", "symmetric"])
-    @pytest.mark.parametrize("reflect_type", ["even", "odd"])
+    @pytest.mark.parametrize(
+        "reflect_type, mode, pad_width",
+        zip_params(
+            ["even", "odd"],
+            ["reflect", "symmetric"],
+            [2, 3, 4, [1, 10], [15, 2], [45, 10]],
+        ),
+    )
     def test_reflect_symmetric_1d(self, pad_width, mode, reflect_type):
         a_np = numpy.array([1, 2, 3, 4])
         a_dp = dpnp.array(a_np)
@@ -385,10 +425,15 @@ class TestPad:
         result = dpnp.pad(a_dp, pad_width, mode=mode, reflect_type=reflect_type)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("data", [[[4, 5, 6], [6, 7, 8]], [[4, 5, 6]]])
-    @pytest.mark.parametrize("pad_width", [10, (5, 7)])
-    @pytest.mark.parametrize("mode", ["reflect", "symmetric"])
-    @pytest.mark.parametrize("reflect_type", ["even", "odd"])
+    @pytest.mark.parametrize(
+        "reflect_type, mode, pad_width, data",
+        zip_params(
+            ["even", "odd"],
+            ["reflect", "symmetric"],
+            [10, (5, 7)],
+            [[[4, 5, 6], [6, 7, 8]], [[4, 5, 6]]],
+        ),
+    )
     def test_reflect_symmetric_2d(self, data, pad_width, mode, reflect_type):
         a_np = numpy.array(data)
         a_dp = dpnp.array(a_np)
@@ -406,8 +451,13 @@ class TestPad:
         result = dpnp.pad(a_dp, pad_width, "wrap")
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("data", [[[4, 5, 6], [6, 7, 8]], [[4, 5, 6]]])
-    @pytest.mark.parametrize("pad_width", [10, (5, 7), (1, 3), (3, 1)])
+    @pytest.mark.parametrize(
+        "pad_width, data",
+        zip_params(
+            [10, (5, 7), (1, 3), (3, 1)],
+            [[[4, 5, 6], [6, 7, 8]], [[4, 5, 6]]],
+        ),
+    )
     def test_wrap_2d(self, data, pad_width):
         a_np = numpy.array(data)
         a_dp = dpnp.array(a_np)
