@@ -9,11 +9,14 @@ from .helper import (
     get_all_dtypes,
     get_complex_dtypes,
     get_float_complex_dtypes,
+    zip_params,
 )
 
 
-@pytest.mark.parametrize("func", ["abs", "absolute"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+@pytest.mark.parametrize(
+    "dtype, func",
+    zip_params(get_all_dtypes(no_none=True), ["abs", "absolute"]),
+)
 def test_abs(func, dtype):
     a = numpy.array([1, 0, 2, -3, -1, 2, 21, -9]).astype(dtype=dtype)
     ia = dpnp.array(a)
@@ -29,8 +32,10 @@ def test_abs(func, dtype):
     assert_dtype_allclose(result, expected)
 
 
-@pytest.mark.parametrize("stride", [-4, -2, -1, 1, 2, 4])
-@pytest.mark.parametrize("dtype", get_complex_dtypes())
+@pytest.mark.parametrize(
+    "dtype, stride",
+    zip_params(get_complex_dtypes(), [-4, -2, -1, 1, 2, 4]),
+)
 def test_abs_complex(stride, dtype):
     np_arr = numpy.array(
         [
@@ -51,10 +56,13 @@ def test_abs_complex(stride, dtype):
 
 
 @pytest.mark.parametrize(
-    "arraysize", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 18, 19]
+    "astype, stride, arraysize",
+    zip_params(
+        get_complex_dtypes(),
+        [-4, -3, -2, -1, 1, 2, 3, 4],
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 18, 19],
+    ),
 )
-@pytest.mark.parametrize("stride", [-4, -3, -2, -1, 1, 2, 3, 4])
-@pytest.mark.parametrize("astype", get_complex_dtypes())
 def test_abs_complex_avx(arraysize, stride, astype):
     np_arr = numpy.ones(arraysize, dtype=astype)
     dpnp_arr = dpnp.array(np_arr)

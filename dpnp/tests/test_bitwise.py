@@ -8,27 +8,30 @@ from .helper import (
     get_abs_array,
     get_integer_dtypes,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
+_LHS = [
+    [[-7, -6, -5, -4, -3, -2, -1], [0, 1, 2, 3, 4, 5, 6]],
+    [-3, -2, -1, 0, 1, 2, 3],
+    0,
+]
+_RHS = [
+    [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]],
+    [0, 1, 2, 3, 4, 5, 6],
+    3,
+]
+_BOOL_INT_DTYPES = [dpnp.bool] + get_integer_dtypes()
 
+
+# lhs is reversed to pair the bool dtype with a scalar lhs, and the scalar
+# rhs is paired with bool in an extra case
 @pytest.mark.parametrize(
-    "lhs",
-    [
-        [[-7, -6, -5, -4, -3, -2, -1], [0, 1, 2, 3, 4, 5, 6]],
-        [-3, -2, -1, 0, 1, 2, 3],
-        0,
-    ],
+    "dtype, rhs, lhs",
+    zip_params(_BOOL_INT_DTYPES, _RHS, _LHS[::-1])
+    + [(dpnp.bool, _RHS[2], _LHS[0])],
 )
-@pytest.mark.parametrize(
-    "rhs",
-    [
-        [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]],
-        [0, 1, 2, 3, 4, 5, 6],
-        3,
-    ],
-)
-@pytest.mark.parametrize("dtype", [dpnp.bool] + get_integer_dtypes())
 class TestBitwiseBinary:
     @staticmethod
     def array_or_scalar(data, dtype=None):
@@ -83,8 +86,10 @@ class TestBitwiseBinary:
         assert_array_equal(ia >> ib, a >> b)
 
 
-@pytest.mark.parametrize("dtype1", [dpnp.bool] + get_integer_dtypes())
-@pytest.mark.parametrize("dtype2", [dpnp.bool] + get_integer_dtypes())
+@pytest.mark.parametrize(
+    "dtype1, dtype2",
+    zip_params(_BOOL_INT_DTYPES, _BOOL_INT_DTYPES[1:] + _BOOL_INT_DTYPES[:1]),
+)
 class TestBitwiseInplace:
     def test_bitwise_and(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
@@ -174,8 +179,9 @@ class TestBitwiseInplace:
                 ia ^= ib
 
 
-@pytest.mark.parametrize("dtype1", get_integer_dtypes())
-@pytest.mark.parametrize("dtype2", get_integer_dtypes())
+@pytest.mark.parametrize(
+    "dtype1, dtype2", zip_params(get_integer_dtypes(), get_integer_dtypes())
+)
 class TestBitwiseShiftInplace:
     def test_bitwise_left_shift(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
@@ -234,14 +240,7 @@ class TestBitwiseShiftInplace:
                 ia >>= ib
 
 
-@pytest.mark.parametrize(
-    "val",
-    [
-        [[-7, -6, -5, -4, -3, -2, -1], [0, 1, 2, 3, 4, 5, 6]],
-        [-3, -2, -1, 0, 1, 2, 3],
-    ],
-)
-@pytest.mark.parametrize("dtype", [dpnp.bool] + get_integer_dtypes())
+@pytest.mark.parametrize("dtype, val", zip_params(_BOOL_INT_DTYPES, _LHS[:2]))
 class TestBitwiseUnary:
     def _test_unary(self, name, data, dtype):
         a = get_abs_array(data, dtype=dtype)

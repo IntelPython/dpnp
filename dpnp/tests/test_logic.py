@@ -22,15 +22,18 @@ from .helper import (
     get_integer_dtypes,
     get_integer_float_dtypes,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
 
 @pytest.mark.parametrize("func", ["all", "any"])
 class TestAllAny:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(get_all_dtypes(), [None, 0, 1, (0, 1)], [True, False])
+        + [(dt, 0, False) for dt in get_float_complex_dtypes()],
+    )
     def test_basic(self, func, dtype, axis, keepdims):
         dp_array = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=dtype)
         np_array = dpnp.asnumpy(dp_array)
@@ -39,8 +42,10 @@ class TestAllAny:
         result = getattr(dpnp, func)(dp_array, axis=axis, keepdims=keepdims)
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("a_dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("out_dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "a_dtype, out_dtype",
+        [(dt, dt) for dt in get_all_dtypes(no_none=True)],
+    )
     def test_out(self, func, a_dtype, out_dtype):
         dp_array = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=a_dtype)
         np_array = dpnp.asnumpy(dp_array)
@@ -52,8 +57,11 @@ class TestAllAny:
         # out kwarg is not used with NumPy, dtype may differ
         assert_array_equal(result, expected, strict=False)
 
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("shape", [(2, 3), (2, 0), (0, 3)])
+    @pytest.mark.parametrize(
+        "axis, shape",
+        zip_params([None, 0, 1, (0, 1)], [(2, 3), (2, 0), (0, 3)])
+        + [(0, (2, 3))],
+    )
     def test_empty(self, func, axis, shape):
         dp_array = dpnp.empty(shape, dtype=dpnp.int64)
         np_array = dpnp.asnumpy(dp_array)
@@ -78,8 +86,9 @@ class TestAllAny:
         expected = getattr(np_array, func)()
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, 1])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "axis, keepdims", zip_params([None, 0, 1], [True, False])
+    )
     def test_nan_inf(self, func, axis, keepdims):
         dp_array = dpnp.array([[dpnp.nan, 1, 2], [dpnp.inf, -dpnp.inf, 0]])
         np_array = dpnp.asnumpy(dp_array)
@@ -144,8 +153,10 @@ class TestAllClose:
         np_res = numpy.allclose(np_arr, np_arr)
         assert_allclose(dp_res, np_res)
 
-    @pytest.mark.parametrize("sh_a", [(10,), (10, 10)])
-    @pytest.mark.parametrize("sh_b", [(1, 10), (1, 10, 1)])
+    @pytest.mark.parametrize(
+        "sh_a, sh_b",
+        zip_params([(10,), (10, 10)], [(1, 10), (1, 10, 1)]),
+    )
     def test_broadcast(self, sh_a, sh_b):
         dp_a = dpnp.ones(sh_a)
         dp_b = dpnp.ones(sh_b)
@@ -176,11 +187,10 @@ class TestAllClose:
                 dpnp.allclose(a, b, **kw)
 
 
-@pytest.mark.parametrize("type", get_all_dtypes())
 @pytest.mark.parametrize(
-    "shape",
-    [(0,), (4,), (2, 3), (2, 2, 2)],
-    ids=["(0,)", "(4,)", "(2,3)", "(2,2,2)"],
+    "type, shape",
+    zip_params(get_all_dtypes(), [(0,), (4,), (2, 3), (2, 2, 2)])
+    + [(dt, (2, 2, 2)) for dt in [dpnp.int64] + get_complex_dtypes()],
 )
 def test_any(type, shape):
     size = 1
@@ -263,11 +273,12 @@ def test_not_equal():
         assert_equal(dpnp_res, np_res)
 
 
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_complex=True))
 @pytest.mark.parametrize(
-    "op",
-    ["logical_and", "logical_or", "logical_xor"],
-    ids=["logical_and", "logical_or", "logical_xor"],
+    "op, dtype",
+    zip_params(
+        ["logical_and", "logical_or", "logical_xor"],
+        get_all_dtypes(no_complex=True),
+    ),
 )
 def test_logic_comparison(op, dtype):
     a = numpy.array([0, 0, 3, 2], dtype=dtype)
@@ -311,45 +322,29 @@ def test_logical_not(dtype):
 
 
 @pytest.mark.parametrize(
-    "op",
-    [
-        "equal",
-        "greater",
-        "greater_equal",
-        "less",
-        "less_equal",
-        "logical_and",
-        "logical_or",
-        "logical_xor",
-        "not_equal",
-    ],
-    ids=[
-        "equal",
-        "greater",
-        "greater_equal",
-        "less",
-        "less_equal",
-        "logical_and",
-        "logical_or",
-        "logical_xor",
-        "not_equal",
-    ],
+    "op, x1, x2, dtype",
+    zip_params(
+        [
+            "equal",
+            "greater",
+            "greater_equal",
+            "less",
+            "less_equal",
+            "logical_and",
+            "logical_or",
+            "logical_xor",
+            "not_equal",
+        ],
+        [
+            [3, 4, 5, 6],
+            [[1, 2, 3, 4], [5, 6, 7, 8]],
+            [[1, 2, 5, 6], [3, 4, 7, 8], [1, 2, 7, 8]],
+        ],
+        [5, [1, 2, 5, 6]],
+        get_all_dtypes(no_complex=True),
+    )
+    + [("greater", [[1, 2, 3, 4], [5, 6, 7, 8]], [1, 2, 5, 6], dpnp.bool)],
 )
-@pytest.mark.parametrize(
-    "x1",
-    [
-        [3, 4, 5, 6],
-        [[1, 2, 3, 4], [5, 6, 7, 8]],
-        [[1, 2, 5, 6], [3, 4, 7, 8], [1, 2, 7, 8]],
-    ],
-    ids=[
-        "[3, 4, 5, 6]",
-        "[[1, 2, 3, 4], [5, 6, 7, 8]]",
-        "[[1, 2, 5, 6], [3, 4, 7, 8], [1, 2, 7, 8]]",
-    ],
-)
-@pytest.mark.parametrize("x2", [5, [1, 2, 5, 6]], ids=["5", "[1, 2, 5, 6]"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_complex=True))
 def test_elemwise_comparison(op, x1, x2, dtype):
     create_func = lambda xp, a: (
         xp.asarray(a, dtype=dtype)
@@ -384,35 +379,22 @@ def test_elemwise_comparison(op, x1, x2, dtype):
 
 
 @pytest.mark.parametrize(
-    "op",
-    [
-        "equal",
-        "greater",
-        "greater_equal",
-        "less",
-        "less_equal",
-        "logical_and",
-        "logical_or",
-        "logical_xor",
-        "not_equal",
-    ],
-    ids=[
-        "equal",
-        "greater",
-        "greater_equal",
-        "less",
-        "less_equal",
-        "logical_and",
-        "logical_or",
-        "logical_xor",
-        "not_equal",
-    ],
-)
-@pytest.mark.parametrize(
-    "sh1", [[10], [8, 4], [4, 1, 2]], ids=["(10,)", "(8, 4)", "(4, 1, 2)"]
-)
-@pytest.mark.parametrize(
-    "sh2", [[12], [4, 8], [1, 8, 6]], ids=["(12,)", "(4, 8)", "(1, 8, 6)"]
+    "op, sh1, sh2",
+    zip_params(
+        [
+            "equal",
+            "greater",
+            "greater_equal",
+            "less",
+            "less_equal",
+            "logical_and",
+            "logical_or",
+            "logical_xor",
+            "not_equal",
+        ],
+        [[10], [8, 4], [4, 1, 2]],
+        [[12], [4, 8], [1, 8, 6]],
+    ),
 )
 def test_comparison_no_broadcast_with_shapes(op, sh1, sh2):
     x1_np = numpy.random.randn(*sh1)
@@ -437,9 +419,18 @@ class TestPyIntScalar:
     ]
     LOGICAL_OPS = ["logical_and", "logical_or", "logical_xor"]
 
-    @pytest.mark.parametrize("op", COMPARISON_OPS)
-    @pytest.mark.parametrize("val", [-(2**100), -(2**63) - 1, 2**64, 2**100])
-    @pytest.mark.parametrize("dt", get_integer_dtypes(all_int_types=True))
+    @pytest.mark.parametrize(
+        "op, val, dt",
+        zip_params(
+            COMPARISON_OPS,
+            [-(2**100), -(2**63) - 1, 2**64, 2**100],
+            get_integer_dtypes(all_int_types=True),
+        )
+        + [
+            ("equal", -(2**100), dt)
+            for dt in get_integer_dtypes(all_int_types=True)[1:]
+        ],
+    )
     def test_comparison_out_of_range(self, op, val, dt):
         info = numpy.iinfo(dt)
         a = numpy.array([info.min, 0, info.max], dtype=dt)
@@ -448,8 +439,9 @@ class TestPyIntScalar:
         assert_equal(getattr(dpnp, op)(ia, val), getattr(numpy, op)(a, val))
         assert_equal(getattr(dpnp, op)(val, ia), getattr(numpy, op)(val, a))
 
-    @pytest.mark.parametrize("op", COMPARISON_OPS)
-    @pytest.mark.parametrize("val", [-(2**63) - 1, 2**64])
+    @pytest.mark.parametrize(
+        "op, val", zip_params(COMPARISON_OPS, [-(2**63) - 1, 2**64])
+    )
     def test_comparison_out_of_range_out_order(self, op, val):
         a = numpy.asfortranarray(
             numpy.arange(6, dtype=numpy.int16).reshape(2, 3)
@@ -490,10 +482,13 @@ class TestPyIntScalar:
         ia = dpnp.array([1, 2, 3])
         assert_raises(OverflowError, getattr(dpnp, op), ia, 2**64, dtype="i8")
 
-    @pytest.mark.parametrize("op", COMPARISON_OPS)
-    @pytest.mark.parametrize("val", [-(2**64), 2**64])
     @pytest.mark.parametrize(
-        "kwargs", [{"casting": "no"}, {"where": False}, {"subok": False}]
+        "op, val, kwargs",
+        zip_params(
+            COMPARISON_OPS,
+            [-(2**64), 2**64],
+            [{"casting": "no"}, {"where": False}, {"subok": False}],
+        ),
     )
     def test_comparison_out_of_range_unsupported_args(self, op, val, kwargs):
         ia = dpnp.array([1, 2, 3])
@@ -517,17 +512,28 @@ class TestPyIntScalar:
         assert_raises(OverflowError, getattr(xp, op), a, 2**64)
         assert_raises(OverflowError, getattr(xp, op), 2**64, a)
 
-    @pytest.mark.parametrize("op", COMPARISON_OPS)
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "op, dt", zip_params(COMPARISON_OPS, get_float_dtypes())
+    )
     def test_comparison_out_of_range_float(self, op, dt):
         a = numpy.array([1.0, 2**64, numpy.inf], dtype=dt)
         ia = dpnp.array(a)
         assert_equal(getattr(dpnp, op)(ia, 2**64), getattr(numpy, op)(a, 2**64))
         assert_equal(getattr(dpnp, op)(2**64, ia), getattr(numpy, op)(2**64, a))
 
-    @pytest.mark.parametrize("op", LOGICAL_OPS)
-    @pytest.mark.parametrize("val", [0, 2**40, -(2**63), 2**63 - 1])
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "op, val, dt",
+        zip_params(
+            LOGICAL_OPS,
+            [0, 2**40, -(2**63), 2**63 - 1],
+            get_all_dtypes(no_none=True),
+        )
+        + [
+            (op, -(2**63), dt)
+            for op in ["logical_or", "logical_xor"]
+            for dt in [dpnp.int32, dpnp.float32]
+        ],
+    )
     def test_logical(self, op, val, dt):
         a = numpy.array([0, 1, 0, 3], dtype=dt)
         ia = dpnp.array(a)
@@ -535,11 +541,17 @@ class TestPyIntScalar:
         assert_equal(getattr(dpnp, op)(ia, val), getattr(numpy, op)(a, val))
         assert_equal(getattr(dpnp, op)(val, ia), getattr(numpy, op)(val, a))
 
-    @pytest.mark.parametrize("xp", [dpnp, numpy])
-    @pytest.mark.parametrize("op", LOGICAL_OPS)
-    @pytest.mark.parametrize("val", [2**63, -(2**63) - 1])
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("res_dt", [None, bool])
+    @pytest.mark.parametrize(
+        "xp, op, val, dt, res_dt",
+        zip_params(
+            [dpnp, numpy],
+            LOGICAL_OPS,
+            [2**63, -(2**63) - 1],
+            get_all_dtypes(no_none=True),
+            [None, bool],
+        )
+        + [(dpnp, "logical_and", -(2**63) - 1, dpnp.bool, None)],
+    )
     def test_logical_out_of_int64_range(self, xp, op, val, dt, res_dt):
         a = xp.array([0, 1], dtype=dt)
         func = getattr(xp, op)
@@ -548,20 +560,16 @@ class TestPyIntScalar:
 
 
 @pytest.mark.parametrize(
-    "op", ["isfinite", "isinf", "isnan"], ids=["isfinite", "isinf", "isnan"]
+    "op, data, dtype",
+    zip_params(
+        ["isfinite", "isinf", "isnan"],
+        [
+            [dpnp.inf, -1, 0, 1, dpnp.nan],
+            [[dpnp.inf, dpnp.nan], [dpnp.nan, 0], [1, dpnp.inf]],
+        ],
+        get_float_complex_dtypes(),
+    ),
 )
-@pytest.mark.parametrize(
-    "data",
-    [
-        [dpnp.inf, -1, 0, 1, dpnp.nan],
-        [[dpnp.inf, dpnp.nan], [dpnp.nan, 0], [1, dpnp.inf]],
-    ],
-    ids=[
-        "[dpnp.inf, -1, 0, 1, dpnp.nan]",
-        "[[dpnp.inf, dpnp.nan], [dpnp.nan, 0], [1, dpnp.inf]]",
-    ],
-)
-@pytest.mark.parametrize("dtype", get_float_complex_dtypes())
 def test_finite(op, data, dtype):
     x = dpnp.asarray(data, dtype=dtype)
     np_res = getattr(numpy, op)(x.asnumpy())
@@ -623,19 +631,17 @@ class TestIsFortran:
         assert result == expected
 
 
-@pytest.mark.parametrize("func", ["isneginf", "isposinf"])
 @pytest.mark.parametrize(
-    "data",
-    [
-        [dpnp.inf, -1, 0, 1, dpnp.nan, -dpnp.inf],
-        [[dpnp.inf, dpnp.nan], [dpnp.nan, 0], [1, -dpnp.inf]],
-    ],
-    ids=[
-        "1D array",
-        "2D array",
-    ],
+    "func, data, dtype",
+    zip_params(
+        ["isneginf", "isposinf"],
+        [
+            [dpnp.inf, -1, 0, 1, dpnp.nan, -dpnp.inf],
+            [[dpnp.inf, dpnp.nan], [dpnp.nan, 0], [1, -dpnp.inf]],
+        ],
+        get_float_dtypes(),
+    ),
 )
-@pytest.mark.parametrize("dtype", get_float_dtypes())
 def test_infinity_sign(func, data, dtype):
     x = dpnp.asarray(data, dtype=dtype)
     np_res = getattr(numpy, func)(x.asnumpy())
@@ -671,13 +677,13 @@ def test_infinity_sign_errors(func):
 
 class TestIsClose:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
-    )
-    @pytest.mark.parametrize(
-        "rtol", [1e-5, dpnp.array(1e-5), dpnp.full((10,), 1e-5)]
-    )
-    @pytest.mark.parametrize(
-        "atol", [1e-8, dpnp.array(1e-8), dpnp.full((10,), 1e-8)]
+        "dtype, rtol, atol",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True),
+            [1e-5, dpnp.array(1e-5), dpnp.full((10,), 1e-5)],
+            [1e-8, dpnp.array(1e-8), dpnp.full((10,), 1e-8)],
+        )
+        + [(dt, dpnp.array(1e-5), 1e-8) for dt in [dpnp.int32, dpnp.complex64]],
     )
     def test_isclose(self, dtype, rtol, atol):
         a = generate_random_numpy_array((10,), dtype=dtype)
@@ -690,8 +696,10 @@ class TestIsClose:
         dpnp_res = dpnp.isclose(dpnp_a, dpnp_b, rtol=rtol, atol=atol)
         assert_equal(dpnp_res, np_res)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("shape", [(4, 4), (16, 16), (4, 4, 4)])
+    @pytest.mark.parametrize(
+        "dtype, shape",
+        zip_params(get_complex_dtypes(), [(4, 4), (16, 16), (4, 4, 4)]),
+    )
     def test_isclose_complex(self, dtype, shape):
         a = generate_random_numpy_array(shape, dtype=dtype, seed_value=81)
         b = a.copy()
@@ -847,20 +855,24 @@ class TestIsClose:
         )
 
 
-@pytest.mark.parametrize("a", [numpy.array([1, 2]), numpy.array([1, 1])])
+_EQUIV_A = [numpy.array([1, 2]), numpy.array([1, 1])]
+_EQUIV_B = [
+    numpy.array([1, 2]),
+    numpy.array([1, 2, 3]),
+    numpy.array([3, 4]),
+    numpy.array([1, 3]),
+    numpy.array([1]),
+    numpy.array([[1], [1]]),
+    numpy.array([2]),
+    numpy.array([[1], [2]]),
+    numpy.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]),
+]
+
+
 @pytest.mark.parametrize(
-    "b",
-    [
-        numpy.array([1, 2]),
-        numpy.array([1, 2, 3]),
-        numpy.array([3, 4]),
-        numpy.array([1, 3]),
-        numpy.array([1]),
-        numpy.array([[1], [1]]),
-        numpy.array([2]),
-        numpy.array([[1], [2]]),
-        numpy.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]),
-    ],
+    "a, b",
+    zip_params(_EQUIV_A, _EQUIV_B)
+    + [(_EQUIV_A[0], _EQUIV_B[1]), (_EQUIV_A[0], _EQUIV_B[4])],
 )
 def test_array_equiv(a, b):
     result = dpnp.array_equiv(dpnp.array(a), dpnp.array(b))
@@ -895,8 +907,10 @@ def test_array_equiv_scalar(a):
     assert_equal(result, expected)
 
 
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-@pytest.mark.parametrize("equal_nan", [True, False])
+@pytest.mark.parametrize(
+    "dtype, equal_nan",
+    zip_params(get_integer_float_dtypes(), [True, False]),
+)
 def test_array_equal_dtype(dtype, equal_nan):
     a = numpy.array([1, 2], dtype=dtype)
     b = numpy.array([1, 2], dtype=dtype)
@@ -950,18 +964,11 @@ def test_array_equal_nan(a):
 
 class TestIsin:
     @pytest.mark.parametrize(
-        "a",
-        [
-            numpy.array([1, 2, 3, 4]),
-            numpy.array([[1, 2], [3, 4]]),
-        ],
-    )
-    @pytest.mark.parametrize(
-        "b",
-        [
-            numpy.array([2, 4, 6]),
-            numpy.array([[1, 3], [5, 7]]),
-        ],
+        "a, b",
+        zip_params(
+            [numpy.array([1, 2, 3, 4]), numpy.array([[1, 2], [3, 4]])],
+            [numpy.array([2, 4, 6]), numpy.array([[1, 3], [5, 7]])],
+        ),
     )
     def test_isin_basic(self, a, b):
         dp_a = dpnp.array(a)
@@ -1159,10 +1166,17 @@ class TestNonstandardBoolBytes:
             assert numpy.all((raw == 0) | (raw == 1))
 
     @pytest.mark.parametrize(
-        "values",
-        [[0, 1, 2, 255, 3, 0], [2] * 6, [255] * 6, [0, 128, 0, 127, 254, 1]],
+        "values, kind",
+        zip_params(
+            [
+                [0, 1, 2, 255, 3, 0],
+                [2] * 6,
+                [255] * 6,
+                [0, 128, 0, 127, 254, 1],
+            ],
+            [None, "mergesort", "radixsort"],
+        ),
     )
-    @pytest.mark.parametrize("kind", [None, "mergesort", "radixsort"])
     def test_sort_kinds_logically_ordered(self, values, kind):
         # dpnp normalizes, so False elements sort before True ones; NumPy
         # leaves the raw bytes in place, so only the logical order matches

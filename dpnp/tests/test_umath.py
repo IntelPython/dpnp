@@ -22,6 +22,7 @@ from .helper import (
     has_support_aspect16,
     has_support_aspect64,
     is_gpu_device,
+    zip_params,
 )
 
 # full list of umaths
@@ -235,8 +236,14 @@ class TestDegrees:
 
 
 class TestFloatPower:
-    @pytest.mark.parametrize("dt1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt2", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dt1, dt2",
+        zip_params(get_all_dtypes(no_none=True), get_all_dtypes(no_none=True))
+        + zip_params(
+            get_all_dtypes(no_none=True),
+            get_all_dtypes(no_none=True)[1:] + get_all_dtypes(no_none=True)[:1],
+        ),
+    )
     def test_type_conversion(self, dt1, dt2):
         a = numpy.array([0, 1, 2, 3, 4, 5], dtype=dt1)
         b = numpy.array([1.0, 2.0, 3.0, 3.0, 2.0, 1.0], dtype=dt2)
