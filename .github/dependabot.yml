@@ -47,6 +47,7 @@ updates:
           - "onedpl-devel"
           - "pytest"
           - "scikit-build"
+          - "scipy"
           - "setuptools"
           - "versioneer"
           - "wheel"

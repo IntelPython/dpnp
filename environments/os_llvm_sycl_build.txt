@@ -6,5 +6,6 @@ numpy==2.5.5
 onedpl-devel==2022.14.0
 pytest==9.2.0
 scikit-build==0.19.1
+scipy==1.18.1
 setuptools==84.2.1
 versioneer[toml]==0.29
