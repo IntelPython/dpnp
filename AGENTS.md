@@ -12,7 +12,7 @@ These come from recurring maintainer review comments. Directory-specific rules a
 - Compute follows data: allocate results and temporaries on the inputs' SYCL queue with their coerced USM type, and raise when inputs computed together are on different queues (`get_usm_allocations` raises `ValueError`, `dpnp.tensor` raises `ExecutionPlacementError`). Never move inputs silently.
 - Avoid hidden host transfers and queue syncs: `int()`/`bool()` on device arrays, `.wait()`, `asnumpy`, redundant full-size copies.
 - Accept both `dpnp.ndarray` and `usm_ndarray`; validate and unwrap with `dpnp.check_supported_arrays_type` and `dpnp.get_usm_ndarray`, not ad-hoc `isinstance` or method calls.
-- Every user-visible change, including build, recipe and C-API changes, gets a one-line `CHANGELOG.md` entry (format below).
+- Every user-visible change, including build, recipe and C-API changes, gets a one-line changelog fragment in `changelog.d/` (format below); don't edit `CHANGELOG.md` for unreleased changes.
 - A new public function needs an export in `dpnp/__init__.py` (or in its subpackage's `__init__.py`), a numpydoc docstring, an entry in `doc/reference/*.rst`, tests (including `test_sycl_queue.py` and `test_usm_type.py`) and a changelog entry. Don't export names that NumPy/SciPy don't.
 - Deprecate before removing: keep the old API for at least one release with a `DeprecationWarning`, and add a `Deprecated` changelog entry and a test for the warning. Removing something NumPy itself has removed can land directly with a `Removed` entry.
 - A removal, rename or version bump also updates every other place that names or relies on the old thing: grep the whole repository, workflows and recipes included. A site kept on purpose gets a `TODO`, unless a directory `AGENTS.md` says to keep it. Past `CHANGELOG.md` entries stay.
@@ -35,11 +35,13 @@ The build needs the packages in `environments/build_with_oneapi.yml`, `environme
 
 ### Changelog format
 
-Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Removed` / `Fixed` / `Security` list in the top `## [X.Y.Z] - YYYY-MM-DD` section. Past tense, code in backticks, no trailing period:
+`CHANGELOG.md` is rendered by towncrier at release from fragments named `changelog.d/<PR number>.<type>.md`, `<type>` one of `added`, `changed`, `deprecated`, `removed`, `fixed`, `security`; number several of one type (`3138.fixed.1.md`, `3138.fixed.2.md`). A fragment holds one entry without the leading `*` and the PR link, which towncrier adds. Past tense, code in backticks, no trailing period, e.g. `3084.added.md`:
 
 ```
-* Added support for the `"nuc"` (nuclear) norm in `dpnp.linalg.cond` [#3084](https://github.com/IntelPython/dpnp/pull/3084)
+Added support for the `"nuc"` (nuclear) norm in `dpnp.linalg.cond`
 ```
+
+Preview with `towncrier build --draft --version dev` (`pip install -r environments/towncrier.txt`); release steps are in `changelog.d/README.md`.
 
 ### Where the checks live
 
@@ -54,6 +56,7 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | oneMath build, open-source LLVM SYCL build | `check-onemath.yaml`, `os-llvm-sycl-build.yml` | no |
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
 | Coverage (Coveralls) | `generate_coverage.yaml` | no |
+| Changelog fragments render (`towncrier build`), on PRs touching `changelog.d/` | `changelog.yml` | no |
 
 Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit. The required check names carry Python versions, so a pull request that changes the oldest or newest declared Python needs the ruleset's required checks changed with it, or the queue waits for checks that never report.
 
