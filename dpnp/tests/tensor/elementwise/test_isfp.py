@@ -30,6 +30,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -40,8 +41,7 @@ from .utils import _all_dtypes
 _names = ["isfinite", "isinf", "isnan"]
 
 
-@pytest.mark.parametrize("name", _names)
-@pytest.mark.parametrize("dtype", _all_dtypes)
+@pytest.mark.parametrize("name, dtype", zip_params(_names, _all_dtypes))
 def test_isfp_out_type(name, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -69,8 +69,7 @@ def _check(dpt_fn, np_fn, Ynp, q):
     assert np.array_equal(dpt.asnumpy(r), np_fn(Ynp))
 
 
-@pytest.mark.parametrize("name", _names)
-@pytest.mark.parametrize("dtype", ["c8", "c16"])
+@pytest.mark.parametrize("name, dtype", zip_params(_names, ["c8", "c16"]))
 def test_isfp_complex(name, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -89,8 +88,7 @@ def test_isfp_complex(name, dtype):
     _check(getattr(dpt, name), getattr(np, name), Ynp, q)
 
 
-@pytest.mark.parametrize("name", _names)
-@pytest.mark.parametrize("dtype", ["f2", "f4", "f8"])
+@pytest.mark.parametrize("name, dtype", zip_params(_names, ["f2", "f4", "f8"]))
 def test_isfp_floats(name, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)

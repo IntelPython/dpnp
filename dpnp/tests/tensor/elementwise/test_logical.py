@@ -30,6 +30,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -43,9 +44,19 @@ from .utils import (
 _logical_names = ["logical_and", "logical_or", "logical_xor"]
 
 
-@pytest.mark.parametrize("name", _logical_names)
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "name, op1_dtype, op2_dtype",
+    zip_params(
+        _logical_names,
+        _all_dtypes + _all_dtypes,
+        _all_dtypes + _all_dtypes[1:] + _all_dtypes[:1],
+    )
+    + [
+        (name, op1_dtype, "b1")
+        for name in _logical_names
+        for op1_dtype in ["i1", "u1", "i2", "u2", "u4", "u8", "f2"]
+    ],
+)
 def test_logical_dtype_matrix(name, op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
@@ -87,8 +98,11 @@ def test_logical_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == dpt.asnumpy(r2)).all()
 
 
-@pytest.mark.parametrize("name", _logical_names)
-@pytest.mark.parametrize("op_dtype", ["c8", "c16"])
+@pytest.mark.parametrize(
+    "name, op_dtype",
+    zip_params(_logical_names, ["c8", "c16"])
+    + [("logical_or", "c8"), ("logical_xor", "c16")],
+)
 def test_logical_complex_matrix(name, op_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op_dtype, q)

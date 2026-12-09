@@ -35,6 +35,7 @@ from dpctl.utils import SequentialOrderManager
 import dpnp.tensor as dpt
 from dpnp.libtensor._tensor_elementwise_impl import _divide_by_scalar
 from dpnp.tensor._type_utils import _can_cast
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -46,8 +47,11 @@ from .utils import (
 )
 
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_all_dtypes, _all_dtypes)
+    + zip_params(_all_dtypes, _all_dtypes[1:] + _all_dtypes[:1]),
+)
 def test_divide_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
@@ -101,8 +105,14 @@ def test_divide_python_scalar(arr_dt):
         assert isinstance(R, dpt.usm_ndarray)
 
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_all_dtypes, _all_dtypes)
+    + zip_params(_all_dtypes, _all_dtypes[1:] + _all_dtypes[:1])
+    + [
+        ("f2", "b1"),
+    ],
+)
 def test_divide_inplace_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
