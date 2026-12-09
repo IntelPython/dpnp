@@ -28,6 +28,7 @@
 
 import collections
 import ctypes
+import sys
 
 import dpctl
 import numpy as np
@@ -158,6 +159,27 @@ def test_dlpack_exporter_stream():
     cap1 = X.__dlpack__(stream=q1)
     cap2 = X.__dlpack__(stream=q2)
     assert type(cap1) is type(cap2)
+
+
+@pytest.mark.parametrize("max_version", [None, (1, 0)])
+def test_dlpack_exporter_invalid_stream_traced(max_version):
+    get_queue_or_skip()
+    X = dpt.arange(5)
+
+    def tracer(frame, event, arg):
+        return tracer
+
+    # a capsule released while the TypeError unwinds must keep it intact
+    # under a trace function, as coverage installs
+    old_trace = sys.gettrace()
+    if old_trace is None:
+        sys.settrace(tracer)
+    try:
+        with pytest.raises(TypeError):
+            X.__dlpack__(stream=1, max_version=max_version)
+    finally:
+        if old_trace is None:
+            sys.settrace(None)
 
 
 @pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])
