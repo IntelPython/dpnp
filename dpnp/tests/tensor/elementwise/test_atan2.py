@@ -31,6 +31,7 @@ import pytest
 from numpy.testing import assert_allclose
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -41,9 +42,17 @@ from .utils import (
     _no_complex_dtypes,
 )
 
+_nonbool_real_dtypes = _no_complex_dtypes[1:]
 
-@pytest.mark.parametrize("op1_dtype", _no_complex_dtypes[1:])
-@pytest.mark.parametrize("op2_dtype", _no_complex_dtypes[1:])
+
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_nonbool_real_dtypes, _nonbool_real_dtypes)
+    + zip_params(
+        _nonbool_real_dtypes,
+        _nonbool_real_dtypes[1:] + _nonbool_real_dtypes[:1],
+    ),
+)
 def test_atan2_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)

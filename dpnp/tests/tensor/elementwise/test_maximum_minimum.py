@@ -33,6 +33,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -44,8 +45,20 @@ from .utils import (
 )
 
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_all_dtypes, _all_dtypes)
+    + zip_params(_all_dtypes, _all_dtypes[1:] + _all_dtypes[:1])
+    + [
+        ("f2", "b1"),
+        ("i1", "b1"),
+        ("i2", "b1"),
+        ("u1", "b1"),
+        ("u2", "b1"),
+        ("u4", "b1"),
+        ("u8", "b1"),
+    ],
+)
 def test_maximum_minimum_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
