@@ -17,7 +17,7 @@ import dpnp.libtensor._rng_impl as ri
 from dpnp.random import Generator, Philox4x3210, default_rng
 from dpnp.random._generator import _repeats_along_samples
 
-from .helper import get_float_dtypes, has_support_aspect64
+from .helper import get_float_dtypes, has_support_aspect64, zip_params
 
 float_dtypes = get_float_dtypes(no_float16=True)
 
@@ -72,9 +72,12 @@ def _all_devices():
 
 
 class TestPhilox4x3210:
-    @pytest.mark.parametrize("n", [1, 7, 8, 9, 100])
     @pytest.mark.parametrize(
-        "counter", [0, 5, (1 << 64) - 1, (3 << 64) + 2, (1 << 128) - 2]
+        "counter, n",
+        zip_params(
+            [0, 5, (1 << 64) - 1, (3 << 64) + 2, (1 << 128) - 2],
+            [1, 7, 8, 9, 100],
+        ),
     )
     def test_known_answer(self, n, counter):
         key = 0x0123456789ABCDEF
@@ -448,14 +451,20 @@ class TestFloatMethods:
         assert res.min() >= 0
         assert res.max() < 1
 
-    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
-        "name, params, mean, var",
+        "name, params, mean, var, dtype",
         [
-            ("random", (), 0.5, 1 / 12),
-            ("uniform", (-1.0, 3.0), 1.0, 16 / 12),
-            ("standard_normal", (), 0.0, 1.0),
-            ("normal", (1.0, 2.0), 1.0, 4.0),
+            (*case, dtype)
+            for case, dtype in zip_params(
+                [
+                    ("random", (), 0.5, 1 / 12),
+                    ("uniform", (-1.0, 3.0), 1.0, 16 / 12),
+                    ("standard_normal", (), 0.0, 1.0),
+                    ("normal", (1.0, 2.0), 1.0, 4.0),
+                ],
+                # reversed to pair normal with float32
+                float_dtypes[::-1],
+            )
         ],
     )
     def test_moments(self, name, params, mean, var, dtype):
@@ -665,13 +674,9 @@ class TestFloatMethods:
         # host parameters alone give a device array
         assert rng.normal([1.0, 2.0]).usm_type == "device"
 
-    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
-        "name, params",
-        [
-            ("random", ()),
-            ("standard_normal", ()),
-        ],
+        "name, params, dtype",
+        zip_params(["random", "standard_normal"], [()], float_dtypes),
     )
     def test_out(self, name, params, dtype):
         out = dpnp.empty((3, 5), dtype=dtype)

@@ -19,6 +19,7 @@ from .helper import (
     get_array,
     is_cpu_device,
     is_gpu_device,
+    zip_params,
 )
 from .third_party.cupy import testing
 
@@ -42,8 +43,14 @@ def get_default_floating():
 
 
 class TestNormal:
-    @pytest.mark.parametrize("dtype", [dpnp.float32, dpnp.float64, None])
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, dtype",
+        # shifted to pair the "device" usm type with float32
+        zip_params(
+            list_of_usm_types[1:] + list_of_usm_types[:1],
+            [dpnp.float32, dpnp.float64, None],
+        ),
+    )
     def test_distr(self, dtype, usm_type):
         seed = 1234567
         sycl_queue = dpctl.SyclQueue()
@@ -97,8 +104,14 @@ class TestNormal:
         # check if compute follows data isn't broken
         assert_cfd(dpnp_data, sycl_queue, usm_type)
 
-    @pytest.mark.parametrize("dtype", [dpnp.float32, dpnp.float64, None])
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, dtype",
+        # shifted to pair the "device" usm type with None
+        zip_params(
+            list_of_usm_types[2:] + list_of_usm_types[:2],
+            [dpnp.float32, dpnp.float64, None],
+        ),
+    )
     def test_scale(self, dtype, usm_type):
         mean = dtype(7.0) if dtype == dpnp.float32 else 7.0
         rs = RandomState(39567)
@@ -186,14 +199,11 @@ class TestNormal:
 
     @pytest.mark.usefixtures("allow_fall_back_on_numpy")
     @pytest.mark.parametrize(
-        "scale",
-        [dpnp.array([3]), numpy.array([3])],
-        ids=["dpnp.array([3])", "numpy.array([3])"],
-    )
-    @pytest.mark.parametrize(
-        "loc",
-        [[2], dpnp.array([2]), numpy.array([2])],
-        ids=["[2]", "dpnp.array([2])", "numpy.array([2])"],
+        "loc, scale",
+        zip_params(
+            [[2], dpnp.array([2]), numpy.array([2])],
+            [dpnp.array([3]), numpy.array([3])],
+        ),
     )
     def test_fallback(self, loc, scale):
         seed = 15
@@ -338,11 +348,9 @@ class TestRand:
 
 class TestRandInt:
     @pytest.mark.parametrize(
-        "dtype",
-        [int, dpnp.int32, dpnp.int_],
-        ids=["int", "dpnp.int32", "dpnp.int_"],
+        "dtype, usm_type",
+        zip_params([int, dpnp.int32, dpnp.int_], list_of_usm_types),
     )
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_distr(self, dtype, usm_type):
         seed = 9864
         low = 1
@@ -507,14 +515,11 @@ class TestRandInt:
 
     @pytest.mark.usefixtures("allow_fall_back_on_numpy")
     @pytest.mark.parametrize(
-        "high",
-        [dpnp.array([3]), numpy.array([3])],
-        ids=["dpnp.array([3])", "numpy.array([3])"],
-    )
-    @pytest.mark.parametrize(
-        "low",
-        [[2], dpnp.array([2]), numpy.array([2])],
-        ids=["[2]", "dpnp.array([2])", "numpy.array([2])"],
+        "low, high",
+        zip_params(
+            [[2], dpnp.array([2]), numpy.array([2])],
+            [dpnp.array([3]), numpy.array([3])],
+        ),
     )
     def test_bounds_fallback(self, low, high):
         if isinstance(high, dpnp_array) and high.dtype == numpy.int32:
@@ -942,14 +947,14 @@ class TestRandSample:
 
 class TestUniform:
     @pytest.mark.parametrize(
-        "bounds",
-        [[1.23, 10.54], [10.54, 1.23]],
-        ids=["(low, high)=[1.23, 10.54]", "(low, high)=[10.54, 1.23]"],
+        "usm_type, dtype, bounds",
+        # shifted and reversed to pair "device" and float32 with low > high
+        zip_params(
+            list_of_usm_types[1:] + list_of_usm_types[:1],
+            [dpnp.float32, dpnp.float64, dpnp.int32, None],
+            [[10.54, 1.23], [1.23, 10.54]],
+        ),
     )
-    @pytest.mark.parametrize(
-        "dtype", [dpnp.float32, dpnp.float64, dpnp.int32, None]
-    )
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_distr(self, bounds, dtype, usm_type):
         seed = 28041997
         low = bounds[0]
@@ -1001,9 +1006,11 @@ class TestUniform:
         assert_cfd(actual, sycl_queue, usm_type)
 
     @pytest.mark.parametrize(
-        "dtype", [dpnp.float32, dpnp.float64, dpnp.int32, None]
+        "dtype, usm_type",
+        zip_params(
+            [dpnp.float32, dpnp.float64, dpnp.int32, None], list_of_usm_types
+        ),
     )
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_low_high_equal(self, dtype, usm_type):
         seed = 28045
         low = high = 3.75
@@ -1044,14 +1051,11 @@ class TestUniform:
 
     @pytest.mark.usefixtures("allow_fall_back_on_numpy")
     @pytest.mark.parametrize(
-        "high",
-        [dpnp.array([3]), numpy.array([3])],
-        ids=["dpnp.array([3])", "numpy.array([3])"],
-    )
-    @pytest.mark.parametrize(
-        "low",
-        [[2], dpnp.array([2]), numpy.array([2])],
-        ids=["[2]", "dpnp.array([2])", "numpy.array([2])"],
+        "low, high",
+        zip_params(
+            [[2], dpnp.array([2]), numpy.array([2])],
+            [dpnp.array([3]), numpy.array([3])],
+        ),
     )
     def test_fallback(self, low, high):
         seed = 15

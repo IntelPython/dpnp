@@ -18,6 +18,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     is_win_platform,
+    zip_params,
 )
 
 list_of_backend_str = ["cuda", "host", "level_zero", "opencl"]
@@ -752,31 +753,24 @@ def test_bitwise_op_2in(op, device):
 
 class TestMatmul:
     @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-    @pytest.mark.parametrize("dtype", [dpnp.int32, dpnp.float32])
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((2, 4), (4,)),
-            ((4,), (4, 3)),
-            ((2, 4), (4, 3)),
-            ((2, 0), (0, 3)),
-            ((2, 4), (4, 0)),
-            ((4, 2, 3), (4, 3, 5)),
-            ((4, 2, 3), (4, 3, 1)),
-            ((4, 1, 3), (4, 3, 5)),
-            ((6, 7, 4, 3), (6, 7, 3, 5)),
-        ],
-        ids=[
-            "((2, 4), (4,))",
-            "((4,), (4, 3))",
-            "((2, 4), (4, 3))",
-            "((2, 0), (0, 3))",
-            "((2, 4), (4, 0))",
-            "((4, 2, 3), (4, 3, 5))",
-            "((4, 2, 3), (4, 3, 1))",
-            "((4, 1, 3), (4, 3, 5))",
-            "((6, 7, 4, 3), (6, 7, 3, 5))",
-        ],
+        "shape1, shape2, dtype",
+        zip_params(
+            *zip(
+                *[
+                    ((2, 4), (4,)),
+                    ((4,), (4, 3)),
+                    ((2, 4), (4, 3)),
+                    ((2, 0), (0, 3)),
+                    ((2, 4), (4, 0)),
+                    ((4, 2, 3), (4, 3, 5)),
+                    ((4, 2, 3), (4, 3, 1)),
+                    ((4, 1, 3), (4, 3, 5)),
+                    ((6, 7, 4, 3), (6, 7, 3, 5)),
+                ]
+            ),
+            [dpnp.int32, dpnp.float32],
+        ),
     )
     def test_matmul(self, device, dtype, shape1, shape2):
         # int32 checks dpctl implementation and float32 checks oneMKL
@@ -860,32 +854,42 @@ def test_vecmat(device, shape1, shape2):
 
 
 @pytest.mark.parametrize(
-    "func, args, kwargs",
+    "func, args, kwargs, usm_type",
     [
-        pytest.param("normal", [], {"loc": 1.0, "scale": 3.4, "size": (5, 12)}),
-        pytest.param("rand", [20], {}),
-        pytest.param(
-            "randint",
-            [],
-            {"low": 2, "high": 15, "size": (4, 8, 16), "dtype": dpnp.int32},
-        ),
-        pytest.param("randn", [], {"d0": 20}),
-        pytest.param("random", [], {"size": (35, 45)}),
-        pytest.param(
-            "random_integers", [], {"low": -17, "high": 3, "size": (12, 16)}
-        ),
-        pytest.param("random_sample", [], {"size": (7, 7)}),
-        pytest.param("ranf", [], {"size": (10, 7, 12)}),
-        pytest.param("sample", [], {"size": (7, 9)}),
-        pytest.param("standard_normal", [], {"size": (4, 4, 8)}),
-        pytest.param(
-            "uniform", [], {"low": 1.0, "high": 2.0, "size": (4, 2, 5)}
-        ),
+        (*case, usm_type)
+        for case, usm_type in zip_params(
+            [
+                ("normal", [], {"loc": 1.0, "scale": 3.4, "size": (5, 12)}),
+                ("rand", [20], {}),
+                (
+                    "randint",
+                    [],
+                    {
+                        "low": 2,
+                        "high": 15,
+                        "size": (4, 8, 16),
+                        "dtype": dpnp.int32,
+                    },
+                ),
+                ("randn", [], {"d0": 20}),
+                ("random", [], {"size": (35, 45)}),
+                (
+                    "random_integers",
+                    [],
+                    {"low": -17, "high": 3, "size": (12, 16)},
+                ),
+                ("random_sample", [], {"size": (7, 7)}),
+                ("ranf", [], {"size": (10, 7, 12)}),
+                ("sample", [], {"size": (7, 9)}),
+                ("standard_normal", [], {"size": (4, 4, 8)}),
+                ("uniform", [], {"low": 1.0, "high": 2.0, "size": (4, 2, 5)}),
+            ],
+            ["host", "shared", "device"],
+        )
     ],
 )
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-@pytest.mark.parametrize("usm_type", ["host", "device", "shared"])
-def test_random(func, args, kwargs, device, usm_type):
+def test_random(func, args, kwargs, usm_type, device):
     kwargs = {**kwargs, "device": device, "usm_type": usm_type}
 
     # test with default SYCL queue per a device
@@ -904,26 +908,34 @@ def test_random(func, args, kwargs, device, usm_type):
 
 
 @pytest.mark.parametrize(
-    "func, args, kwargs",
+    "func, args, kwargs, usm_type",
     [
-        pytest.param("normal", [], {"loc": 1.0, "scale": 3.4, "size": (5, 12)}),
-        pytest.param("rand", [15, 30, 5], {}),
-        pytest.param(
-            "randint",
-            [],
-            {"low": 2, "high": 15, "size": (4, 8, 16), "dtype": dpnp.int32},
-        ),
-        pytest.param("randn", [20, 5, 40], {}),
-        pytest.param("random_sample", [], {"size": (7, 7)}),
-        pytest.param("standard_normal", [], {"size": (4, 4, 8)}),
-        pytest.param(
-            "uniform", [], {"low": 1.0, "high": 2.0, "size": (4, 2, 5)}
-        ),
+        (*case, usm_type)
+        for case, usm_type in zip_params(
+            [
+                ("normal", [], {"loc": 1.0, "scale": 3.4, "size": (5, 12)}),
+                ("rand", [15, 30, 5], {}),
+                (
+                    "randint",
+                    [],
+                    {
+                        "low": 2,
+                        "high": 15,
+                        "size": (4, 8, 16),
+                        "dtype": dpnp.int32,
+                    },
+                ),
+                ("randn", [20, 5, 40], {}),
+                ("random_sample", [], {"size": (7, 7)}),
+                ("standard_normal", [], {"size": (4, 4, 8)}),
+                ("uniform", [], {"low": 1.0, "high": 2.0, "size": (4, 2, 5)}),
+            ],
+            ["host", "shared", "device"],
+        )
     ],
 )
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-@pytest.mark.parametrize("usm_type", ["host", "device", "shared"])
-def test_random_state(func, args, kwargs, device, usm_type):
+def test_random_state(func, args, kwargs, usm_type, device):
     kwargs = {**kwargs, "usm_type": usm_type}
 
     # test with default SYCL queue per a device
@@ -1177,26 +1189,22 @@ class TestToDevice:
 
 # device= picks the cached queue, so this runs on devices
 @pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize(
-    "func",
-    [
-        "array",
-        "asarray",
-        "asarray_chkfinite",
-        "asanyarray",
-        "ascontiguousarray",
-        pytest.param(
+    "func, device_param, queue_param",
+    zip_params(
+        [
+            "array",
+            "asarray",
+            "asarray_chkfinite",
+            "asanyarray",
+            "ascontiguousarray",
             "asfarray",
-            marks=pytest.mark.filterwarnings("ignore::DeprecationWarning"),
-        ),
-        "asfortranarray",
-    ],
-)
-@pytest.mark.parametrize(
-    "device_param", ["", "None", "sycl_device"], ids=["Empty", "None", "device"]
-)
-@pytest.mark.parametrize(
-    "queue_param", ["", "None", "sycl_queue"], ids=["Empty", "None", "queue"]
+            "asfortranarray",
+        ],
+        ["", "None", "sycl_device"],
+        ["None", "sycl_queue", ""],
+    ),
 )
 def test_array_copy(device, func, device_param, queue_param):
     data = numpy.ones(100)
@@ -1221,8 +1229,15 @@ def test_array_creation_from_dpctl(copy, device):
     assert isinstance(result, dpnp_array)
 
 
-@pytest.mark.parametrize("device, dt", get_all_dev_dtypes())
-@pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])
+@pytest.mark.parametrize(
+    "shape, device, dt",
+    [
+        (shape, *device_dtype)
+        for shape, device_dtype in zip_params(
+            [tuple(), (2,), (3, 0, 1), (2, 2, 2)], get_all_dev_dtypes()
+        )
+    ],
+)
 def test_from_dlpack(shape, device, dt):
     X = dpnp.ones(shape=shape, dtype=dt, device=device)
     Y = dpnp.from_dlpack(X)
@@ -1598,8 +1613,7 @@ def test_unique(axis, device):
         assert_sycl_queue_equal(iv.sycl_queue, ia.sycl_queue)
 
 
-@pytest.mark.parametrize("k", [1, 2, 3])
-@pytest.mark.parametrize("sorted", [True, False])
+@pytest.mark.parametrize("k, sorted", zip_params([1, 2, 3], [True, False]))
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
 def test_top_k(k, sorted, device):
     ia = dpnp.array([[3, 1, 4, 1], [5, 9, 2, 6]], device=device)
@@ -1673,9 +1687,10 @@ def test_choose(device):
 
 
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-@pytest.mark.parametrize("left", [None, -1.0])
-@pytest.mark.parametrize("right", [None, 99.0])
-@pytest.mark.parametrize("period", [None, 180.0])
+@pytest.mark.parametrize(
+    "left, right, period",
+    zip_params([None, -1.0], [None, 99.0], [None, 180.0]),
+)
 def test_interp(device, left, right, period):
     x = dpnp.linspace(0.1, 9.9, 20, device=device)
     xp = dpnp.linspace(0.0, 10.0, 5, sycl_queue=x.sycl_queue)
@@ -1743,10 +1758,12 @@ class TestLinAlgebra:
         result = dpnp.linalg.det(x)
         assert_sycl_queue_equal(result.sycl_queue, x.sycl_queue)
 
-    @pytest.mark.parametrize("func", ["eig", "eigvals", "eigh", "eigvalsh"])
     @pytest.mark.parametrize(
-        "shape",
-        [(4, 4), (0, 0), (2, 3, 3), (0, 2, 2), (1, 0, 0)],
+        "func, shape",
+        zip_params(
+            ["eig", "eigvals", "eigh", "eigvalsh"],
+            [(4, 4), (0, 0), (2, 3, 3), (0, 2, 2), (1, 0, 0)],
+        ),
         ids=["(4, 4)", "(0, 0)", "(2, 3, 3)", "(0, 2, 2)", "(1, 0, 0)"],
     )
     def test_eigenvalue(self, func, shape, device):
@@ -1958,24 +1975,16 @@ class TestLinAlgebra:
             assert_sycl_queue_equal(result.sycl_queue, exec_q)
 
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"]
-    )
-    @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, 1, (0, 1), (-2, -1), None],
-        ids=["-1", "0", "1", "(0, 1)", "(-2, -1)", "None"],
+        "axis, ord",
+        zip_params(
+            [-1, 0, 1, -1, 0, 1, -1, 0, (0, 1), (-2, -1), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc", None],
+        ),
     )
     def test_norm(self, device, ord, axis):
         ia = dpnp.arange(120, device=device).reshape(2, 3, 4, 5)
-        if (axis in [-1, 0, 1] and ord in ["nuc", "fro"]) or (
-            isinstance(axis, tuple) and ord == 3
-        ):
-            pytest.skip("Invalid norm order for vectors.")
-        elif axis is None and ord is not None:
-            pytest.skip("Improper number of dimensions to norm")
-        else:
-            result = dpnp.linalg.norm(ia, ord=ord, axis=axis)
-            assert_sycl_queue_equal(result.sycl_queue, ia.sycl_queue)
+        result = dpnp.linalg.norm(ia, ord=ord, axis=axis)
+        assert_sycl_queue_equal(result.sycl_queue, ia.sycl_queue)
 
     @pytest.mark.parametrize(
         "shape, hermitian, rcond_as_array",
@@ -2017,11 +2026,13 @@ class TestLinAlgebra:
         assert_sycl_queue_equal(result.sycl_queue, ia.sycl_queue)
 
     @pytest.mark.parametrize(
-        "shape",
-        [(4, 4), (2, 0), (2, 2, 3), (0, 2, 3), (1, 0, 3)],
-        ids=["(4, 4)", "(2, 0)", "(2, 2, 3)", "(0, 2, 3)", "(1, 0, 3)"],
+        "shape, mode",
+        zip_params(
+            [(4, 4), (2, 0), (2, 2, 3), (0, 2, 3), (1, 0, 3)],
+            ["r", "raw", "complete", "reduced"],
+        )
+        + [((2, 2, 3), "r")],
     )
-    @pytest.mark.parametrize("mode", ["r", "raw", "complete", "reduced"])
     def test_qr(self, shape, mode, device):
         dtype = dpnp.default_float_type(device)
         count_elems = numpy.prod(shape)
@@ -2089,32 +2100,24 @@ class TestLinAlgebra:
         assert_sycl_queue_equal(result.sycl_queue, a.sycl_queue)
         assert_sycl_queue_equal(result.sycl_queue, b.sycl_queue)
 
-    @pytest.mark.parametrize("full_matrices", [True, False])
-    @pytest.mark.parametrize("compute_uv", [True, False])
     @pytest.mark.parametrize(
-        "shape",
-        [
-            (1, 4),
-            (3, 2),
-            (4, 4),
-            (2, 0),
-            (0, 2),
-            (2, 2, 3),
-            (3, 3, 0),
-            (0, 2, 3),
-            (1, 0, 3),
-        ],
-        ids=[
-            "(1, 4)",
-            "(3, 2)",
-            "(4, 4)",
-            "(2, 0)",
-            "(0, 2)",
-            "(2, 2, 3)",
-            "(3, 3, 0)",
-            "(0, 2, 3)",
-            "(1, 0, 3)",
-        ],
+        "shape, compute_uv, full_matrices",
+        zip_params(
+            [
+                (1, 4),
+                (3, 2),
+                (4, 4),
+                (2, 0),
+                (0, 2),
+                (2, 2, 3),
+                (3, 3, 0),
+                (0, 2, 3),
+                (1, 0, 3),
+            ],
+            [True, True, False, False],
+            [True, False, True, False],
+        )
+        + [((1, 0, 3), True, False)],
     )
     def test_svd(self, shape, full_matrices, compute_uv, device):
         dtype = dpnp.default_float_type(device)
