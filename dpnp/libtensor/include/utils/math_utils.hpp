@@ -147,8 +147,8 @@ T logaddexp(T x, T y)
     }
 }
 
-// Iterative: the recursive std::gcd of some standard libraries can't be called
-// in a SYCL kernel. The minimum of a signed type gives its unsigned magnitude.
+// std::gcd isn't callable in a SYCL kernel with some standard libraries.
+// gcd(min, 0) and gcd(min, min) wrap to min, as in NumPy.
 template <typename T>
 T gcd(const T x, const T y)
 {
