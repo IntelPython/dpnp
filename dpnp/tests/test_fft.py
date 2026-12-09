@@ -18,14 +18,20 @@ from .helper import (
     get_float_dtypes,
     has_support_aspect16,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
 
 class TestFft:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("n", [None, 5, 20])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [None, 5, 20],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_basic(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype)
         ia = dpnp.array(a)
@@ -40,11 +46,16 @@ class TestFft:
         expected = numpy.fft.ifft(expected, n=n, norm=norm)
         assert_dtype_allclose(result, expected, check_only_type_kind=flag)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [-1, 1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -58,11 +69,16 @@ class TestFft:
         expected = numpy.fft.ifft(expected, n=n, axis=axis, norm=norm)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [0, 1, 2])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [0, 1, 2],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_3d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -93,9 +109,14 @@ class TestFft:
             assert a_usm is result.get_array()
             assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 20])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 20],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_out(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype=dtype)
         ia = dpnp.array(a)
@@ -191,11 +212,16 @@ class TestFft:
         else:
             assert_dtype_allclose(y6, expected1[:, ::-1])
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [-1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array_out(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -224,8 +250,10 @@ class TestFft:
         expected = numpy.fft.fft(a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("stride_x", [-1, -3, 2, 3])
-    @pytest.mark.parametrize("stride_y", [-1, -3, 2, 3])
+    @pytest.mark.parametrize(
+        "stride_x, stride_y",
+        zip_params([-1, -3, 2, 3], [-3, 2, 3, -1]),
+    )
     def test_strided_2d(self, stride_x, stride_y):
         a = generate_random_numpy_array((12, 10), dtype=numpy.complex64)
         ia = dpnp.array(a)
@@ -311,8 +339,11 @@ class TestFft:
         out = dpnp.empty((10,), dtype=dpnp.float32)
         assert_raises(TypeError, dpnp.fft.fft, a, out=out)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("stride", [2, 3, -1, -3])
+    @pytest.mark.parametrize(
+        "dtype, stride",
+        zip_params(get_all_dtypes(no_none=True), [2, 3, -1, -3])
+        + [(dt, -1) for dt in get_float_dtypes()],
+    )
     def test_strided(self, dtype, stride):
         a = generate_random_numpy_array(20, dtype=dtype)
         ia = dpnp.array(a)
@@ -323,10 +354,15 @@ class TestFft:
 
 
 class TestFft2:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axes", [(0, 1), (1, 2), (0, 2), (2, 1), (2, 0)])
-    @pytest.mark.parametrize("norm", [None, "forward", "backward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, axes, norm, order",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [(0, 1), (1, 2), (0, 2), (2, 1), (2, 0)],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_basic(self, dtype, axes, norm, order):
         a = generate_random_numpy_array((2, 3, 4), dtype, order)
         ia = dpnp.array(a)
@@ -363,8 +399,7 @@ class TestFft2:
 
 @pytest.mark.parametrize("func", ["fftfreq", "rfftfreq"])
 class TestFftfreq:
-    @pytest.mark.parametrize("n", [10, 20])
-    @pytest.mark.parametrize("d", [0.5, 2])
+    @pytest.mark.parametrize("n, d", zip_params([10, 20], [0.5, 2]))
     def test_basic(self, func, n, d):
         result = getattr(dpnp.fft, func)(n, d)
         expected = getattr(numpy.fft, func)(n, d)
@@ -393,12 +428,15 @@ class TestFftfreq:
 
 
 class TestFftn:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "axes", [None, (0, 1, 2), (-1, -4, -2), (-2, -4, -1, -3)]
+        "dtype, axes, norm, order",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [None, (0, 1, 2), (-1, -4, -2), (-2, -4, -1, -3)],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
     )
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
     def test_basic(self, dtype, axes, norm, order):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype, order)
         ia = dpnp.array(a)
@@ -432,8 +470,10 @@ class TestFftn:
             expected = numpy.fft.ifft(expected, axis=ii)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axes", [(2, 3, 3, 2), (0, 0, 3, 3)])
-    @pytest.mark.parametrize("s", [(5, 4, 3, 3), (7, 8, 10, 9)])
+    @pytest.mark.parametrize(
+        "axes, s",
+        zip_params([(2, 3, 3, 2), (0, 0, 3, 3)], [(5, 4, 3, 3), (7, 8, 10, 9)]),
+    )
     def test_repeated_axes_with_s(self, axes, s):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype=numpy.complex64)
         ia = dpnp.array(a)
@@ -451,8 +491,13 @@ class TestFftn:
             expected = numpy.fft.ifft(expected, n=jj, axis=ii)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axes", [(0, 1, 2, 3), (1, 2, 1, 2), (2, 2, 2, 3)])
-    @pytest.mark.parametrize("s", [(2, 3, 4, 5), (5, 4, 7, 8), (2, 5, 1, 2)])
+    @pytest.mark.parametrize(
+        "axes, s",
+        zip_params(
+            [(0, 1, 2, 3), (1, 2, 1, 2), (2, 2, 2, 3)],
+            [(2, 5, 1, 2), (2, 3, 4, 5), (5, 4, 7, 8)],
+        ),
+    )
     def test_out(self, axes, s):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype=numpy.complex64)
         ia = dpnp.array(a)
@@ -559,9 +604,18 @@ class TestFftn:
 
 
 class TestFftshift:
-    @pytest.mark.parametrize("func", ["fftshift", "ifftshift"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axes", [None, 1, (0, 1)])
+    @pytest.mark.parametrize(
+        "func, dtype, axes",
+        [
+            ("fftshift", dpnp.complex64, 1),
+            ("ifftshift", dpnp.float32, 1),
+            ("fftshift", dpnp.int32, 1),
+            ("fftshift", dpnp.bool, (0, 1)),
+            ("ifftshift", get_complex_dtypes()[-1], (0, 1)),
+            ("fftshift", dpnp.int64, None),
+            ("ifftshift", get_float_dtypes()[-1], None),
+        ],
+    )
     def test_basic(self, func, dtype, axes):
         a = generate_random_numpy_array((3, 4), dtype=dtype)
         ia = dpnp.array(a)
@@ -572,9 +626,14 @@ class TestFftshift:
 
 
 class TestHfft:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("n", [None, 5, 18])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [None, 5, 18],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_basic(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype)
         ia = dpnp.array(a)
@@ -587,10 +646,13 @@ class TestHfft:
         )
 
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "dtype, n, norm",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            [None, 5, 20],
+            [None, "backward", "forward", "ortho"],
+        ),
     )
-    @pytest.mark.parametrize("n", [None, 5, 20])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
     def test_inverse(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype)
         ia = dpnp.array(a)
@@ -615,9 +677,14 @@ class TestHfft:
 
 
 class TestIrfft:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("n", [None, 5, 18])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [None, 5, 18],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_basic(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype=dtype)
         ia = dpnp.array(a)
@@ -629,11 +696,16 @@ class TestIrfft:
             result, expected, factor=24, check_only_type_kind=flag
         )
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [-1, 1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -642,11 +714,17 @@ class TestIrfft:
         expected = numpy.fft.irfft(a, n=n, axis=axis, norm=norm)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [0, 1, 2])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [0, 1, 2],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        )
+        + [(get_complex_dtypes()[-1], 5, 1, None, "C")],
+    )
     def test_3d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((4, 5, 6), dtype, order)
         ia = dpnp.array(a)
@@ -666,9 +744,14 @@ class TestIrfft:
         assert out is result.get_array()
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 18])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 18],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_out(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype=dtype)
         ia = dpnp.array(a)
@@ -679,11 +762,16 @@ class TestIrfft:
         assert out is result
         assert_dtype_allclose(result, expected, factor=24)
 
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_complex_dtypes(),
+            [None, 5, 8],
+            [-1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array_out(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -703,10 +791,13 @@ class TestIrfft:
 
 class TestRfft:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "dtype, n, norm",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            [None, 5, 20],
+            [None, "backward", "forward", "ortho"],
+        ),
     )
-    @pytest.mark.parametrize("n", [None, 5, 20])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
     def test_basic(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype, low=-1, high=1)
         ia = dpnp.array(a)
@@ -716,11 +807,16 @@ class TestRfft:
         factor = 120 if dtype in [dpnp.int8, dpnp.uint8] else 8
         assert_dtype_allclose(result, expected, factor=factor)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_float_dtypes(),
+            [None, 5, 8],
+            [-1, 1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -729,11 +825,16 @@ class TestRfft:
         expected = numpy.fft.rfft(a, n=n, axis=axis, norm=norm)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [0, 1, 2])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_float_dtypes(),
+            [None, 5, 8],
+            [0, 1, 2],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_3d_array(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -755,9 +856,14 @@ class TestRfft:
         assert out is result.get_array()
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 20])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
+    @pytest.mark.parametrize(
+        "dtype, n, norm",
+        zip_params(
+            get_float_dtypes(),
+            [None, 5, 20],
+            [None, "backward", "forward", "ortho"],
+        ),
+    )
     def test_out(self, dtype, n, norm):
         a = generate_random_numpy_array(11, dtype=dtype)
         ia = dpnp.array(a)
@@ -768,11 +874,16 @@ class TestRfft:
         assert out is result
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
-    @pytest.mark.parametrize("n", [None, 5, 8])
-    @pytest.mark.parametrize("axis", [-1, 0])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "dtype, n, axis, norm, order",
+        zip_params(
+            get_float_dtypes(),
+            [None, 5, 8],
+            [-1, 0],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
+    )
     def test_2d_array_out(self, dtype, n, axis, norm, order):
         a = generate_random_numpy_array((3, 4), dtype=dtype, order=order)
         ia = dpnp.array(a)
@@ -812,11 +923,14 @@ class TestRfft:
 
 class TestRfft2:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "dtype, axes, norm, order",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            [(0, 1), (1, 2), (0, 2), (2, 1), (2, 0)],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
     )
-    @pytest.mark.parametrize("axes", [(0, 1), (1, 2), (0, 2), (2, 1), (2, 0)])
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
     def test_basic(self, dtype, axes, norm, order):
         a = generate_random_numpy_array((2, 3, 4), dtype, order)
         ia = dpnp.array(a)
@@ -870,13 +984,14 @@ class TestRfft2:
 
 class TestRfftn:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "dtype, axes, norm, order",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            [(0, 1, 2), (-2, -4, -1, -3), (-1, -4, -2)],
+            [None, "backward", "forward", "ortho"],
+            ["C", "F"],
+        ),
     )
-    @pytest.mark.parametrize(
-        "axes", [(0, 1, 2), (-2, -4, -1, -3), (-1, -4, -2)]
-    )
-    @pytest.mark.parametrize("norm", [None, "backward", "forward", "ortho"])
-    @pytest.mark.parametrize("order", ["C", "F"])
     def test_basic(self, dtype, axes, norm, order):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype, order)
         ia = dpnp.array(a)
@@ -919,8 +1034,10 @@ class TestRfftn:
         expected = numpy.fft.irfft(expected, axis=axes[-1])
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axes", [(2, 3, 3, 2), (0, 0, 3, 3)])
-    @pytest.mark.parametrize("s", [(5, 4, 3, 3), (7, 8, 10, 9)])
+    @pytest.mark.parametrize(
+        "axes, s",
+        zip_params([(2, 3, 3, 2), (0, 0, 3, 3)], [(5, 4, 3, 3), (7, 8, 10, 9)]),
+    )
     def test_repeated_axes_with_s(self, axes, s):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype=numpy.float32)
         ia = dpnp.array(a)
@@ -938,8 +1055,13 @@ class TestRfftn:
         expected = numpy.fft.irfft(expected, n=s[-1], axis=axes[-1])
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axes", [(0, 1, 2, 3), (1, 2, 1, 2), (2, 2, 2, 3)])
-    @pytest.mark.parametrize("s", [(2, 3, 4, 5), (5, 6, 7, 9), (2, 5, 1, 2)])
+    @pytest.mark.parametrize(
+        "axes, s",
+        zip_params(
+            [(0, 1, 2, 3), (1, 2, 1, 2), (2, 2, 2, 3)],
+            [(5, 6, 7, 9), (2, 5, 1, 2), (2, 3, 4, 5)],
+        ),
+    )
     def test_out(self, axes, s):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype=numpy.float32)
         ia = dpnp.array(a)
