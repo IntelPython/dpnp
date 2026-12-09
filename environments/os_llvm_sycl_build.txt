@@ -1,4 +1,4 @@
-cmake==4.4.5
+cmake==4.5.1
 cython==3.3.2
 mkl-devel-dpcpp==2026.2.2
 ninja==1.13.2
