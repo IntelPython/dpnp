@@ -5,7 +5,6 @@ on:
       - master
   pull_request:
     types: [opened, synchronize, reopened, closed]
-  merge_group:
 
 permissions: read-all
 

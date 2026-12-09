@@ -1,7 +1,6 @@
 name: Generate coverage data for dpnp
 on:
   pull_request:
-  merge_group:
   push:
     branches: [master]
 

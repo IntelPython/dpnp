@@ -5,7 +5,6 @@ on:
     branches:
       - master
   pull_request:
-  merge_group:
   # To be able to be triggered manually
   workflow_dispatch:
 

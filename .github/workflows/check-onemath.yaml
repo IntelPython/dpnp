@@ -5,7 +5,6 @@ on:
     branches:
       - master
   pull_request:
-  merge_group:
   # Nightly run of the oneMath develop branch job: its failures are upstream's, not a PR's
   schedule:
     - cron: '17 3 * * *'
