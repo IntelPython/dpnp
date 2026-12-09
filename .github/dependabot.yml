@@ -49,6 +49,7 @@ updates:
           - "pytest"
           - "scikit-build"
           - "scikit-build-core"
+          - "scipy"
           - "setuptools"
           - "setuptools-scm"
           - "versioneer"
