@@ -47,7 +47,8 @@ towncrier build --draft --version dev
 
 Reviewers check that a fragment was added where needed. The `Changelog`
 workflow renders the draft on pull requests that touch `changelog.d/` and fails
-on fragments with an unknown type or a malformed name.
+on fragments with an unknown type. Malformed names fail the
+`changelog-fragment-names` pre-commit hook.
 
 ## Releasing
 

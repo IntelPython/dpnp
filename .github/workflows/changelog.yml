@@ -36,6 +36,6 @@ jobs:
       - name: Install towncrier
         run: pip install -r environments/towncrier.txt
 
-      # Fails on a fragment with an unknown type or a malformed name
+      # Fails on a fragment with an unknown type
       - name: Render the changelog
         run: towncrier build --draft --version dev
