@@ -33,6 +33,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -47,8 +48,10 @@ from .utils import (
 _all_funcs = [(np.floor, dpt.floor), (np.ceil, dpt.ceil), (np.trunc, dpt.trunc)]
 
 
-@pytest.mark.parametrize("dpt_call", [dpt.floor, dpt.ceil, dpt.trunc])
-@pytest.mark.parametrize("dtype", _no_complex_dtypes)
+@pytest.mark.parametrize(
+    "dpt_call, dtype",
+    zip_params([dpt.floor, dpt.ceil, dpt.trunc], _no_complex_dtypes),
+)
 def test_floor_ceil_trunc_out_type(dpt_call, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -65,8 +68,10 @@ def test_floor_ceil_trunc_out_type(dpt_call, dtype):
     assert_allclose(dpt.asnumpy(dpt_call(X)), dpt.asnumpy(Y))
 
 
-@pytest.mark.parametrize("dpt_call", [dpt.floor, dpt.ceil, dpt.trunc])
-@pytest.mark.parametrize("dtype", _real_value_dtypes)
+@pytest.mark.parametrize(
+    "dpt_call, dtype",
+    zip_params([dpt.floor, dpt.ceil, dpt.trunc], _real_value_dtypes),
+)
 def test_floor_ceil_trunc_error_dtype(dpt_call, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)

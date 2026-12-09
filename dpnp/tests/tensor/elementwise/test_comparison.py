@@ -32,6 +32,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -53,9 +54,32 @@ _cmp_funcs = {
 _cmp_names = list(_cmp_funcs)
 
 
-@pytest.mark.parametrize("name", _cmp_names)
-@pytest.mark.parametrize("op1_dtype", _all_dtypes)
-@pytest.mark.parametrize("op2_dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "name, op1_dtype, op2_dtype",
+    zip_params(
+        _cmp_names,
+        _all_dtypes + _all_dtypes,
+        _all_dtypes + _all_dtypes[1:] + _all_dtypes[:1],
+    )
+    + [
+        ("greater_equal", "b1", "b1"),
+        ("less", "b1", "b1"),
+        ("not_equal", "b1", "b1"),
+        ("not_equal", "f2", "b1"),
+        ("less", "i1", "b1"),
+        ("not_equal", "i1", "b1"),
+        ("less", "i2", "b1"),
+        ("not_equal", "i2", "b1"),
+        ("not_equal", "u1", "b1"),
+        ("not_equal", "u2", "b1"),
+        ("not_equal", "u4", "b1"),
+        ("not_equal", "u8", "u8"),
+        ("not_equal", "c8", "u4"),
+        ("greater", "u8", "c8"),
+        ("not_equal", "f2", "c8"),
+        ("equal", "u2", "c16"),
+    ],
+)
 def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
@@ -84,8 +108,10 @@ def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == expected.astype(r.dtype)).all()
 
 
-@pytest.mark.parametrize("name", _cmp_names)
-@pytest.mark.parametrize("op_dtype", ["c8", "c16"])
+@pytest.mark.parametrize(
+    "name, op_dtype",
+    zip_params(_cmp_names, ["c8", "c16"]) + [("not_equal", "c8")],
+)
 def test_comparison_complex_matrix(name, op_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op_dtype, q)

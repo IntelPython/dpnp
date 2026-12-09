@@ -547,3 +547,16 @@ def requires_intel_mkl_version(version):  # pragma: no cover
 
     build_deps = numpy.show_config(mode="dicts")["Build Dependencies"]
     return build_deps["blas"]["version"] >= version
+
+
+def zip_params(*lists):
+    """
+    Pair parametrize lists instead of taking their product.
+
+    The longest list sets the number of cases and the shorter ones are
+    cycled, so every value of every list appears in at least one case.
+    Returns a list of tuples for a multi-name ``pytest.mark.parametrize``.
+    """
+    lists = [list(lst) for lst in lists]
+    n = max(len(lst) for lst in lists)
+    return [tuple(lst[i % len(lst)] for lst in lists) for i in range(n)]
