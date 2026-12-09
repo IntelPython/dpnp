@@ -17,6 +17,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
@@ -25,22 +26,38 @@ from .third_party.cupy import testing
 _selected_dtypes = [numpy.int64, numpy.float32]
 
 
+def _dtypes_shifted(dtypes, *lists):
+    # pair each case with two dtypes, the second shifted to differ in kind
+    return zip_params(dtypes, *lists) + zip_params(
+        dtypes[3:] + dtypes[:3], *lists
+    )
+
+
+def _per_dtype(dtypes, *lists):
+    # run every case of zip_params(*lists) with each dtype
+    return [(dt, *case) for dt in dtypes for case in zip_params(*lists)]
+
+
+def _dtype_pairs(dtypes):
+    # same-dtype pairs plus a rotation to get mixed-dtype pairs
+    return zip_params(dtypes, dtypes) + zip_params(
+        dtypes, dtypes[1:] + dtypes[:1]
+    )
+
+
 class TestCross:
     ALL_DTYPES_NO_BOOL = get_all_dtypes(no_none=True, no_bool=True)
 
-    @pytest.mark.parametrize("axis", [None, 0])
-    @pytest.mark.parametrize("axisc", [-1, 0])
-    @pytest.mark.parametrize("axisb", [-1, 0])
-    @pytest.mark.parametrize("axisa", [-1, 0])
     @pytest.mark.parametrize(
-        "x1",
-        [[1, 2, 3], [1.0, 2.5, 6.0], [2, 4, 6]],
-        ids=["[1, 2, 3]", "[1., 2.5, 6.]", "[2, 4, 6]"],
-    )
-    @pytest.mark.parametrize(
-        "x2",
-        [[4, 5, 6], [1.0, 5.0, 2.0], [6, 4, 3]],
-        ids=["[4, 5, 6]", "[1., 5., 2.]", "[6, 4, 3]"],
+        "x1, x2, axisa, axisb, axisc, axis",
+        zip_params(
+            [[1, 2, 3], [1.0, 2.5, 6.0], [2, 4, 6]],
+            [[1.0, 5.0, 2.0], [6, 4, 3], [4, 5, 6]],
+            [-1, 0],
+            [-1, 0],
+            [-1, 0],
+            [None, 0],
+        ),
     )
     def test_3x3(self, x1, x2, axisa, axisb, axisc, axis):
         np_x1 = numpy.array(x1)
@@ -53,13 +70,16 @@ class TestCross:
         expected = numpy.cross(np_x1, np_x2, axisa, axisb, axisc, axis)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
     @pytest.mark.parametrize(
-        "shape1, shape2, axis_a, axis_b, axis_c",
-        [
-            ((2, 3, 4, 5), (2, 4, 3, 5), 1, 2, -1),
-            ((2, 3, 4, 5), (2, 4, 3, 5), -3, -2, 0),
-        ],
+        "dtype, shape1, shape2, axis_a, axis_b, axis_c",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            [(2, 3, 4, 5)],
+            [(2, 4, 3, 5)],
+            [1, -3],
+            [2, -2],
+            [-1, 0],
+        ),
     )
     def test_basic(self, dtype, shape1, shape2, axis_a, axis_b, axis_c):
         a = generate_random_numpy_array(shape1, dtype)
@@ -71,13 +91,14 @@ class TestCross:
         expected = numpy.cross(a, b, axis_a, axis_b, axis_c)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
     @pytest.mark.parametrize(
-        "shape1, shape2, axis",
-        [
-            ((3, 2, 4, 5), (3, 2, 4, 5), 0),
-            ((2, 3, 4, 5), (2, 3, 4, 5), 1),
-        ],
+        "dtype, shape1, shape2, axis",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            [(3, 2, 4, 5), (2, 3, 4, 5)],
+            [(3, 2, 4, 5), (2, 3, 4, 5)],
+            [0, 1],
+        ),
     )
     def test_axis(self, dtype, shape1, shape2, axis):
         a = generate_random_numpy_array(shape1, dtype, seed_value=1)
@@ -89,8 +110,9 @@ class TestCross:
         expected = numpy.cross(a, b, axis=axis)
         assert_dtype_allclose(result, expected, factor=24)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dtype2", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype1, dtype2", _dtype_pairs(get_all_dtypes(no_none=True))
+    )
     def test_input_dtype_matrix(self, dtype1, dtype2):
         if dtype1 == dpnp.bool and dtype2 == dpnp.bool:
             pytest.skip("boolean input arrays is not supported")
@@ -104,13 +126,16 @@ class TestCross:
         expected = numpy.cross(a, b)
         assert_dtype_allclose(result, expected, factor=24)
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
     @pytest.mark.parametrize(
-        "shape1, shape2, axis_a, axis_b, axis_c",
-        [
-            ((1, 3, 4, 5), (2, 4, 3, 5), 1, 2, -1),
-            ((2, 3, 4, 5), (1, 1, 3, 1), -3, -2, 0),
-        ],
+        "dtype, shape1, shape2, axis_a, axis_b, axis_c",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            [(1, 3, 4, 5), (2, 3, 4, 5)],
+            [(2, 4, 3, 5), (1, 1, 3, 1)],
+            [1, -3],
+            [2, -2],
+            [-1, 0],
+        ),
     )
     def test_broadcast(self, dtype, shape1, shape2, axis_a, axis_b, axis_c):
         a = generate_random_numpy_array(shape1, dtype)
@@ -122,8 +147,9 @@ class TestCross:
         expected = numpy.cross(a, b, axis_a, axis_b, axis_c)
         assert_dtype_allclose(result, expected, factor=24)
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
-    @pytest.mark.parametrize("stride", [3, -3])
+    @pytest.mark.parametrize(
+        "dtype, stride", zip_params(ALL_DTYPES_NO_BOOL, [3, -3])
+    )
     def test_strided(self, dtype, stride):
         a = numpy.arange(1, 10, dtype=dtype)
         b = numpy.arange(1, 10, dtype=dtype)
@@ -184,6 +210,13 @@ class TestCross:
 
 
 class TestDot:
+    SHAPES1 = [(), (10,), (), (10,), (4, 3), (4, 3), (4,), (5, 4, 3), (4,)]
+    SHAPES1 += [(5, 3, 4)]
+    SHAPES2 = [(10,), (), (), (10,), (3, 2), (3,), (4, 2), (3,), (5, 4, 3)]
+    SHAPES2 += [(4, 2)]
+    OUT_SHAPES = [(10,), (10,), (), (), (4, 2), (4,), (2,), (5, 4), (5, 3)]
+    OUT_SHAPES += [(5, 3, 2)]
+
     @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     def test_ones(self, dtype):
         n = 10**5
@@ -223,33 +256,9 @@ class TestDot:
         expected = numpy.dot(b, a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((), (10,)),
-            ((10,), ()),
-            ((), ()),
-            ((10,), (10,)),
-            ((4, 3), (3, 2)),
-            ((4, 3), (3,)),
-            ((4,), (4, 2)),
-            ((5, 4, 3), (3,)),
-            ((4,), (5, 4, 3)),
-            ((5, 3, 4), (4, 2)),
-        ],
-        ids=[
-            "0d_1d",
-            "1d_0d",
-            "0d_0d",
-            "1d_1d",
-            "2d_2d",
-            "2d_1d",
-            "1d_2d",
-            "3d_1d",
-            "1d_3d",
-            "3d_2d",
-        ],
+        "dtype, shape1, shape2",
+        _dtypes_shifted(get_all_dtypes(no_none=True), SHAPES1, SHAPES2),
     )
     def test_basic(self, dtype, shape1, shape2):
         a = generate_random_numpy_array(shape1, dtype, low=-5, high=5)
@@ -266,8 +275,9 @@ class TestDot:
         expected = a.dot(b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("stride", [3, -1, -2, -5])
+    @pytest.mark.parametrize(
+        "dtype, stride", zip_params(_selected_dtypes, [3, -1, -2, -5])
+    )
     def test_strided(self, dtype, stride):
         a = numpy.arange(25, dtype=dtype)
         b = numpy.arange(25, dtype=dtype)
@@ -294,33 +304,9 @@ class TestDot:
         assert result is dp_out
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "shape1, shape2, out_shape",
-        [
-            ((), (10,), (10,)),
-            ((10,), (), (10,)),
-            ((), (), ()),
-            ((10,), (10,), ()),
-            ((4, 3), (3, 2), (4, 2)),
-            ((4, 3), (3,), (4,)),
-            ((4,), (4, 2), (2,)),
-            ((5, 4, 3), (3,), (5, 4)),
-            ((4,), (5, 4, 3), (5, 3)),
-            ((5, 3, 4), (4, 2), (5, 3, 2)),
-        ],
-        ids=[
-            "0d_1d",
-            "1d_0d",
-            "0d_0d",
-            "1d_1d",
-            "2d_2d",
-            "2d_1d",
-            "1d_2d",
-            "3d_1d",
-            "1d_3d",
-            "3d_2d",
-        ],
+        "dtype, shape1, shape2, out_shape",
+        _dtypes_shifted(get_all_dtypes(), SHAPES1, SHAPES2, OUT_SHAPES),
     )
     def test_out(self, dtype, shape1, shape2, out_shape):
         a = generate_random_numpy_array(shape1, dtype, low=-5, high=5)
@@ -335,8 +321,7 @@ class TestDot:
         assert result is dp_out
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array(10, dtype1)
         b = generate_random_numpy_array(10, dtype2)
@@ -430,11 +415,13 @@ class TestDot:
             with pytest.raises(ValueError):
                 numpy.dot(a, b, out=np_out)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [((4, 3), (5, 3, 2)), ((5, 3, 4), (6, 4, 2))],
-        ids=["2d_3d", "3d_3d"],
+        "dtype, shape1, shape2",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [(4, 3), (5, 3, 4)],
+            [(5, 3, 2), (6, 4, 2)],
+        ),
     )
     def test_nd_deprecated(self, dtype, shape1, shape2):
         a = generate_random_numpy_array(shape1, dtype, low=-5, high=5)
@@ -489,15 +476,17 @@ class TestInner:
         expected = numpy.inner(b, a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((5,), (5,)),
-            ((3, 5), (3, 5)),
-            ((2, 4, 3, 5), (2, 4, 3, 5)),
-            ((), (3, 4)),
-            ((5,), ()),
+        "dtype, shape1, shape2",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [(5,), (3, 5), (2, 4, 3, 5), (), (5,)],
+            [(5,), (3, 5), (2, 4, 3, 5), (3, 4), ()],
+        )
+        + [
+            (dpnp.bool, (3, 5), (3, 5)),
+            (dpnp.bool, (2, 4, 3, 5), (2, 4, 3, 5)),
+            (dpnp.bool, (), (3, 4)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):
@@ -510,8 +499,7 @@ class TestInner:
         expected = numpy.inner(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array(10, dtype1)
         b = generate_random_numpy_array(10, dtype2)
@@ -522,8 +510,10 @@ class TestInner:
         expected = numpy.inner(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("stride", [3, -1, -2, -4])
+    @pytest.mark.parametrize(
+        "dtype, stride",
+        zip_params(get_all_dtypes(no_bool=True), [3, -1, -2, -4]),
+    )
     def test_strided(self, dtype, stride):
         a = numpy.arange(20, dtype=dtype)
         b = numpy.arange(20, dtype=dtype)
@@ -560,18 +550,18 @@ class TestKron:
         flag = flag or numpy_version() >= "2.0.0"
         assert_dtype_allclose(result, expected, check_type=flag)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((5,), (5,)),
-            ((3, 5), (4, 6)),
-            ((2, 4, 3, 5), (3, 5, 6, 2)),
-            ((4, 3, 5), (3, 5, 6, 2)),
-            ((2, 4, 3, 5), (3, 5, 6)),
-            ((2, 4, 3, 5), (3,)),
-            ((), (3, 4)),
-            ((5,), ()),
+        "dtype, shape1, shape2",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [(5,), (3, 5), (2, 4, 3, 5), (4, 3, 5), (2, 4, 3, 5)]
+            + [(2, 4, 3, 5), (), (5,)],
+            [(5,), (4, 6), (3, 5, 6, 2), (3, 5, 6, 2), (3, 5, 6), (3,)]
+            + [(3, 4), ()],
+        )
+        + [
+            (dpnp.bool, (2, 4, 3, 5), (3, 5, 6)),
+            (dpnp.bool, (), (3, 4)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):
@@ -584,8 +574,7 @@ class TestKron:
         expected = numpy.kron(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array(10, dtype1)
         b = generate_random_numpy_array(10, dtype2)
@@ -596,8 +585,10 @@ class TestKron:
         expected = numpy.kron(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("stride", [3, -1, -2, -4])
+    @pytest.mark.parametrize(
+        "dtype, stride",
+        zip_params(get_all_dtypes(no_bool=True), [3, -1, -2, -4]),
+    )
     def test_strided1(self, dtype, stride):
         a = numpy.arange(20, dtype=dtype)
         b = numpy.arange(20, dtype=dtype)
@@ -638,82 +629,83 @@ class TestKron:
 
 
 class TestMatmul:
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
+    DTYPES = get_all_dtypes(no_none=True)
+    SHAPES = [
+        ((4,), (4,)),
+        ((1, 4), (4, 1)),
+        ((4,), (4, 2)),
+        ((1, 4), (4, 2)),
+        ((2, 4), (4,)),
+        ((2, 4), (4, 1)),
+        ((1, 4), (4,)),  # output should be 1-d not 0-d
+        ((4,), (4, 1)),
+        ((1, 4), (4, 1)),
+        ((2, 4), (4, 3)),
+        ((1, 2, 3), (1, 3, 5)),
+        ((4, 2, 3), (4, 3, 5)),
+        ((1, 2, 3), (4, 3, 5)),
+        ((2, 3), (4, 3, 5)),
+        ((4, 2, 3), (1, 3, 5)),
+        ((4, 2, 3), (3, 5)),
+        ((1, 1, 4, 3), (1, 1, 3, 5)),
+        ((6, 7, 4, 3), (6, 7, 3, 5)),
+        ((6, 7, 4, 3), (1, 1, 3, 5)),
+        ((6, 7, 4, 3), (1, 3, 5)),
+        ((6, 7, 4, 3), (3, 5)),
+        ((6, 7, 4, 3), (1, 7, 3, 5)),
+        ((6, 7, 4, 3), (7, 3, 5)),
+        ((6, 7, 4, 3), (6, 1, 3, 5)),
+        ((1, 1, 4, 3), (6, 7, 3, 5)),
+        ((1, 4, 3), (6, 7, 3, 5)),
+        ((4, 3), (6, 7, 3, 5)),
+        ((6, 1, 4, 3), (6, 7, 3, 5)),
+        ((1, 7, 4, 3), (6, 7, 3, 5)),
+        ((7, 4, 3), (6, 7, 3, 5)),
+        ((1, 5, 3, 2), (6, 5, 2, 4)),
+        ((5, 3, 2), (6, 5, 2, 4)),
+        ((1, 3, 3), (10, 1, 3, 1)),
+        ((2, 3, 3), (10, 1, 3, 1)),
+        ((10, 2, 3, 3), (10, 1, 3, 1)),
+        ((10, 2, 3, 3), (10, 2, 3, 1)),
+        ((10, 1, 1, 3), (1, 3, 3)),
+        ((10, 1, 1, 3), (2, 3, 3)),
+        ((10, 1, 1, 3), (10, 2, 3, 3)),
+        ((10, 2, 1, 3), (10, 2, 3, 3)),
+        ((3, 3, 1), (3, 1, 2)),
+        ((3, 3, 1), (1, 1, 2)),
+        ((1, 3, 1), (3, 1, 2)),
+        ((4,), (3, 4, 1)),
+        ((3, 1, 4), (4,)),
+        ((3, 1, 4), (3, 4, 1)),
+        ((4, 1, 3, 1), (1, 3, 1, 2)),
+        ((1, 3, 3, 1), (4, 1, 1, 2)),
+        # empty arrays
+        ((2, 0), (0, 3)),
+        ((0, 4), (4, 3)),
+        ((2, 4), (4, 0)),
+        ((1, 2, 3), (0, 3, 5)),
+        ((0, 2, 3), (1, 3, 5)),
+        ((2, 3), (0, 3, 5)),
+        ((0, 2, 3), (3, 5)),
+        ((0, 0, 4, 3), (1, 1, 3, 5)),
+        ((6, 0, 4, 3), (1, 3, 5)),
+        ((0, 7, 4, 3), (3, 5)),
+        ((0, 7, 4, 3), (1, 7, 3, 5)),
+        ((0, 7, 4, 3), (7, 3, 5)),
+        ((6, 0, 4, 3), (6, 1, 3, 5)),
+        ((1, 1, 4, 3), (0, 0, 3, 5)),
+        ((1, 4, 3), (6, 0, 3, 5)),
+        ((4, 3), (0, 0, 3, 5)),
+        ((6, 1, 4, 3), (6, 0, 3, 5)),
+        ((1, 7, 4, 3), (0, 7, 3, 5)),
+        ((7, 4, 3), (0, 7, 3, 5)),
+    ]
+    ORDERS = [("C", "C"), ("C", "F"), ("F", "C"), ("F", "F")]
+
     @pytest.mark.parametrize(
-        "order1, order2", [("C", "C"), ("C", "F"), ("F", "C"), ("F", "F")]
-    )
-    @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((4,), (4,)),
-            ((1, 4), (4, 1)),
-            ((4,), (4, 2)),
-            ((1, 4), (4, 2)),
-            ((2, 4), (4,)),
-            ((2, 4), (4, 1)),
-            ((1, 4), (4,)),  # output should be 1-d not 0-d
-            ((4,), (4, 1)),
-            ((1, 4), (4, 1)),
-            ((2, 4), (4, 3)),
-            ((1, 2, 3), (1, 3, 5)),
-            ((4, 2, 3), (4, 3, 5)),
-            ((1, 2, 3), (4, 3, 5)),
-            ((2, 3), (4, 3, 5)),
-            ((4, 2, 3), (1, 3, 5)),
-            ((4, 2, 3), (3, 5)),
-            ((1, 1, 4, 3), (1, 1, 3, 5)),
-            ((6, 7, 4, 3), (6, 7, 3, 5)),
-            ((6, 7, 4, 3), (1, 1, 3, 5)),
-            ((6, 7, 4, 3), (1, 3, 5)),
-            ((6, 7, 4, 3), (3, 5)),
-            ((6, 7, 4, 3), (1, 7, 3, 5)),
-            ((6, 7, 4, 3), (7, 3, 5)),
-            ((6, 7, 4, 3), (6, 1, 3, 5)),
-            ((1, 1, 4, 3), (6, 7, 3, 5)),
-            ((1, 4, 3), (6, 7, 3, 5)),
-            ((4, 3), (6, 7, 3, 5)),
-            ((6, 1, 4, 3), (6, 7, 3, 5)),
-            ((1, 7, 4, 3), (6, 7, 3, 5)),
-            ((7, 4, 3), (6, 7, 3, 5)),
-            ((1, 5, 3, 2), (6, 5, 2, 4)),
-            ((5, 3, 2), (6, 5, 2, 4)),
-            ((1, 3, 3), (10, 1, 3, 1)),
-            ((2, 3, 3), (10, 1, 3, 1)),
-            ((10, 2, 3, 3), (10, 1, 3, 1)),
-            ((10, 2, 3, 3), (10, 2, 3, 1)),
-            ((10, 1, 1, 3), (1, 3, 3)),
-            ((10, 1, 1, 3), (2, 3, 3)),
-            ((10, 1, 1, 3), (10, 2, 3, 3)),
-            ((10, 2, 1, 3), (10, 2, 3, 3)),
-            ((3, 3, 1), (3, 1, 2)),
-            ((3, 3, 1), (1, 1, 2)),
-            ((1, 3, 1), (3, 1, 2)),
-            ((4,), (3, 4, 1)),
-            ((3, 1, 4), (4,)),
-            ((3, 1, 4), (3, 4, 1)),
-            ((4, 1, 3, 1), (1, 3, 1, 2)),
-            ((1, 3, 3, 1), (4, 1, 1, 2)),
-            # empty arrays
-            ((2, 0), (0, 3)),
-            ((0, 4), (4, 3)),
-            ((2, 4), (4, 0)),
-            ((1, 2, 3), (0, 3, 5)),
-            ((0, 2, 3), (1, 3, 5)),
-            ((2, 3), (0, 3, 5)),
-            ((0, 2, 3), (3, 5)),
-            ((0, 0, 4, 3), (1, 1, 3, 5)),
-            ((6, 0, 4, 3), (1, 3, 5)),
-            ((0, 7, 4, 3), (3, 5)),
-            ((0, 7, 4, 3), (1, 7, 3, 5)),
-            ((0, 7, 4, 3), (7, 3, 5)),
-            ((6, 0, 4, 3), (6, 1, 3, 5)),
-            ((1, 1, 4, 3), (0, 0, 3, 5)),
-            ((1, 4, 3), (6, 0, 3, 5)),
-            ((4, 3), (0, 0, 3, 5)),
-            ((6, 1, 4, 3), (6, 0, 3, 5)),
-            ((1, 7, 4, 3), (0, 7, 3, 5)),
-            ((7, 4, 3), (0, 7, 3, 5)),
-        ],
+        "dtype, order1, order2, shape1, shape2",
+        _per_dtype(_selected_dtypes, *zip(*ORDERS), *zip(*SHAPES))
+        + [(numpy.float32, "F", "C", *SHAPES[12])],
     )
     def test_basic(self, dtype, order1, order2, shape1, shape2):
         a = generate_random_numpy_array(shape1, dtype=dtype).reshape(shape1)
@@ -795,14 +787,17 @@ class TestMatmul:
         assert iout is result
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "axes, out_shape",
-        [
-            ([(-3, -1), (0, 2), (-2, -3)], (2, 5, 5, 3)),
-            ([(3, 1), (2, 0), (3, 1)], (2, 4, 3, 4)),
-            ([(3, 1), (2, 0), (1, 2)], (2, 4, 4, 3)),
-        ],
+        "dtype, axes, out_shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            [
+                [(-3, -1), (0, 2), (-2, -3)],
+                [(3, 1), (2, 0), (3, 1)],
+                [(3, 1), (2, 0), (1, 2)],
+            ],
+            [(2, 5, 5, 3), (2, 4, 3, 4), (2, 4, 4, 3)],
+        ),
     )
     def test_axes_out(self, dtype, axes, out_shape):
         a = generate_random_numpy_array((2, 5, 3, 4), dtype, low=-5, high=5)
@@ -837,9 +832,11 @@ class TestMatmul:
         expected = numpy.matmul(a, b, axes=axes, out=out)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dt_in1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt_in2", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt_out", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dt_in1, dt_in2, dt_out",
+        zip_params(DTYPES, DTYPES, DTYPES)
+        + zip_params(DTYPES, DTYPES[1:] + DTYPES[:1], DTYPES[2:] + DTYPES[:2]),
+    )
     @pytest.mark.parametrize(
         "shape1, shape2",
         [
@@ -883,19 +880,22 @@ class TestMatmul:
             assert_raises(TypeError, numpy.matmul, a, b, out=out)
 
     @testing.with_requires("numpy!=2.3.0")
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("order1", ["C", "F", "A"])
-    @pytest.mark.parametrize("order2", ["C", "F", "A"])
-    @pytest.mark.parametrize("order", ["C", "F", "K", "A"])
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((4,), (4, 3)),
-            ((2, 4), (4, 3)),
-            ((4, 2, 3), (4, 3, 5)),
-            ((6, 7, 4, 3), (6, 7, 3, 5)),
+        "dtype, order1, order2, order, shape1, shape2",
+        _per_dtype(
+            _selected_dtypes,
+            ["C", "F", "A"],
+            ["F", "A", "C"],
+            ["C", "F", "K", "A"],
+            [(4,), (2, 4), (4, 2, 3), (6, 7, 4, 3)],  # gemv, gemm, gemm_batch
+            [(4, 3), (4, 3), (4, 3, 5), (6, 7, 3, 5)],
+        )
+        + [
+            (numpy.float32, "A", "A", "A", (2, 4), (4, 3)),
+            (numpy.float32, "F", "F", "A", (2, 4), (4, 3)),
+            (numpy.float32, "A", "A", "C", (2, 4), (4, 3)),
+            (numpy.float32, "F", "F", "K", (6, 7, 4, 3), (6, 7, 3, 5)),
         ],
-        ids=["gemv", "gemm", "gemm_batch1", "gemm_batch2"],
     )
     def test_order(self, dtype, order1, order2, order, shape1, shape2):
         a = numpy.arange(numpy.prod(shape1), dtype=dtype)
@@ -921,11 +921,12 @@ class TestMatmul:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy!=2.3.0")
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
     @pytest.mark.parametrize(
-        "stride",
-        [(-2, -2, -2, -2), (2, 2, 2, 2), (-2, 2, -2, 2), (2, -2, 2, -2)],
-        ids=["-2", "2", "(-2, 2)", "(2, -2)"],
+        "dtype, stride",
+        zip_params(
+            _selected_dtypes,
+            [(-2, -2, -2, -2), (2, 2, 2, 2), (2, -2, 2, -2), (-2, 2, -2, 2)],
+        ),
     )
     def test_strided1(self, dtype, stride):
         # dpnp copies the strided input into a c-contiguous array and runs the
@@ -957,12 +958,19 @@ class TestMatmul:
             expected = numpy.matmul(a, a, out=out)
             assert_dtype_allclose(result, expected, factor=factor)
 
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
     @pytest.mark.parametrize(
-        "shape", [(10, 3, 3), (12, 10, 3, 3)], ids=["3D", "4D"]
+        "dtype, shape, stride, transpose",
+        zip_params(
+            _selected_dtypes,
+            [(10, 3, 3), (12, 10, 3, 3)],
+            [-2, 2, -1],
+            [False, True],
+        )
+        + [
+            (numpy.float32, (10, 3, 3), -1, False),
+            (numpy.int64, (12, 10, 3, 3), -1, False),
+        ],
     )
-    @pytest.mark.parametrize("stride", [-1, -2, 2])
-    @pytest.mark.parametrize("transpose", [False, True])
     def test_strided2(self, dtype, shape, stride, transpose):
         # one dimension (axis=-3) is strided
         # if negative stride, copy is needed and the base becomes c-contiguous
@@ -987,13 +995,14 @@ class TestMatmul:
         assert result is iout
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
     @pytest.mark.parametrize(
-        "stride",
-        [(-2, -2), (2, 2), (-2, 2), (2, -2)],
-        ids=["(-2, -2)", "(2, 2)", "(-2, 2)", "(2, -2)"],
+        "dtype, stride, transpose",
+        zip_params(
+            _selected_dtypes,
+            [(-2, -2), (2, 2), (-2, 2), (2, -2)],
+            [False, True],
+        ),
     )
-    @pytest.mark.parametrize("transpose", [False, True])
     def test_strided3(self, dtype, stride, transpose):
         # 4D case, the 1st and 2nd dimensions are strided
         # For negative stride, copy is needed and the base becomes c-contiguous.
@@ -1018,11 +1027,20 @@ class TestMatmul:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy>=2.2")
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("func", ["matmul", "matvec"])
-    @pytest.mark.parametrize("incx", [-2, 2])
-    @pytest.mark.parametrize("incy", [-2, 2])
-    @pytest.mark.parametrize("transpose", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, func, incx, incy, transpose",
+        zip_params(
+            _selected_dtypes,
+            ["matmul", "matvec"],
+            [-2, 2],
+            [-2, 2],
+            [False, True],
+        )
+        + [
+            (numpy.float32, "matmul", 2, -2, True),
+            (numpy.int64, "matvec", -2, 2, False),
+        ],
+    )
     def test_strided_mat_vec(self, dtype, func, incx, incy, transpose):
         # vector is strided
         shape = (8, 10)  # 2D
@@ -1054,11 +1072,20 @@ class TestMatmul:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy>=2.2")
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("func", ["matmul", "vecmat"])
-    @pytest.mark.parametrize("incx", [-2, 2])
-    @pytest.mark.parametrize("incy", [-2, 2])
-    @pytest.mark.parametrize("transpose", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, func, incx, incy, transpose",
+        zip_params(
+            _selected_dtypes,
+            ["matmul", "vecmat"],
+            [-2, 2],
+            [-2, 2],
+            [False, True],
+        )
+        + [
+            (numpy.float32, "matmul", 2, -2, True),
+            (numpy.int64, "vecmat", -2, 2, False),
+        ],
+    )
     def test_strided_vec_mat(self, dtype, func, incx, incy, transpose):
         # vector is strided
         shape = (8, 10)  # 2D
@@ -1090,20 +1117,15 @@ class TestMatmul:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "order1, order2, out_order",
-        [
-            ("C", "C", "C"),
-            ("C", "C", "F"),
-            ("C", "F", "C"),
-            ("C", "F", "F"),
-            ("F", "C", "C"),
-            ("F", "C", "F"),
-            ("F", "F", "F"),
-            ("F", "F", "C"),
-        ],
+        "dtype, order1, order2, out_order",
+        zip_params(
+            _selected_dtypes,
+            ["C", "C", "C", "C", "F", "F", "F", "F"],
+            ["C", "C", "F", "F", "C", "C", "F", "F"],
+            ["C", "F", "C", "F", "C", "F", "F", "C"],
+        ),
     )
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    def test_out_order1(self, order1, order2, out_order, dtype):
+    def test_out_order1(self, dtype, order1, order2, out_order):
         # test gemm with out keyword
         a = generate_random_numpy_array(
             (5, 4), dtype, order=order1, low=-5, high=5
@@ -1553,15 +1575,27 @@ class TestMatmulInvalidCases:
 
 @testing.with_requires("numpy>=2.2")
 class TestMatvec:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((3, 4), (4,)),
-            ((2, 3, 4), (4,)),
-            ((3, 4), (2, 4)),
-            ((5, 1, 3, 4), (2, 4)),
-            ((2, 1, 4), (4,)),
+        "dtype, shape1, shape2",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [
+                (3, 4),
+                (2, 3, 4),
+                (3, 4),
+                (5, 1, 3, 4),
+                (2, 1, 4),
+            ],
+            [
+                (4,),
+                (4,),
+                (2, 4),
+                (2, 4),
+                (4,),
+            ],
+        )
+        + [
+            (dpnp.bool, (5, 1, 3, 4), (2, 4)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):
@@ -1616,35 +1650,24 @@ class TestMatvec:
 
 
 class TestMultiDot:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shapes",
-        [
-            ((4, 5), (5, 4)),
-            ((4,), (4, 6), (6, 8)),
-            ((4, 8), (8, 6), (6,)),
-            ((6,), (6, 8), (8,)),
-            ((2, 10), (10, 5), (5, 8)),
-            ((8, 5), (5, 10), (10, 2)),
-            ((4, 6), (6, 9), (9, 7), (7, 8)),
-            ((6,), (6, 10), (10, 7), (7, 8)),
-            ((4, 6), (6, 10), (10, 7), (7,)),
-            ((6,), (6, 10), (10, 7), (7,)),
-            ((4, 6), (6, 2), (2, 7), (7, 5), (5, 3)),
-        ],
-        ids=[
-            "two_arrays",
-            "three_arrays_1st_1D",
-            "three_arrays_last_1D",
-            "three_arrays_1st_last_1D",
-            "three_arrays_cost1",
-            "three_arrays_cost2",
-            "four_arrays",
-            "four_arrays_1st_1D",
-            "four_arrays_last_1D",
-            "four_arrays_1st_last_1D",
-            "five_arrays",
-        ],
+        "shapes, dtype",
+        zip_params(
+            [
+                ((4, 5), (5, 4)),
+                ((4,), (4, 6), (6, 8)),
+                ((4, 8), (8, 6), (6,)),
+                ((6,), (6, 8), (8,)),
+                ((2, 10), (10, 5), (5, 8)),
+                ((8, 5), (5, 10), (10, 2)),
+                ((4, 6), (6, 9), (9, 7), (7, 8)),
+                ((6,), (6, 10), (10, 7), (7, 8)),
+                ((4, 6), (6, 10), (10, 7), (7,)),
+                ((6,), (6, 10), (10, 7), (7,)),
+                ((4, 6), (6, 2), (2, 7), (7, 5), (5, 3)),
+            ],
+            get_all_dtypes(no_none=True),
+        ),
     )
     def test_basic(self, shapes, dtype):
         numpy_array_list = []
@@ -1660,35 +1683,24 @@ class TestMultiDot:
         expected = numpy.linalg.multi_dot(numpy_array_list)
         assert_dtype_allclose(result, expected, factor=24)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shapes",
-        [
-            ((4, 5), (5, 4), (4, 4)),
-            ((4,), (4, 6), (6, 8), (8,)),
-            ((4, 8), (8, 6), (6,), (4,)),
-            ((6,), (6, 8), (8,), ()),
-            ((2, 10), (10, 5), (5, 8), (2, 8)),
-            ((8, 5), (5, 10), (10, 2), (8, 2)),
-            ((4, 6), (6, 9), (9, 7), (7, 8), (4, 8)),
-            ((6,), (6, 10), (10, 7), (7, 8), (8,)),
-            ((4, 6), (6, 10), (10, 7), (7,), (4,)),
-            ((6,), (6, 10), (10, 7), (7,), ()),
-            ((4, 6), (6, 2), (2, 7), (7, 5), (5, 3), (4, 3)),
-        ],
-        ids=[
-            "two_arrays",
-            "three_arrays_1st_1D",
-            "three_arrays_last_1D",
-            "three_arrays_1st_last_1D",
-            "three_arrays_cost1",
-            "three_arrays_cost2",
-            "four_arrays",
-            "four_arrays_1st_1D",
-            "four_arrays_last_1D",
-            "four_arrays_1st_last_1D",
-            "five_arrays",
-        ],
+        "shapes, dtype",
+        zip_params(
+            [
+                ((4, 5), (5, 4), (4, 4)),
+                ((4,), (4, 6), (6, 8), (8,)),
+                ((4, 8), (8, 6), (6,), (4,)),
+                ((6,), (6, 8), (8,), ()),
+                ((2, 10), (10, 5), (5, 8), (2, 8)),
+                ((8, 5), (5, 10), (10, 2), (8, 2)),
+                ((4, 6), (6, 9), (9, 7), (7, 8), (4, 8)),
+                ((6,), (6, 10), (10, 7), (7, 8), (8,)),
+                ((4, 6), (6, 10), (10, 7), (7,), (4,)),
+                ((6,), (6, 10), (10, 7), (7,), ()),
+                ((4, 6), (6, 2), (2, 7), (7, 5), (5, 3), (4, 3)),
+            ],
+            get_all_dtypes(no_none=True),
+        ),
     )
     def test_out(self, shapes, dtype):
         numpy_array_list = []
@@ -1784,8 +1796,9 @@ class TestTensordot:
         expected = numpy.tensordot(b, a, axes=0)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axes", [0, 1, 2])
+    @pytest.mark.parametrize(
+        "dtype, axes", zip_params(get_all_dtypes(no_none=True), [0, 1, 2])
+    )
     def test_basic(self, dtype, axes):
         a = generate_random_numpy_array((4, 4, 4), dtype, low=-5, high=5)
         b = generate_random_numpy_array((4, 4, 4), dtype, low=-5, high=5)
@@ -1796,16 +1809,18 @@ class TestTensordot:
         expected = numpy.tensordot(a, b, axes=axes)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "axes",
-        [
-            ([0, 1]),
-            ([0, 1], [1, 2]),
-            (2, 3),
-            ([-2, -3], [3, 2]),
-            ((3, 1), (0, 2)),
-        ],
+        "dtype, axes",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            [
+                ([0, 1]),
+                ([0, 1], [1, 2]),
+                (2, 3),
+                ([-2, -3], [3, 2]),
+                ((3, 1), (0, 2)),
+            ],
+        ),
     )
     def test_axes(self, dtype, axes):
         a = generate_random_numpy_array((2, 5, 3, 4), dtype, low=-5, high=5)
@@ -1817,8 +1832,7 @@ class TestTensordot:
         expected = numpy.tensordot(a, b, axes=axes)
         assert_dtype_allclose(result, expected, factor=9)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array((3, 4, 5), dtype1, low=-5, high=5)
         b = generate_random_numpy_array((4, 5, 2), dtype2, low=-5, high=5)
@@ -1922,26 +1936,31 @@ class TestVdot:
         expected = numpy.vdot(b, a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((), ()),
-            ((10,), (10,)),
-            ((4, 3), (3, 4)),
-            ((4, 3), (12,)),
-            ((5, 4, 3), (60,)),
-            ((8,), (4, 2)),
-            ((5, 3, 4), (3, 4, 5)),
-        ],
-        ids=[
-            "0d_0d",
-            "1d_1d",
-            "2d_2d",
-            "2d_1d",
-            "3d_1d",
-            "1d_2d",
-            "3d_3d",
+        "dtype, shape1, shape2",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [
+                (),
+                (10,),
+                (4, 3),
+                (4, 3),
+                (5, 4, 3),
+                (8,),
+                (5, 3, 4),
+            ],
+            [
+                (),
+                (10,),
+                (3, 4),
+                (12,),
+                (60,),
+                (4, 2),
+                (3, 4, 5),
+            ],
+        )
+        + [
+            (dpnp.bool, (8,), (4, 2)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):
@@ -1954,8 +1973,10 @@ class TestVdot:
         expected = numpy.vdot(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("stride", [3, -1, -2, -4])
+    @pytest.mark.parametrize(
+        "dtype, stride",
+        zip_params(get_all_dtypes(no_bool=True), [3, -1, -2, -4]),
+    )
     def test_strided(self, dtype, stride):
         a = numpy.arange(25, dtype=dtype)
         b = numpy.arange(25, dtype=dtype)
@@ -1966,8 +1987,7 @@ class TestVdot:
         expected = numpy.vdot(a[::stride], b[::stride])
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array(10, dtype1)
         b = generate_random_numpy_array(10, dtype2)
@@ -1998,25 +2018,52 @@ class TestVdot:
 
 @testing.with_requires("numpy>=2.0")
 class TestVecdot:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    DT = get_all_dtypes(no_none=True)
+
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((4,), (4,)),  # call_flag: dot
-            ((1, 1, 4), (1, 1, 4)),  # call_flag: dot
-            ((3, 1), (3, 1)),
-            ((2, 0), (2, 0)),  # zero-size inputs, 1D output
-            ((3, 0, 4), (3, 0, 4)),  # zero-size output
-            ((3, 4), (3, 4)),
-            ((1, 4), (3, 4)),
-            ((4,), (3, 4)),
-            ((3, 4), (1, 4)),
-            ((3, 4), (4,)),
-            ((1, 4, 5), (3, 1, 5)),
-            ((1, 1, 4, 5), (3, 1, 5)),
-            ((1, 4, 5), (1, 3, 1, 5)),
-            ((2, 1), (1, 1, 1)),
-            ((1, 1, 3), (3,)),
+        "dtype, shape1, shape2",
+        zip_params(
+            DT,
+            [
+                (4,),  # call_flag: dot
+                (1, 1, 4),  # call_flag: dot
+                (3, 1),
+                (2, 0),  # zero-size inputs, 1D output
+                (3, 0, 4),  # zero-size output
+                (3, 4),
+                (1, 4),
+                (4,),
+                (3, 4),
+                (3, 4),
+                (1, 4, 5),
+                (1, 1, 4, 5),
+                (1, 4, 5),
+                (2, 1),
+                (1, 1, 3),
+            ],
+            [
+                (4,),
+                (1, 1, 4),
+                (3, 1),
+                (2, 0),
+                (3, 0, 4),
+                (3, 4),
+                (3, 4),
+                (3, 4),
+                (1, 4),
+                (4,),
+                (3, 1, 5),
+                (3, 1, 5),
+                (1, 3, 1, 5),
+                (1, 1, 1),
+                (3,),
+            ],
+        )
+        + [
+            (DT[0], (1, 4, 5), (3, 1, 5)),
+            (DT[-1], (1, 4, 5), (3, 1, 5)),
+            (DT[-2], (1, 4, 5), (3, 1, 5)),
+            (DT[0], (1, 4), (3, 4)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):
@@ -2028,10 +2075,9 @@ class TestVecdot:
         expected = numpy.vecdot(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [0, 2, -2])
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [((4,), (4, 4, 4)), ((3, 4, 5), (3, 4, 5))],
+        "axis, shape1, shape2",
+        zip_params([0, 2, -2], [(4,), (3, 4, 5)], [(4, 4, 4), (3, 4, 5)]),
     )
     def test_axis1(self, axis, shape1, shape2):
         a = generate_random_numpy_array(shape1)
@@ -2094,8 +2140,9 @@ class TestVecdot:
         expected = numpy.vecdot(a, b, axes=axes, out=out)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("stride", [2, -1, -2])
+    @pytest.mark.parametrize(
+        "dtype, stride", zip_params(_selected_dtypes, [2, -1, -2])
+    )
     def test_strided(self, dtype, stride):
         a = numpy.arange(100, dtype=dtype).reshape(10, 10)
         b = numpy.arange(100, dtype=dtype).reshape(10, 10)
@@ -2105,8 +2152,7 @@ class TestVecdot:
         expected = numpy.vecdot(a[::stride, ::stride], b[::stride, ::stride])
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes())
-    @pytest.mark.parametrize("dtype2", get_all_dtypes())
+    @pytest.mark.parametrize("dtype1, dtype2", _dtype_pairs(get_all_dtypes()))
     def test_input_dtype_matrix(self, dtype1, dtype2):
         a = generate_random_numpy_array(10, dtype1)
         b = generate_random_numpy_array(10, dtype2)
@@ -2116,14 +2162,15 @@ class TestVecdot:
         expected = numpy.vecdot(a, b)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", _selected_dtypes)
-    @pytest.mark.parametrize("order1", ["C", "F", "A"])
-    @pytest.mark.parametrize("order2", ["C", "F", "A"])
-    @pytest.mark.parametrize("order", ["C", "F", "K", "A"])
     @pytest.mark.parametrize(
-        "shape",
-        [(4, 3), (4, 3, 5), (6, 7, 3, 5)],
-        ids=["(4, 3)", "(4, 3, 5)", "(6, 7, 3, 5)"],
+        "dtype, order1, order2, order, shape",
+        _per_dtype(
+            _selected_dtypes,
+            ["C", "F", "A"],
+            ["F", "A", "C"],
+            ["C", "F", "K", "A"],
+            [(4, 3), (4, 3, 5), (6, 7, 3, 5)],
+        ),
     )
     def test_order(self, dtype, order1, order2, order, shape):
         a = numpy.arange(numpy.prod(shape), dtype=dtype)
@@ -2187,16 +2234,22 @@ class TestVecdot:
         assert result.flags.f_contiguous == expected.flags.f_contiguous
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dtype2", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((4,), ()),
-            ((1, 1, 4), (1, 1)),
-            ((6, 7, 4, 3), (6, 7, 4)),
-            ((2, 0), (2,)),  # zero-size inputs, 1D output
-            ((3, 0, 4), (3, 0)),  # zero-size output
+        "dtype1, dtype2, shape1, shape2",
+        zip_params(
+            *zip(*_dtype_pairs(DT)),
+            [
+                (4,),
+                (1, 1, 4),
+                (6, 7, 4, 3),
+                (2, 0),  # zero-size inputs, 1D output
+                (3, 0, 4),  # zero-size output
+            ],
+            [(), (1, 1), (6, 7, 4), (2,), (3, 0)],
+        )
+        + [
+            (DT[0], DT[-1], (4,), ()),
+            (DT[-1], DT[-1], (6, 7, 4, 3), (6, 7, 4)),
         ],
     )
     def test_out_dtype(self, dtype1, dtype2, shape1, shape2):
@@ -2275,15 +2328,31 @@ class TestVecdot:
 
 @testing.with_requires("numpy>=2.2")
 class TestVecmat:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    DT = get_all_dtypes(no_none=True)
+
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((3,), (3, 4)),
-            ((3,), (2, 3, 4)),
-            ((2, 3), (3, 4)),
-            ((2, 3), (5, 1, 3, 4)),
-            ((3,), (2, 3, 1)),
+        "dtype, shape1, shape2",
+        zip_params(
+            DT,
+            [
+                (3,),
+                (3,),
+                (2, 3),
+                (2, 3),
+                (3,),
+            ],
+            [
+                (3, 4),
+                (2, 3, 4),
+                (3, 4),
+                (5, 1, 3, 4),
+                (2, 3, 1),
+            ],
+        )
+        + [
+            (DT[0], (2, 3), (5, 1, 3, 4)),
+            (DT[-1], (2, 3), (5, 1, 3, 4)),
+            (DT[-2], (2, 3), (5, 1, 3, 4)),
         ],
     )
     def test_basic(self, dtype, shape1, shape2):

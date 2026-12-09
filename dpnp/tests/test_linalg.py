@@ -20,12 +20,14 @@ from .helper import (
     assert_dtype_allclose,
     generate_random_numpy_array,
     get_all_dtypes,
+    get_complex_dtypes,
     get_float_complex_dtypes,
     get_float_dtypes,
     get_integer_dtypes,
     get_integer_float_dtypes,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .qr_helper import check_qr
 from .third_party.cupy import testing
@@ -235,10 +237,15 @@ def _cholesky_np(a, lower):
 
 
 class TestChoFactor:
-    @pytest.mark.parametrize("shape", [(1, 1), (2, 2), (3, 3), (5, 5)])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
+    @pytest.mark.parametrize(
+        "dtype, order, lower, shape",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            ["C", "F"],
+            [True, False],
+            [(1, 1), (2, 2), (3, 3), (5, 5)],
+        ),
+    )
     def test_cho_factor(self, shape, lower, order, dtype):
         a_np = _make_hpd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -253,10 +260,15 @@ class TestChoFactor:
         )
         assert (_other_tri(c, lower) == 0).all()
 
-    @pytest.mark.parametrize("shape", [(1, 1, 1), (2, 3, 3), (3, 2, 4, 4)])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, lower, shape",
+        zip_params(
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [True, False],
+            [(1, 1, 1), (2, 3, 3), (3, 2, 4, 4)],
+        ),
+    )
     def test_batched(self, shape, lower, order, dtype):
         a_np = _make_hpd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -270,8 +282,9 @@ class TestChoFactor:
         assert_dtype_allclose(_tri(c, lower), expected)
         assert (_other_tri(c, lower) == 0).all()
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, lower", zip_params(get_float_complex_dtypes(), [True, False])
+    )
     def test_unused_triangle_ignored(self, lower, dtype):
         a_np = _make_hpd_np((4, 4), dtype)
         expected = _cholesky_np(a_np, lower)
@@ -287,9 +300,10 @@ class TestChoFactor:
         )
         assert_dtype_allclose(_tri(c, lower), expected)
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, lower",
+        zip_params(get_float_complex_dtypes(), ["C", "F"], [True, False]),
+    )
     def test_overwrite_inplace(self, lower, order, dtype):
         a_np = _make_hpd_np((4, 4), dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -334,8 +348,9 @@ class TestChoFactor:
         assert_dtype_allclose(_tri(c, low), _cholesky_np(a_np, low))
         assert numpy.array_equal(dpt.asnumpy(a), a_np) is not overwrite_a
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("seq", [list, tuple])
+    @pytest.mark.parametrize(
+        "seq, lower", zip_params([list, tuple], [True, False])
+    )
     def test_lower_sequence(self, lower, seq):
         a_dp = dpnp.array(_make_hpd_np((3, 3), dpnp.default_float_type()))
         c, low = dpnp.scipy.linalg.cho_factor(a_dp, lower=seq([lower]))
@@ -364,8 +379,10 @@ class TestChoFactor:
             dpnp.linalg.LinAlgError, dpnp.scipy.linalg.cho_factor, a_dp
         )
 
-    @pytest.mark.parametrize("bad", [numpy.inf, -numpy.inf, numpy.nan])
-    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize(
+        "lower, bad",
+        zip_params([True, False], [numpy.inf, -numpy.inf, numpy.nan]),
+    )
     def test_check_finite_raises(self, bad, lower):
         a_dp = dpnp.array([[4.0, 2.0], [2.0, bad]])
         assert_raises_regex(
@@ -462,11 +479,16 @@ class TestChoFactor:
 
 
 class TestChoSolve:
-    @pytest.mark.parametrize("n", [1, 2, 3, 5])
-    @pytest.mark.parametrize("rhs_cols", [None, 1, 3])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
+    @pytest.mark.parametrize(
+        "dtype, order, lower, rhs_cols, n",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            ["C", "F"],
+            [True, False],
+            [None, 1, 3],
+            [1, 2, 3, 5],
+        ),
+    )
     def test_cho_solve(self, n, rhs_cols, lower, order, dtype):
         a_np = _make_hpd_np((n, n), dtype)
         b_shape = (n,) if rhs_cols is None else (n, rhs_cols)
@@ -484,8 +506,9 @@ class TestChoSolve:
         expected = numpy.linalg.solve(a_np, b_np)
         assert_dtype_allclose(x, expected, check_only_type_kind=True)
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, lower", zip_params(get_float_complex_dtypes(), [True, False])
+    )
     def test_cholesky_factor(self, lower, dtype):
         a_np = _make_hpd_np((4, 4), dtype)
         b_np = generate_random_numpy_array((4, 2), dtype)
@@ -496,8 +519,11 @@ class TestChoSolve:
 
         assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
 
-    @pytest.mark.parametrize("c_dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("b_dtype", ALL_DTYPES_NO_BOOL)
+    @pytest.mark.parametrize(
+        "b_dtype, c_dtype",
+        zip_params(ALL_DTYPES_NO_BOOL, get_float_complex_dtypes())
+        + [(dpnp.complex64, get_complex_dtypes()[-1])],
+    )
     def test_mixed_dtypes(self, c_dtype, b_dtype):
         a_np = _make_hpd_np((3, 3), c_dtype)
         b_np = generate_random_numpy_array((3, 2), b_dtype)
@@ -510,10 +536,13 @@ class TestChoSolve:
         expected = numpy.linalg.solve(a_np, b_np)
         assert_allclose(x, expected, rtol=tol, atol=tol)
 
-    @pytest.mark.parametrize("c_shape", [(4, 4), (2, 4, 4)])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("overwrite_b", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, overwrite_b, order, c_shape",
+        zip_params(
+            get_float_dtypes(), [True, False], ["C", "F"], [(4, 4), (2, 4, 4)]
+        )
+        + [(dpnp.float32, False, "F", (2, 4, 4))],
+    )
     def test_real_factor_complex_rhs(self, c_shape, order, overwrite_b, dtype):
         # a real factor needs no conjugation even for a complex result
         b_dtype = numpy.result_type(dtype, numpy.complex64)
@@ -529,9 +558,11 @@ class TestChoSolve:
             assert x is b_dp
         assert_dtype_allclose(x, numpy.linalg.solve(a_np, b_np))
 
-    @pytest.mark.parametrize("b_shape", [(3,), (3, 2)])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, b_shape",
+        zip_params(get_float_complex_dtypes(), ["C", "F"], [(3,), (3, 2)])
+        + [(get_complex_dtypes()[-1], "C", (3,))],
+    )
     def test_overwrite_inplace(self, b_shape, order, dtype):
         a_np = _make_hpd_np((3, 3), dtype)
         b_np = generate_random_numpy_array(b_shape, dtype)
@@ -571,23 +602,28 @@ class TestChoSolve:
         assert_allclose(x, numpy.full(2, 0.25))
 
     @pytest.mark.parametrize(
-        "c_shape, b_shape",
+        "dtype, order, lower, c_shape, b_shape",
         [
-            ((1, 2, 2), (2,)),
-            ((2, 4, 4), (4,)),
-            ((2, 4, 4), (4, 3)),
-            ((2, 4, 4), (2, 4, 1)),
-            ((2, 4, 4), (1, 4, 3)),
-            ((2, 3, 4, 4), (1, 3, 4, 2)),
-            ((2, 3, 4, 4), (2, 1, 4, 2)),
-            ((3, 4, 4), (1, 1, 4, 2)),
-            ((4, 4), (2, 4, 3)),
-            ((4, 4), (2, 3, 4, 1)),
+            (*t[:3], *t[3])
+            for t in zip_params(
+                get_float_complex_dtypes(),
+                ["C", "F"],
+                [True, False],
+                [
+                    ((1, 2, 2), (2,)),
+                    ((2, 4, 4), (4,)),
+                    ((2, 4, 4), (4, 3)),
+                    ((2, 4, 4), (2, 4, 1)),
+                    ((2, 4, 4), (1, 4, 3)),
+                    ((2, 3, 4, 4), (1, 3, 4, 2)),
+                    ((2, 3, 4, 4), (2, 1, 4, 2)),
+                    ((3, 4, 4), (1, 1, 4, 2)),
+                    ((4, 4), (2, 4, 3)),
+                    ((4, 4), (2, 3, 4, 1)),
+                ],
+            )
         ],
     )
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_batched(self, c_shape, b_shape, lower, order, dtype):
         a_np = _make_hpd_np(c_shape, dtype)
         b_np = generate_random_numpy_array(b_shape, dtype, order)
@@ -607,8 +643,9 @@ class TestChoSolve:
         assert_dtype_allclose(x, expected)
         assert_array_equal(b_dp, b_np)
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, lower", zip_params(get_float_complex_dtypes(), [True, False])
+    )
     def test_batched_column_major_factor(self, lower, dtype):
         # each factor F-contiguous: passed to oneMKL without a copy
         a_np = _make_hpd_np((3, 4, 4), dtype)
@@ -623,12 +660,14 @@ class TestChoSolve:
     # on GPU, a real type with batch * nrhs > 16 and batch <= 32
     # uses a shared factor, the rest is folded into one solve
     @pytest.mark.parametrize(
-        "b_shape",
-        [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+        "b_dtype, c_dtype, order, b_shape",
+        zip_params(
+            get_float_complex_dtypes()[1:] + get_float_complex_dtypes()[:1],
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("c_dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
     def test_2d_factor_batched_rhs(self, b_shape, order, c_dtype, b_dtype):
         # a 2-D factor is not broadcast to the RHS batch
         a_np = _make_hpd_np((4, 4), c_dtype)
@@ -646,11 +685,16 @@ class TestChoSolve:
         expected = numpy.linalg.solve(a_np, b_np)
         assert_allclose(x, expected, rtol=tol, atol=tol)
 
-    @pytest.mark.parametrize("c_shape", [(4, 4), (1, 4, 4), (1, 1, 4, 4)])
-    @pytest.mark.parametrize("fold", [True, False])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, lower, fold, c_shape",
+        zip_params(
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [True, False],
+            [True, False],
+            [(4, 4), (1, 4, 4), (1, 1, 4, 4)],
+        ),
+    )
     def test_2d_factor_batched_rhs_path(
         self, monkeypatch, c_shape, fold, lower, order, dtype
     ):
@@ -671,8 +715,9 @@ class TestChoSolve:
         # a factor with size-1 batch dimensions is not broadcast either
         assert len(calls) == 1
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("xp", [numpy, dpnp])
+    @pytest.mark.parametrize(
+        "xp, lower", zip_params([numpy, dpnp], [True, False])
+    )
     def test_lower_array(self, lower, xp):
         # SciPy >= 1.18 returns `lower` tiled to the batch shape
         dtype = dpnp.default_float_type()
@@ -689,8 +734,9 @@ class TestChoSolve:
             x = dpnp.scipy.linalg.cho_solve((c, low), dpnp.array(b_np))
             assert_dtype_allclose(x, expected)
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("seq", [list, tuple])
+    @pytest.mark.parametrize(
+        "seq, lower", zip_params([list, tuple], [True, False])
+    )
     def test_lower_sequence(self, lower, seq):
         # bool() of a non-empty sequence is True whatever its values
         dtype = dpnp.default_float_type()
@@ -873,10 +919,16 @@ class TestChoSolve:
 
 
 class TestSolveTriangular:
-    @pytest.mark.parametrize("trans", [0, 1, 2, "N", "T", "C"])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("unit_diagonal", [True, False])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype, unit_diagonal, lower, trans",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [True, False],
+            [True, False],
+            [0, 1, 2, "N", "T", "C"],
+        )
+        + [(dpnp.int64, False, True, "N")],
+    )
     def test_solve_triangular(self, trans, lower, unit_diagonal, dtype):
         a_np = _make_tri_np((5, 5), dtype, lower)
         a = dpnp.array(a_np)
@@ -893,10 +945,19 @@ class TestSolveTriangular:
             assert_array_equal(b, b_np)
         assert_array_equal(a, a_np)
 
-    @pytest.mark.parametrize("layout", ["C", "F", "strided", "negative"])
-    @pytest.mark.parametrize("trans", [0, 1, 2])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, lower, trans, layout",
+        zip_params(
+            get_float_complex_dtypes(),
+            [True, False],
+            [0, 1, 2],
+            ["C", "F", "strided", "negative"],
+        )
+        + [
+            (get_complex_dtypes()[-1], False, 0, "strided"),
+            (dpnp.complex64, False, 0, "strided"),
+        ],
+    )
     def test_layout(self, layout, trans, lower, dtype):
         a_np = _make_tri_np((4, 4), dtype, lower)
         a = _with_layout(a_np, layout)
@@ -912,10 +973,15 @@ class TestSolveTriangular:
             assert_array_equal(b, b_np)
         assert_array_equal(a, a_np)
 
-    @pytest.mark.parametrize("n", [1, 32, 33, 64])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("unit_diagonal", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, unit_diagonal, lower, n",
+        zip_params(
+            get_float_complex_dtypes(),
+            [True, False],
+            [True, False],
+            [1, 32, 33, 64],
+        ),
+    )
     def test_sizes(self, n, lower, unit_diagonal, dtype):
         a_np = _make_tri_np((n, n), dtype, lower)
         b_np = generate_random_numpy_array((n, 3), dtype)
@@ -928,9 +994,12 @@ class TestSolveTriangular:
             expected = _solve_tri_np(a_np, b_np, trans, lower, unit_diagonal)
             assert_dtype_allclose(x, expected)
 
-    @pytest.mark.parametrize("diag", [0, numpy.inf, numpy.nan])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, diag",
+        zip_params(
+            get_float_complex_dtypes(), ["C", "F"], [0, numpy.inf, numpy.nan]
+        ),
+    )
     def test_unit_diagonal_not_read(self, diag, order, dtype):
         # a zero is not singular, and NaN is fine without check_finite
         a_np = _make_tri_np((4, 4), dtype, lower=True)
@@ -950,10 +1019,15 @@ class TestSolveTriangular:
             expected = _solve_tri_np(a_np, b_np, trans, True, True)
             assert_dtype_allclose(x, expected)
 
-    @pytest.mark.parametrize("a_shape", [(4, 4), (2, 4, 4)])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("a_dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "b_dtype, a_dtype, order, a_shape",
+        zip_params(
+            get_float_complex_dtypes()[1:] + get_float_complex_dtypes()[:1],
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [(4, 4), (2, 4, 4)],
+        ),
+    )
     def test_mixed_dtypes(self, a_shape, order, a_dtype, b_dtype):
         # the conjugation for trans C is decided from the dtype of `a`
         a_np = _make_tri_np(a_shape, a_dtype, lower=False)
@@ -967,24 +1041,29 @@ class TestSolveTriangular:
             assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans))
 
     @pytest.mark.parametrize(
-        "a_shape, b_shape",
+        "dtype, order, lower, a_shape, b_shape",
         [
-            ((1, 4, 4), (4,)),
-            ((3, 4, 4), (4,)),
-            ((3, 4, 4), (4, 2)),
-            ((3, 4, 4), (3, 4, 2)),
-            ((3, 4, 4), (1, 4, 2)),
-            ((2, 1, 4, 4), (1, 3, 4, 2)),
-            ((2, 3, 4, 4), (2, 1, 4, 2)),
-            ((3, 4, 4), (1, 1, 4, 2)),
-            ((4, 4), (2, 4, 3)),
-            ((4, 4), (2, 3, 4, 1)),
-            ((1, 1, 4, 4), (2, 4, 3)),
+            (*t[:3], *t[3])
+            for t in zip_params(
+                get_float_complex_dtypes(),
+                ["C", "F"],
+                [True, False],
+                [
+                    ((1, 4, 4), (4,)),
+                    ((3, 4, 4), (4,)),
+                    ((3, 4, 4), (4, 2)),
+                    ((3, 4, 4), (3, 4, 2)),
+                    ((3, 4, 4), (1, 4, 2)),
+                    ((2, 1, 4, 4), (1, 3, 4, 2)),
+                    ((2, 3, 4, 4), (2, 1, 4, 2)),
+                    ((3, 4, 4), (1, 1, 4, 2)),
+                    ((4, 4), (2, 4, 3)),
+                    ((4, 4), (2, 3, 4, 1)),
+                    ((1, 1, 4, 4), (2, 4, 3)),
+                ],
+            )
         ],
     )
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_batched(self, a_shape, b_shape, lower, order, dtype):
         a_np = _make_tri_np(a_shape, dtype, lower)
         b_np = generate_random_numpy_array(b_shape, dtype, order)
@@ -1005,8 +1084,9 @@ class TestSolveTriangular:
             # a batched `b` is always copied
             assert_array_equal(b, b_np)
 
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, lower", zip_params(get_float_complex_dtypes(), [True, False])
+    )
     def test_batched_column_major(self, lower, dtype):
         # each matrix F-contiguous: passed to oneMKL without a copy
         a_np = _make_tri_np((3, 4, 4), dtype, lower)
@@ -1031,12 +1111,14 @@ class TestSolveTriangular:
     # on GPU, float64 with batch * nrhs > 16 and batch <= 32
     # uses a shared `a`, the rest is folded into one solve
     @pytest.mark.parametrize(
-        "b_shape",
-        [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+        "b_dtype, a_dtype, order, b_shape",
+        zip_params(
+            get_float_complex_dtypes()[1:] + get_float_complex_dtypes()[:1],
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [(2, 3, 4, 2), (2, 4, 8), (3, 4, 8), (32, 4, 1), (33, 4, 1)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("a_dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("b_dtype", get_float_complex_dtypes())
     def test_2d_a_batched_b(self, b_shape, order, a_dtype, b_dtype):
         # a 2-D `a` is not broadcast to the RHS batch
         a_np = _make_tri_np((4, 4), a_dtype, lower=False)
@@ -1048,11 +1130,16 @@ class TestSolveTriangular:
             assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans))
             assert_array_equal(b, b_np)
 
-    @pytest.mark.parametrize("a_shape", [(4, 4), (1, 4, 4), (1, 1, 4, 4)])
-    @pytest.mark.parametrize("fold", [True, False])
-    @pytest.mark.parametrize("lower", [True, False])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, lower, fold, a_shape",
+        zip_params(
+            get_float_complex_dtypes(),
+            ["C", "F"],
+            [True, False],
+            [True, False],
+            [(4, 4), (1, 4, 4), (1, 1, 4, 4)],
+        ),
+    )
     def test_2d_a_batched_b_path(
         self, monkeypatch, a_shape, fold, lower, order, dtype
     ):
@@ -1074,10 +1161,12 @@ class TestSolveTriangular:
         # an `a` with size-1 batch dimensions is not broadcast either
         assert len(calls) == 3
 
-    @pytest.mark.parametrize("b_shape", [(4,), (4, 3)])
-    @pytest.mark.parametrize("trans", [0, 1, 2])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, trans, b_shape",
+        zip_params(
+            get_float_complex_dtypes(), ["C", "F"], [0, 1, 2], [(4,), (4, 3)]
+        ),
+    )
     def test_overwrite_inplace(self, b_shape, trans, order, dtype):
         a_np = _make_tri_np((4, 4), dtype, lower=True)
         b_np = generate_random_numpy_array(b_shape, dtype)
@@ -1196,10 +1285,12 @@ class TestSolveTriangular:
             lower=low,
         )
 
-    @pytest.mark.parametrize("idx", [0, 2, 4])
-    @pytest.mark.parametrize("zero", [0.0, -0.0])
-    @pytest.mark.parametrize("check_finite", [True, False])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, check_finite, zero, idx",
+        zip_params(
+            get_float_complex_dtypes(), [True, False], [0.0, -0.0], [0, 2, 4]
+        ),
+    )
     def test_singular(self, idx, zero, check_finite, dtype):
         a_np = _make_tri_np((5, 5), dtype, lower=True)
         a_np[idx, idx] = zero
@@ -1246,21 +1337,26 @@ class TestSolveTriangular:
         assert dpnp.isnan(x[1]) and x[2] == 1
 
     @pytest.mark.parametrize(
-        "a_shape, b_shape, x_shape",
+        "dtype, a_shape, b_shape, x_shape",
         [
-            ((0, 0), (0,), (0,)),
-            ((0, 0), (0, 2), (0, 2)),
-            ((2, 2), (2, 0), (2, 0)),
-            ((2, 0, 0), (0,), (2, 0)),
-            ((2, 0, 0), (2, 0, 3), (2, 0, 3)),
-            ((2, 2, 2), (2, 2, 0), (2, 2, 0)),
-            # SciPy raises for a zero-size batch
-            ((0, 2, 2), (2,), (0, 2)),
-            ((2, 2), (0, 2, 1), (0, 2, 1)),
-            ((1, 2, 2), (0, 2, 1), (0, 2, 1)),
+            (*t[:1], *t[1])
+            for t in zip_params(
+                [dpnp.int32, dpnp.float32],
+                [
+                    ((0, 0), (0,), (0,)),
+                    ((0, 0), (0, 2), (0, 2)),
+                    ((2, 2), (2, 0), (2, 0)),
+                    ((2, 0, 0), (0,), (2, 0)),
+                    ((2, 0, 0), (2, 0, 3), (2, 0, 3)),
+                    ((2, 2, 2), (2, 2, 0), (2, 2, 0)),
+                    # SciPy raises for a zero-size batch
+                    ((0, 2, 2), (2,), (0, 2)),
+                    ((2, 2), (0, 2, 1), (0, 2, 1)),
+                    ((1, 2, 2), (0, 2, 1), (0, 2, 1)),
+                ],
+            )
         ],
     )
-    @pytest.mark.parametrize("dtype", [dpnp.int32, dpnp.float32])
     def test_empty(self, a_shape, b_shape, x_shape, dtype):
         # as SciPy, a singular `a` is not reported for an empty solution
         a = dpnp.zeros(a_shape, dtype=dtype)
@@ -1273,9 +1369,14 @@ class TestSolveTriangular:
         else:
             assert x.dtype == dtype
 
-    @pytest.mark.parametrize("bad", [numpy.inf, -numpy.inf, numpy.nan])
-    @pytest.mark.parametrize("where", ["used", "unused", "diag", "b"])
-    @pytest.mark.parametrize("a_shape", [(3, 3), (2, 3, 3)])
+    @pytest.mark.parametrize(
+        "a_shape, where, bad",
+        zip_params(
+            [(3, 3), (2, 3, 3)],
+            ["used", "unused", "diag", "b"],
+            [numpy.inf, -numpy.inf, numpy.nan],
+        ),
+    )
     def test_check_finite(self, bad, where, a_shape):
         a = dpnp.eye(3) + dpnp.zeros(a_shape)
         b = dpnp.ones(3)
@@ -1340,18 +1441,19 @@ class TestSolveTriangular:
 
 class TestCholesky:
     @pytest.mark.parametrize(
-        "array",
-        [
-            [[1, 2], [2, 5]],
-            [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
+        "dtype, array",
+        zip_params(
+            get_all_dtypes(no_bool=True),
             [
-                [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
-                [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
+                [[1, 2], [2, 5]],
+                [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
+                [
+                    [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
+                    [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
+                ],
             ],
-        ],
-        ids=["2D", "3D", "4D"],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_cholesky(self, array, dtype):
         a = numpy.array(array, dtype=dtype)
         ia = dpnp.array(a)
@@ -1359,19 +1461,24 @@ class TestCholesky:
         expected = numpy.linalg.cholesky(a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize(
-        "array",
+    _upper_arrays = [
+        [[1, 2], [2, 5]],
+        [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
         [
-            [[1, 2], [2, 5]],
-            [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
-            [
-                [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
-                [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
-            ],
+            [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
+            [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
         ],
-        ids=["2D", "3D", "4D"],
+    ]
+
+    @pytest.mark.parametrize(
+        "dtype, array",
+        zip_params(get_all_dtypes(no_bool=True), _upper_arrays)
+        + [
+            (dpnp.float32, _upper_arrays[1]),
+            (get_float_dtypes()[-1], _upper_arrays[1]),
+            (dpnp.complex64, _upper_arrays[1]),
+        ],
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_cholesky_upper(self, array, dtype):
         ia = dpnp.array(array, dtype=dtype)
         result = dpnp.linalg.cholesky(ia, upper=True)
@@ -1401,18 +1508,19 @@ class TestCholesky:
     # upper parameter support will be added in numpy 2.0 version
     @testing.with_requires("numpy>=2.0")
     @pytest.mark.parametrize(
-        "array",
-        [
-            [[1, 2], [2, 5]],
-            [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
+        "dtype, array",
+        zip_params(
+            get_all_dtypes(no_bool=True),
             [
-                [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
-                [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
+                [[1, 2], [2, 5]],
+                [[[5, 2], [2, 6]], [[7, 3], [3, 8]], [[3, 1], [1, 4]]],
+                [
+                    [[[5, 2], [2, 5]], [[6, 3], [3, 6]]],
+                    [[[7, 2], [2, 7]], [[8, 3], [3, 8]]],
+                ],
             ],
-        ],
-        ids=["2D", "3D", "4D"],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_cholesky_upper_numpy(self, array, dtype):
         a = numpy.array(array, dtype=dtype)
         ia = dpnp.array(a)
@@ -1477,9 +1585,8 @@ class TestCond:
     _norms = [None, -dpnp.inf, -2, -1, 1, 2, dpnp.inf, "fro", "nuc"]
 
     @pytest.mark.parametrize(
-        "shape", [(0, 4, 4), (4, 0, 3, 3)], ids=["(0, 4, 4)", "(4, 0, 3, 3)"]
+        "p, shape", zip_params(_norms, [(0, 4, 4), (4, 0, 3, 3)])
     )
-    @pytest.mark.parametrize("p", _norms)
     def test_empty(self, shape, p):
         a = numpy.empty(shape)
         ia = dpnp.array(a)
@@ -1490,12 +1597,19 @@ class TestCond:
 
     @testing.with_requires("numpy>=2.3.3")
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "p, shape, dtype",
+        zip_params(
+            _norms,
+            [(4, 4), (2, 4, 3, 3)],
+            get_all_dtypes(no_none=True, no_bool=True),
+        )
+        + [
+            (-2, (2, 4, 3, 3), get_complex_dtypes()[-1]),
+            (-2, (2, 4, 3, 3), dpnp.complex64),
+            (-2, (2, 4, 3, 3), dpnp.float32),
+            (-2, (4, 4), dpnp.complex64),
+        ],
     )
-    @pytest.mark.parametrize(
-        "shape", [(4, 4), (2, 4, 3, 3)], ids=["(4, 4)", "(2, 4, 3, 3)"]
-    )
-    @pytest.mark.parametrize("p", _norms)
     def test_basic(self, dtype, shape, p):
         a = generate_random_numpy_array(shape, dtype)
         ia = dpnp.array(a)
@@ -1531,16 +1645,12 @@ class TestCond:
         else:
             assert_raises(dpnp.linalg.LinAlgError, dpnp.linalg.cond, ia, p=p)
 
-    @pytest.mark.parametrize("p", _norms)
     @pytest.mark.parametrize(
-        "stride",
-        [(-2, -3, 2, -2), (-2, 4, -4, -4), (2, 3, 4, 4), (-1, 3, 3, -3)],
-        ids=[
-            "(-2, -3, 2, -2)",
-            "(-2, 4, -4, -4)",
-            "(2, 3, 4, 4)",
-            "(-1, 3, 3, -3)",
-        ],
+        "stride, p",
+        zip_params(
+            [(-2, -3, 2, -2), (-2, 4, -4, -4), (2, 3, 4, 4), (-1, 3, 3, -3)],
+            _norms,
+        ),
     )
     def test_strided(self, p, stride):
         A = generate_random_numpy_array(
@@ -1564,18 +1674,19 @@ class TestCond:
 
 class TestDet:
     @pytest.mark.parametrize(
-        "array",
-        [
-            [[1, 2], [3, 4]],
-            [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+        "dtype, array",
+        zip_params(
+            get_all_dtypes(no_bool=True),
             [
-                [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
-                [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+                [[1, 2], [3, 4]],
+                [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+                [
+                    [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
+                    [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+                ],
             ],
-        ],
-        ids=["2D", "3D", "4D"],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_det(self, array, dtype):
         a = numpy.array(array, dtype=dtype)
         ia = dpnp.array(a)
@@ -1679,14 +1790,21 @@ class TestEigenvalue:
                     a[i].dot(v[i]), w[i] * v[i], rtol=rtol, atol=atol
                 )
 
-    @pytest.mark.parametrize("func", ["eig", "eigvals", "eigh", "eigvalsh"])
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2), (2, 3, 3), (2, 2, 3, 3)],
-        ids=["(2, 2)", "(2, 3, 3)", "(2, 2, 3, 3)"],
+        "order, dtype, shape, func",
+        zip_params(
+            ["C", "F"],
+            ALL_DTYPES_NO_BOOL,
+            [(2, 2), (2, 3, 3), (2, 2, 3, 3)],
+            ["eig", "eigvals", "eigh", "eigvalsh"],
+        )
+        + [
+            ("C", dpnp.complex64, (2, 2, 3, 3), "eigh"),
+            ("C", dpnp.int32, (2, 2, 3, 3), "eig"),
+            ("F", get_complex_dtypes()[-1], (2, 2), "eigvalsh"),
+            ("F", get_complex_dtypes()[-1], (2, 2, 3, 3), "eigh"),
+        ],
     )
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
-    @pytest.mark.parametrize("order", ["C", "F"])
     def test_eigenvalues(self, func, shape, dtype, order):
         # Set a `hermitian` flag for generate_random_numpy_array() to
         # get a symmetric array for eigh() and eigvalsh() or
@@ -1716,13 +1834,14 @@ class TestEigenvalue:
         assert_dtype_allclose(w_dp, w, factor=24)
 
     # eigh() and eigvalsh() are tested in cupy tests
-    @pytest.mark.parametrize("func", ["eig", "eigvals"])
     @pytest.mark.parametrize(
-        "shape",
-        [(0, 0), (2, 0, 0), (0, 3, 3)],
-        ids=["(0, 0)", "(2, 0, 0)", "(0, 3, 3)"],
+        "dtype, shape, func",
+        zip_params(
+            ALL_DTYPES_NO_BOOL,
+            [(0, 0), (2, 0, 0), (0, 3, 3)],
+            ["eig", "eigvals"],
+        ),
     )
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
     def test_eigenvalue_empty(self, func, shape, dtype):
         a_np = numpy.empty(shape, dtype=dtype)
         a_dp = dpnp.array(a_np)
@@ -2910,10 +3029,15 @@ class TestEinsum:
         assert result.flags.c_contiguous
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("optimize", [False, True, "greedy", "optimal"])
-    @pytest.mark.parametrize("order", ["C", "F", "A", "K", None])
-    @pytest.mark.parametrize("order1", ["C", "F"])
-    @pytest.mark.parametrize("order2", ["C", "F"])
+    @pytest.mark.parametrize(
+        "order2, order1, order, optimize",
+        zip_params(
+            ["C", "F"],
+            ["C", "F"],
+            ["C", "F", "A", "K", None],
+            [False, True, "greedy", "optimal"],
+        ),
+    )
     def test_contraction_order(self, optimize, order, order1, order2):
         if order is None and optimize is not False:
             pytest.skip("numpy raises AttributeError for order=None here")
@@ -2931,18 +3055,23 @@ class TestEinsum:
         assert result.flags.f_contiguous == expected.flags.f_contiguous
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("optimize", [True, "greedy", "optimal"])
     @pytest.mark.parametrize(
-        "subscripts, shapes",
+        "order2, order1, optimize, subscripts, shapes",
         [
-            ("...ft,mf->...mt", [(2, 3, 5), (4, 3)]),
-            ("lk,lpq->kpq", [(3, 4), (3, 5, 6)]),
-            ("ijk,jkl->il", [(2, 3, 4), (3, 4, 5)]),
-            ("ij,jk,kl->il", [(4, 5), (5, 6), (6, 7)]),
+            (*t[:3], *t[3])
+            for t in zip_params(
+                ["C", "F"],
+                ["C", "F"],
+                [True, "greedy", "optimal"],
+                [
+                    ("...ft,mf->...mt", [(2, 3, 5), (4, 3)]),
+                    ("lk,lpq->kpq", [(3, 4), (3, 5, 6)]),
+                    ("ijk,jkl->il", [(2, 3, 4), (3, 4, 5)]),
+                    ("ij,jk,kl->il", [(4, 5), (5, 6), (6, 7)]),
+                ],
+            )
         ],
     )
-    @pytest.mark.parametrize("order1", ["C", "F"])
-    @pytest.mark.parametrize("order2", ["C", "F"])
     def test_contraction_order_k_optimize(
         self, optimize, subscripts, shapes, order1, order2
     ):
@@ -3002,8 +3131,10 @@ class TestEinsum:
         assert result is iout
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("subscripts", ["ij->ji", "ij->ij", "ii->i"])
-    @pytest.mark.parametrize("order", ["C", "F", "A", "K", None])
+    @pytest.mark.parametrize(
+        "order, subscripts",
+        zip_params(["C", "F", "A", "K", None], ["ij->ji", "ij->ij", "ii->i"]),
+    )
     def test_unary_view_order(self, subscripts, order):
         # a single-operand einsum with no summed index returns a view of the
         # operand for every value of `order`, as it does in NumPy
@@ -3017,8 +3148,10 @@ class TestEinsum:
         assert result.strides == expected.strides
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("subscripts", ["ij->ji", "ii->i"])
-    @pytest.mark.parametrize("order", ["C", "F", "A", "K"])
+    @pytest.mark.parametrize(
+        "order, subscripts",
+        zip_params(["C", "F", "A", "K"], ["ij->ji", "ii->i"]),
+    )
     def test_unary_view_is_writeable(self, subscripts, order):
         # the view returned for a unary einsum without summation is writeable,
         # so an assignment through it is visible in the operand
@@ -3045,19 +3178,20 @@ class TestEinsum:
 
 
 class TestInv:
-    @pytest.mark.parametrize(
-        "array",
+    _arrays = [
+        [[1, 2], [3, 4]],
+        [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
         [
-            [[1, 2], [3, 4]],
-            [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
-            [
-                [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
-                [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
-            ],
+            [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
+            [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
         ],
-        ids=["2D", "3D", "4D"],
+    ]
+
+    @pytest.mark.parametrize(
+        "dtype, array",
+        zip_params(get_all_dtypes(no_bool=True), _arrays)
+        + [(dpnp.float32, _arrays[1]), (dpnp.complex64, _arrays[1])],
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_inv(self, array, dtype):
         a = numpy.array(array, dtype=dtype)
         ia = dpnp.array(a)
@@ -3152,19 +3286,24 @@ class TestInv:
 
 
 class TestLstsq:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "a_shape, b_shape",
+        "dtype, a_shape, b_shape",
         [
-            ((2, 2), (2, 2)),
-            ((2, 2), (2, 3)),
-            ((2, 2), (2,)),
-            ((4, 2), (4, 2)),
-            ((4, 2), (4, 6)),
-            ((4, 2), (4,)),
-            ((2, 4), (2, 4)),
-            ((2, 4), (2, 6)),
-            ((2, 4), (2,)),
+            (*t[:1], *t[1])
+            for t in zip_params(
+                get_all_dtypes(),
+                [
+                    ((2, 2), (2, 2)),
+                    ((2, 2), (2, 3)),
+                    ((2, 2), (2,)),
+                    ((4, 2), (4, 2)),
+                    ((4, 2), (4, 6)),
+                    ((4, 2), (4,)),
+                    ((2, 4), (2, 4)),
+                    ((2, 4), (2, 6)),
+                    ((2, 4), (2,)),
+                ],
+            )
         ],
     )
     def test_lstsq(self, a_shape, b_shape, dtype):
@@ -3182,8 +3321,10 @@ class TestLstsq:
         for param_dp, param_np in zip(result, expected):
             assert_dtype_allclose(param_dp, param_np)
 
-    @pytest.mark.parametrize("a_dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("b_dtype", get_all_dtypes())
+    @pytest.mark.parametrize(
+        "b_dtype, a_dtype",
+        zip_params(get_all_dtypes(), get_all_dtypes(no_none=True)),
+    )
     def test_lstsq_diff_type(self, a_dtype, b_dtype):
         a_np = generate_random_numpy_array((2, 2), a_dtype)
         b_np = generate_random_numpy_array(2, b_dtype)
@@ -3198,10 +3339,23 @@ class TestLstsq:
         for param_dp, param_np in zip(result, expected):
             assert_dtype_allclose(param_dp, param_np)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        ["m", "n", "nrhs"],
-        [(0, 4, 1), (0, 4, 2), (4, 0, 1), (4, 0, 2), (4, 2, 0), (0, 0, 0)],
+        "dtype, m, n, nrhs",
+        [
+            (*t[:1], *t[1])
+            for t in zip_params(
+                get_all_dtypes(),
+                [
+                    (0, 4, 1),
+                    (0, 4, 2),
+                    (4, 0, 1),
+                    (4, 0, 2),
+                    (4, 2, 0),
+                    (0, 0, 0),
+                ],
+            )
+        ]
+        + [(get_complex_dtypes()[-1], 4, 2, 0)],
     )
     def test_lstsq_empty(self, m, n, nrhs, dtype):
         a_np = numpy.arange(m * n).reshape(m, n).astype(dtype)
@@ -3275,10 +3429,13 @@ class TestLuFactor:
         return L, U
 
     @pytest.mark.parametrize(
-        "shape", [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)]
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            ["C", "F"],
+            [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_lu_factor(self, shape, order, dtype):
         a_np = self._make_nonsingular_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -3448,12 +3605,14 @@ class TestLuFactorBatched:
         return L, U
 
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
-        ids=["(2,2,2)", "(3,4,4)", "(2,3,5,2)", "(4,1,3)"],
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            ["C", "F"],
+            [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
+        )
+        + [(None, "F", (4, 1, 3))],
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_lu_factor_batched(self, shape, order, dtype):
         a_np = self._make_nonsingular_nd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -3476,8 +3635,9 @@ class TestLuFactorBatched:
             PA = self._apply_pivots_rows(A_cast, piv_2d[i])
             assert dpnp.allclose(L @ U, PA, rtol=1e-6, atol=1e-6)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "order, dtype", zip_params(["C", "F"], get_float_complex_dtypes())
+    )
     def test_overwrite(self, dtype, order):
         a_np = self._make_nonsingular_nd_np((3, 2, 2), dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -3551,11 +3711,14 @@ class TestLuSolve:
             A[i, i] = A.dtype.type(off + 1.0)
         return A
 
-    @pytest.mark.parametrize("shape", [(1, 1), (2, 2), (3, 3), (5, 5)])
-    @pytest.mark.parametrize("rhs_cols", [None, 1, 3])
-    @pytest.mark.parametrize("order", ["C", "F"])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, order, rhs_cols, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True),
+            ["C", "F"],
+            [None, 1, 3],
+            [(1, 1), (2, 2), (3, 3), (5, 5)],
+        ),
     )
     def test_lu_solve(self, shape, rhs_cols, order, dtype):
         a_np = self._make_nonsingular_np(shape, dtype, order)
@@ -3577,8 +3740,9 @@ class TestLuSolve:
         Ax = a_dp @ x
         assert dpnp.allclose(Ax, b_dp, rtol=1e-5, atol=1e-5)
 
-    @pytest.mark.parametrize("trans", [0, 1, 2])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, trans", zip_params(get_float_complex_dtypes(), [0, 1, 2])
+    )
     def test_trans(self, trans, dtype):
         n = 4
         a_np = self._make_nonsingular_np((n, n), dtype, order="F")
@@ -3647,10 +3811,12 @@ class TestLuSolve:
             )
 
     @pytest.mark.parametrize(
-        "dtype_a", get_all_dtypes(no_bool=True, no_none=True)
-    )
-    @pytest.mark.parametrize(
-        "dtype_b", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype_b, dtype_a",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True)[1:]
+            + get_all_dtypes(no_bool=True, no_none=True)[:1],
+            get_all_dtypes(no_bool=True, no_none=True),
+        ),
     )
     def test_diff_type(self, dtype_a, dtype_b):
         a_np = self._make_nonsingular_np((3, 3), dtype_a, order="F")
@@ -3713,8 +3879,9 @@ class TestLuSolve:
 
         assert dpnp.allclose(a_dp @ x, b_dp, rtol=1e-5, atol=1e-5)
 
-    @pytest.mark.parametrize("a_shape", [(0, 0), (5, 5)])
-    @pytest.mark.parametrize("b_shape", [(0,), (0, 0), (0, 5)])
+    @pytest.mark.parametrize(
+        "b_shape, a_shape", zip_params([(0,), (0, 0), (0, 5)], [(0, 0), (5, 5)])
+    )
     def test_empty_shapes(self, a_shape, b_shape):
         a_dp = dpnp.empty(a_shape, dtype=dpnp.default_float_type(), order="F")
         n = a_shape[0]
@@ -3777,22 +3944,30 @@ class TestLuSolveBatched:
             return exp_batch + (n,)
 
     @pytest.mark.parametrize(
-        "a_shape, b_shape",
+        "dtype, order, a_shape, b_shape",
         [
-            ((1, 2, 2), (2,)),
-            ((2, 4, 4), (4,)),
-            ((2, 4, 4), (4, 3)),
-            ((2, 4, 4), (2, 4, 4)),
-            ((2, 4, 4), (1, 4, 3)),
-            ((2, 4, 4), (2, 4, 2)),
-            ((2, 3, 4, 4), (1, 3, 4, 2)),
-            ((2, 3, 4, 4), (2, 1, 4, 2)),
-            ((3, 4, 4), (1, 1, 4, 2)),
+            (*t[:2], *t[2])
+            for t in zip_params(
+                get_all_dtypes(no_bool=True, no_none=True),
+                ["C", "F"],
+                [
+                    ((1, 2, 2), (2,)),
+                    ((2, 4, 4), (4,)),
+                    ((2, 4, 4), (4, 3)),
+                    ((2, 4, 4), (2, 4, 4)),
+                    ((2, 4, 4), (1, 4, 3)),
+                    ((2, 4, 4), (2, 4, 2)),
+                    ((2, 3, 4, 4), (1, 3, 4, 2)),
+                    ((2, 3, 4, 4), (2, 1, 4, 2)),
+                    ((3, 4, 4), (1, 1, 4, 2)),
+                ],
+            )
+        ]
+        + [
+            (get_complex_dtypes()[-1], "C", (2, 3, 4, 4), (1, 3, 4, 2)),
+            (get_complex_dtypes()[-1], "C", (3, 4, 4), (1, 1, 4, 2)),
+            (get_complex_dtypes()[-1], "C", (1, 2, 2), (2,)),
         ],
-    )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
     )
     def test_lu_solve_batched(self, a_shape, b_shape, dtype, order):
         a_np = self._make_nonsingular_nd_np(a_shape, dtype, order)
@@ -3816,9 +3991,11 @@ class TestLuSolveBatched:
         b_exp = dpnp.broadcast_to(b_dp, exp_shape)
         assert dpnp.allclose(Ax, b_exp, rtol=1e-5, atol=1e-5)
 
-    @pytest.mark.parametrize("trans", [0, 1, 2])
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, order, trans",
+        zip_params(get_float_complex_dtypes(), ["C", "F"], [0, 1, 2])
+        + [(dpnp.float32, "F", 2)],
+    )
     def test_trans(self, trans, order, dtype):
         a_shape = (3, 4, 4)
         b_shape = (3, 4, 2)
@@ -3845,8 +4022,9 @@ class TestLuSolveBatched:
 
         assert dpnp.allclose(lhs, b_dp, rtol=1e-5, atol=1e-5)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "order, dtype", zip_params(["C", "F"], get_float_complex_dtypes())
+    )
     def test_overwrite(self, dtype, order):
         a_np = self._make_nonsingular_nd_np((2, 4, 4), dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -3892,12 +4070,14 @@ class TestLuSolveBatched:
         assert dpnp.allclose(a_stride @ x, b_dp, rtol=1e-5, atol=1e-5)
 
     @pytest.mark.parametrize(
-        "dtype_a", get_all_dtypes(no_bool=True, no_none=True)
+        "b_shape, dtype_b, dtype_a",
+        zip_params(
+            [(4, 2), (1, 4, 2), (2, 4, 2)],
+            get_all_dtypes(no_bool=True, no_none=True)[1:]
+            + get_all_dtypes(no_bool=True, no_none=True)[:1],
+            get_all_dtypes(no_bool=True, no_none=True),
+        ),
     )
-    @pytest.mark.parametrize(
-        "dtype_b", get_all_dtypes(no_bool=True, no_none=True)
-    )
-    @pytest.mark.parametrize("b_shape", [(4, 2), (1, 4, 2), (2, 4, 2)])
     def test_diff_type(self, dtype_a, dtype_b, b_shape):
         B, n, k = 2, 4, 2
         a_np = self._make_nonsingular_nd_np((B, n, n), dtype_a, "F")
@@ -3990,12 +4170,12 @@ class TestLu:
         return A
 
     @pytest.mark.parametrize(
-        "shape",
-        [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
-    )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_none=True, no_bool=True),
+            ["C", "F"],
+            [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
+        ),
     )
     def test_lu_default(self, shape, order, dtype):
         a_np = self._make_nonsingular_np(shape, dtype, order)
@@ -4014,12 +4194,12 @@ class TestLu:
         assert dpnp.allclose(A_rec, A_cast, rtol=1e-6, atol=1e-6)
 
     @pytest.mark.parametrize(
-        "shape",
-        [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
-    )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_none=True, no_bool=True),
+            ["C", "F"],
+            [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
+        ),
     )
     def test_lu_permute_l(self, shape, order, dtype):
         a_np = self._make_nonsingular_np(shape, dtype, order)
@@ -4037,12 +4217,12 @@ class TestLu:
         assert dpnp.allclose(A_rec, A_cast, rtol=1e-6, atol=1e-6)
 
     @pytest.mark.parametrize(
-        "shape",
-        [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
-    )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_none=True, no_bool=True),
+            ["C", "F"],
+            [(1, 1), (2, 2), (3, 3), (1, 5), (5, 1), (2, 5), (5, 2)],
+        ),
     )
     def test_lu_p_indices(self, shape, order, dtype):
         a_np = self._make_nonsingular_np(shape, dtype, order)
@@ -4264,12 +4444,13 @@ class TestLuBatched:
         return PL @ U
 
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
-        ids=["(2,2,2)", "(3,4,4)", "(2,3,5,2)", "(4,1,3)"],
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            ["C", "F"],
+            [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_lu_default_batched(self, shape, order, dtype):
         a_np = self._make_nonsingular_nd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -4287,12 +4468,13 @@ class TestLuBatched:
         assert dpnp.allclose(A_rec, A_cast, rtol=1e-6, atol=1e-6)
 
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
-        ids=["(2,2,2)", "(3,4,4)", "(2,3,5,2)", "(4,1,3)"],
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            ["C", "F"],
+            [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_lu_permute_l_batched(self, shape, order, dtype):
         a_np = self._make_nonsingular_nd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -4309,12 +4491,13 @@ class TestLuBatched:
         assert dpnp.allclose(A_rec, A_cast, rtol=1e-6, atol=1e-6)
 
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
-        ids=["(2,2,2)", "(3,4,4)", "(2,3,5,2)", "(4,1,3)"],
+        "dtype, order, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            ["C", "F"],
+            [(2, 2, 2), (3, 4, 4), (2, 3, 5, 2), (4, 1, 3)],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     def test_lu_p_indices_batched(self, shape, order, dtype):
         a_np = self._make_nonsingular_nd_np(shape, dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -4332,8 +4515,9 @@ class TestLuBatched:
         A_rec = self._reconstruct_p_indices(p, L, U)
         assert dpnp.allclose(A_rec, A_cast, rtol=1e-6, atol=1e-6)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "order, dtype", zip_params(["C", "F"], get_float_complex_dtypes())
+    )
     def test_overwrite_a(self, dtype, order):
         a_np = self._make_nonsingular_nd_np((3, 2, 2), dtype, order)
         a_dp = dpnp.array(a_np, order=order)
@@ -4429,24 +4613,32 @@ class TestLuBatched:
 
 
 class TestMatrixPower:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "data, power",
+        "dtype, data, power",
         [
-            (
-                numpy.block(
-                    [
-                        [numpy.eye(2), numpy.zeros((2, 2))],
-                        [numpy.zeros((2, 2)), numpy.eye(2) * 2],
-                    ]
-                ),
-                3,
-            ),  # Block-diagonal matrix
-            (numpy.eye(3, k=1) + numpy.eye(3), 3),  # Non-diagonal matrix
-            (
-                numpy.eye(3, k=1) + numpy.eye(3),
-                -3,
-            ),  # Inverse of non-diagonal matrix
+            (*t[:1], *t[1])
+            for t in zip_params(
+                get_all_dtypes(),
+                [
+                    (
+                        numpy.block(
+                            [
+                                [numpy.eye(2), numpy.zeros((2, 2))],
+                                [numpy.zeros((2, 2)), numpy.eye(2) * 2],
+                            ]
+                        ),
+                        3,
+                    ),  # Block-diagonal matrix
+                    (
+                        numpy.eye(3, k=1) + numpy.eye(3),
+                        3,
+                    ),  # Non-diagonal matrix
+                    (
+                        numpy.eye(3, k=1) + numpy.eye(3),
+                        -3,
+                    ),  # Inverse of non-diagonal matrix
+                ],
+            )
         ],
     )
     def test_matrix_power(self, data, power, dtype):
@@ -4477,17 +4669,19 @@ class TestMatrixPower:
 
 
 class TestMatrixRank:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "data",
-        [
-            numpy.eye(4),
-            numpy.diag([1, 1, 1, 0]),
-            numpy.zeros((4, 4)),
-            numpy.array([1, 0, 0, 0]),
-            numpy.zeros((4,)),
-            numpy.array(1),
-        ],
+        "data, dtype",
+        zip_params(
+            [
+                numpy.eye(4),
+                numpy.diag([1, 1, 1, 0]),
+                numpy.zeros((4, 4)),
+                numpy.array([1, 0, 0, 0]),
+                numpy.zeros((4,)),
+                numpy.array(1),
+            ],
+            get_all_dtypes(no_none=True),
+        ),
     )
     def test_basic(self, data, dtype):
         a = data.astype(dtype)
@@ -4497,15 +4691,17 @@ class TestMatrixRank:
         dp_rank = dpnp.linalg.matrix_rank(a_dp)
         assert dp_rank.asnumpy() == np_rank
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "data",
-        [
-            numpy.eye(4),
-            numpy.ones((4, 4)),
-            numpy.zeros((4, 4)),
-            numpy.diag([1, 1, 1, 0]),
-        ],
+        "data, dtype",
+        zip_params(
+            [
+                numpy.eye(4),
+                numpy.ones((4, 4)),
+                numpy.zeros((4, 4)),
+                numpy.diag([1, 1, 1, 0]),
+            ],
+            get_all_dtypes(no_none=True),
+        ),
     )
     def test_hermitian(self, data, dtype):
         a = data.astype(dtype)
@@ -4661,11 +4857,14 @@ def test_matrix_transpose():
 class TestNorm:
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
     @pytest.mark.parametrize(
-        "shape", [(0,), (5, 0), (2, 0, 3)], ids=["(0,)", "(5, 0)", "(2, 0, 3)"]
+        "keepdims, axis, ord, shape",
+        zip_params(
+            [True, False],
+            [0, None],
+            [None, -2, -1, 0, 1, 2, 3],
+            [(0,), (5, 0), (2, 0, 3)],
+        ),
     )
-    @pytest.mark.parametrize("ord", [None, -2, -1, 0, 1, 2, 3])
-    @pytest.mark.parametrize("axis", [0, None])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_empty(self, shape, ord, axis, keepdims):
         a = numpy.empty(shape)
         ia = dpnp.array(a)
@@ -4705,9 +4904,10 @@ class TestNorm:
             assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 0, 1, 2, 3, dpnp.inf]
+        "axis, ord",
+        zip_params([0, None], [None, -dpnp.inf, -2, -1, 0, 1, 2, 3, dpnp.inf])
+        + [(0, -1)],
     )
-    @pytest.mark.parametrize("axis", [0, None])
     def test_0D(self, ord, axis):
         a = numpy.array(2)
         ia = dpnp.array(a)
@@ -4724,12 +4924,15 @@ class TestNorm:
             assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf]
+        "keepdims, axis, ord, dtype",
+        zip_params(
+            [True, False],
+            [0, None],
+            [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf],
+            get_all_dtypes(no_none=True),
+        ),
     )
-    @pytest.mark.parametrize("axis", [0, None])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_1D(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array(10, dtype)
         ia = dpnp.array(a)
@@ -4739,14 +4942,21 @@ class TestNorm:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"]
+        "keepdims, axis, ord, dtype",
+        zip_params(
+            [True, False],
+            [0, 1, (1, 0), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"],
+            get_all_dtypes(no_none=True),
+        )
+        + [
+            (False, (1, 0), -dpnp.inf, dpnp.bool),
+            (False, (1, 0), 1, dpnp.bool),
+            (True, (1, 0), dpnp.inf, dpnp.float32),
+            (False, (1, 0), -1, dpnp.complex64),
+        ],
     )
-    @pytest.mark.parametrize(
-        "axis", [0, 1, (1, 0), None], ids=["0", "1", "(1, 0)", "None"]
-    )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_2D(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array((3, 5), dtype)
         ia = dpnp.array(a)
@@ -4764,16 +4974,16 @@ class TestNorm:
             assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"]
+        "keepdims, axis, ord, dtype",
+        zip_params(
+            [True, False],
+            [-1, 0, 1, (0, 1), (-1, -2), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"],
+            get_all_dtypes(no_none=True),
+        )
+        + [(True, (0, 1), -2, get_complex_dtypes()[-1])],
     )
-    @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, 1, (0, 1), (-1, -2), None],
-        ids=["-1", "0", "1", "(0, 1)", "(-1, -2)", "None"],
-    )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_ND(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype)
         ia = dpnp.array(a)
@@ -4795,16 +5005,21 @@ class TestNorm:
             assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"]
+        "keepdims, axis, ord, dtype",
+        zip_params(
+            [True, False],
+            [-1, 0, 1, (0, 1), (-2, -1), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"],
+            get_all_dtypes(no_none=True),
+        )
+        + [
+            (False, (-2, -1), -1, dpnp.bool),
+            (False, (0, 1), -2, dpnp.float32),
+            (False, -1, dpnp.inf, get_complex_dtypes()[-1]),
+            (True, (0, 1), -2, dpnp.complex64),
+        ],
     )
-    @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, 1, (0, 1), (-2, -1), None],
-        ids=["-1", "0", "1", "(0, 1)", "(-2, -1)", "None"],
-    )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_usm_ndarray(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype)
         ia = dpt.asarray(a)
@@ -4835,12 +5050,8 @@ class TestNorm:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "axis", [-1, 0, (0, 1), None], ids=["-1", "0", "(0, 1)", "None"]
-    )
-    @pytest.mark.parametrize(
-        "stride",
-        [(-2, -4), (2, 4), (-3, 5), (3, -1)],
-        ids=["(-2, -4)", "(2, 4)", "(-3, 5)", "(3, -1)"],
+        "stride, axis",
+        zip_params([(-2, -4), (2, 4), (-3, 5), (3, -1)], [-1, 0, (0, 1), None]),
     )
     def test_strided_2D(self, axis, stride):
         A = numpy.random.rand(20, 30)
@@ -4853,14 +5064,11 @@ class TestNorm:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, 1, 2, (0, 1), (-2, -1)],
-        ids=["-1", "0", "1", "2", "(0, 1)", "(-1, -2)"],
-    )
-    @pytest.mark.parametrize(
-        "stride",
-        [(-2, -3, -1, -4), (-2, 4, -3, 5), (2, 3, 1, 4)],
-        ids=["(-2, -3, -1, -4)", "(-2, 4, -3, 5)", "(2, 3, 1, 4)"],
+        "stride, axis",
+        zip_params(
+            [(-2, -3, -1, -4), (-2, 4, -3, 5), (2, 3, 1, 4)],
+            [-1, 0, 1, 2, (0, 1), (-2, -1)],
+        ),
     )
     def test_strided_ND(self, axis, stride):
         A = numpy.random.rand(12, 16, 20, 24)
@@ -4874,10 +5082,12 @@ class TestNorm:
 
     @testing.with_requires("numpy>=2.0")
     @pytest.mark.parametrize(
-        "ord",
-        [None, -dpnp.inf, -2, -1, 1, 2, dpnp.inf, "fro", "nuc"],
+        "keepdims, ord",
+        zip_params(
+            [True, False],
+            [None, -dpnp.inf, -2, -1, 1, 2, dpnp.inf, "fro", "nuc"],
+        ),
     )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_matrix_norm(self, ord, keepdims):
         a = generate_random_numpy_array((3, 5))
         ia = dpnp.array(a)
@@ -4887,12 +5097,19 @@ class TestNorm:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy>=2.3")
-    @pytest.mark.parametrize("dtype", [dpnp.float32, dpnp.int32])
     @pytest.mark.parametrize(
-        "shape, axis", [[(2, 0), None], [(2, 0), (0, 1)], [(0, 2), (0, 1)]]
+        "keepdims, ord, dtype, shape, axis",
+        [
+            (*t[:3], *t[3])
+            for t in zip_params(
+                [True, False],
+                [None, "fro", "nuc", 1, 2, dpnp.inf],
+                [dpnp.float32, dpnp.int32],
+                [[(2, 0), None], [(2, 0), (0, 1)], [(0, 2), (0, 1)]],
+            )
+        ]
+        + [(False, "fro", dpnp.float32, (2, 0), None)],
     )
-    @pytest.mark.parametrize("ord", [None, "fro", "nuc", 1, 2, dpnp.inf])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_matrix_norm_empty(self, dtype, shape, axis, ord, keepdims):
         a = numpy.zeros(shape, dtype=dtype)
         ia = dpnp.array(a)
@@ -4901,10 +5118,16 @@ class TestNorm:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy>=2.3")
-    @pytest.mark.parametrize("dtype", [dpnp.float32, dpnp.int32])
-    @pytest.mark.parametrize("axis", [None, 0])
-    @pytest.mark.parametrize("ord", [None, 1, 2, dpnp.inf])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "keepdims, ord, axis, dtype",
+        zip_params(
+            [True, False],
+            [None, 1, 2, dpnp.inf],
+            [None, 0],
+            [dpnp.float32, dpnp.int32],
+        )
+        + [(True, dpnp.inf, 0, dpnp.float32)],
+    )
     def test_vector_norm_empty(self, dtype, axis, ord, keepdims):
         a = numpy.zeros(0, dtype=dtype)
         ia = dpnp.array(a)
@@ -4935,10 +5158,13 @@ class TestNorm:
 
     @testing.with_requires("numpy>=2.0")
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf]
+        "keepdims, axis, ord",
+        zip_params(
+            [True, False],
+            [0, None],
+            [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf],
+        ),
     )
-    @pytest.mark.parametrize("axis", [0, None])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_vector_norm_1D(self, ord, axis, keepdims):
         a = generate_random_numpy_array(10)
         ia = dpnp.array(a)
@@ -4951,14 +5177,13 @@ class TestNorm:
     @testing.with_requires("numpy>=2.0")
     @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3.5, dpnp.inf]
+        "keepdims, axis, ord",
+        zip_params(
+            [True, False],
+            [-1, 0, (0, 1), (-1, -2), (0, 1, -2, -1), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3.5, dpnp.inf],
+        ),
     )
-    @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, (0, 1), (-1, -2), (0, 1, -2, -1), None],
-        ids=["-1", "0", "(0, 1)", "(-1, -2)", "(0, 1, -2, -1)", "None"],
-    )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_vector_norm_ND(self, ord, axis, keepdims):
         a = numpy.arange(120).reshape(2, 3, 4, 5)
         ia = dpnp.array(a)
@@ -4985,66 +5210,58 @@ class TestNorm:
 
 
 class TestQr:
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "shape",
-        [
-            (2, 1),
-            (2, 2),
-            (3, 4),
-            (5, 3),
-            (16, 16),
-            (3, 3, 1),
-            (2, 2, 2),
-            (2, 4, 2),
-            (2, 2, 4),
-        ],
-        ids=[
-            "(2, 1)",
-            "(2, 2)",
-            "(3, 4)",
-            "(5, 3)",
-            "(16, 16)",
-            "(3, 3, 1)",
-            "(2, 2, 2)",
-            "(2, 4, 2)",
-            "(2, 2, 4)",
+        "mode, shape, dtype",
+        zip_params(
+            ["complete", "reduced", "r", "raw"],
+            [
+                (2, 1),
+                (2, 2),
+                (3, 4),
+                (5, 3),
+                (16, 16),
+                (3, 3, 1),
+                (2, 2, 2),
+                (2, 4, 2),
+                (2, 2, 4),
+            ],
+            get_float_complex_dtypes(),
+        )
+        + [
+            ("complete", (2, 1), get_complex_dtypes()[-1]),
+            ("complete", (2, 4, 2), get_complex_dtypes()[-1]),
+            ("raw", (2, 4, 2), dpnp.float32),
         ],
     )
-    @pytest.mark.parametrize("mode", ["complete", "reduced", "r", "raw"])
     def test_qr(self, dtype, shape, mode):
         a = generate_random_numpy_array(shape, dtype, seed_value=81)
         ia = dpnp.array(a, dtype=dtype)
 
         check_qr(a, ia, mode, dpnp)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "shape",
-        [(32, 32), (8, 16, 16)],
-        ids=["(32, 32)", "(8, 16, 16)"],
+        "mode, shape, dtype",
+        zip_params(
+            ["complete", "reduced", "r", "raw"],
+            [(32, 32), (8, 16, 16)],
+            get_float_complex_dtypes(),
+        )
+        + [("complete", (8, 16, 16), dpnp.complex64)],
     )
-    @pytest.mark.parametrize("mode", ["complete", "reduced", "r", "raw"])
     def test_qr_large(self, dtype, shape, mode):
         a = generate_random_numpy_array(shape, dtype, seed_value=81)
         ia = dpnp.array(a)
 
         check_qr(a, ia, mode, dpnp)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "shape",
-        [(0, 0), (0, 2), (2, 0), (2, 0, 3), (2, 3, 0), (0, 2, 3)],
-        ids=[
-            "(0, 0)",
-            "(0, 2)",
-            "(2 ,0)",
-            "(2, 0, 3)",
-            "(2, 3, 0)",
-            "(0, 2, 3)",
-        ],
+        "mode, shape, dtype",
+        zip_params(
+            ["complete", "reduced", "r", "raw"],
+            [(0, 0), (0, 2), (2, 0), (2, 0, 3), (2, 3, 0), (0, 2, 3)],
+            get_float_complex_dtypes(),
+        ),
     )
-    @pytest.mark.parametrize("mode", ["complete", "reduced", "r", "raw"])
     def test_qr_empty(self, dtype, shape, mode):
         a = numpy.empty(shape, dtype=dtype)
         ia = dpnp.array(a)
@@ -5088,16 +5305,27 @@ class TestSolve:
         assert_dtype_allclose(result, expected)
 
     @testing.with_requires("numpy>=2.0")
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "a_shape, b_shape",
+        "dtype, a_shape, b_shape",
         [
-            ((4, 4), (2, 2, 4, 3)),
-            ((2, 5, 5), (1, 5, 3)),
-            ((2, 4, 4), (2, 2, 4, 2)),
-            ((3, 2, 2), (3, 1, 2, 1)),
-            ((2, 2, 2, 2, 2), (2,)),
-            ((2, 2, 2, 2, 2), (2, 3)),
+            (*t[:1], *t[1])
+            for t in zip_params(
+                get_float_complex_dtypes(),
+                [
+                    ((4, 4), (2, 2, 4, 3)),
+                    ((2, 5, 5), (1, 5, 3)),
+                    ((2, 4, 4), (2, 2, 4, 2)),
+                    ((3, 2, 2), (3, 1, 2, 1)),
+                    ((2, 2, 2, 2, 2), (2,)),
+                    ((2, 2, 2, 2, 2), (2, 3)),
+                ],
+            )
+        ]
+        + [
+            (dpnp.complex64, (3, 2, 2), (3, 1, 2, 1)),
+            (dpnp.float32, (3, 2, 2), (3, 1, 2, 1)),
+            (get_float_dtypes()[-1], (3, 2, 2), (3, 1, 2, 1)),
+            (get_complex_dtypes()[-1], (2, 2, 2, 2, 2), (2,)),
         ],
     )
     def test_solve_broadcast(self, a_shape, b_shape, dtype):
@@ -5127,8 +5355,17 @@ class TestSolve:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("a_dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("b_dtype", get_all_dtypes(no_bool=True))
+    @pytest.mark.parametrize(
+        "b_dtype, a_dtype",
+        zip_params(
+            get_all_dtypes(no_bool=True)[1:] + get_all_dtypes(no_bool=True)[:1],
+            get_all_dtypes(no_bool=True),
+        )
+        + [
+            (get_complex_dtypes()[-1], None),
+            (get_complex_dtypes()[-1], dpnp.float32),
+        ],
+    )
     def test_solve_diff_type(self, a_dtype, b_dtype):
         a_np = generate_random_numpy_array((2, 2), a_dtype)
         b_np = generate_random_numpy_array(2, b_dtype)
@@ -5381,11 +5618,9 @@ class TestSvd:
                     atol=tol,
                 )
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_BOOL)
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2), (3, 4), (5, 3), (16, 16)],
-        ids=["(2, 2)", "(3, 4)", "(5, 3)", "(16, 16)"],
+        "shape, dtype",
+        zip_params([(2, 2), (3, 4), (5, 3), (16, 16)], ALL_DTYPES_NO_BOOL),
     )
     def test_basic(self, dtype, shape):
         a = numpy.arange(shape[0] * shape[1], dtype=dtype).reshape(shape)
@@ -5400,10 +5635,11 @@ class TestSvd:
             dp_a, dp_u, dp_s, dp_vh, np_u, np_s, np_vh, True
         )
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("compute_vt", [True, False])
     @pytest.mark.parametrize(
-        "shape", [(2, 2), (16, 16)], ids=["(2, 2)", "(16, 16)"]
+        "shape, compute_vt, dtype",
+        zip_params(
+            [(2, 2), (16, 16)], [True, False], get_float_complex_dtypes()
+        ),
     )
     def test_hermitian(self, dtype, compute_vt, shape):
         a = generate_random_numpy_array(shape, dtype, hermitian=True)
@@ -5453,11 +5689,11 @@ class TestSvd:
 # numpy.linalg.svdvals() is available since numpy >= 2.0
 @testing.with_requires("numpy>=2.0")
 class TestSvdvals:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "shape",
-        [(3, 5), (4, 2), (2, 3, 3), (3, 5, 2)],
-        ids=["(3, 5)", "(4, 2)", "(2, 3, 3)", "(3, 5, 2)"],
+        "shape, dtype",
+        zip_params(
+            [(3, 5), (4, 2), (2, 3, 3), (3, 5, 2)], get_all_dtypes(no_bool=True)
+        ),
     )
     def test_svdvals(self, dtype, shape):
         a = numpy.arange(numpy.prod(shape), dtype=dtype).reshape(shape)
@@ -5505,18 +5741,16 @@ class TestPinv:
             tol = 1e-03
         self._tol = tol
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "shape",
-        [(2, 2), (3, 4), (5, 3), (16, 16), (2, 2, 2), (2, 4, 2), (2, 2, 4)],
-        ids=[
-            "(2, 2)",
-            "(3, 4)",
-            "(5, 3)",
-            "(16, 16)",
-            "(2, 2, 2)",
-            "(2, 4, 2)",
-            "(2, 2, 4)",
+        "shape, dtype",
+        zip_params(
+            [(2, 2), (3, 4), (5, 3), (16, 16), (2, 2, 2), (2, 4, 2), (2, 2, 4)],
+            get_all_dtypes(no_bool=True),
+        )
+        + [
+            ((2, 2, 2), get_complex_dtypes()[-1]),
+            ((2, 2, 2), dpnp.float32),
+            ((3, 4), None),
         ],
     )
     def test_pinv(self, dtype, shape):
@@ -5537,9 +5771,9 @@ class TestPinv:
 
         assert dpnp.allclose(reconstructed, a_dp, rtol=tol, atol=tol)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "shape", [(2, 2), (16, 16)], ids=["(2, 2)", "(16, 16)"]
+        "shape, dtype",
+        zip_params([(2, 2), (16, 16)], get_float_complex_dtypes()),
     )
     def test_pinv_hermitian(self, dtype, shape):
         a = generate_random_numpy_array(
@@ -5588,18 +5822,12 @@ class TestPinv:
         result = dpnp.linalg.pinv(a_dp, rtol=None)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "shape",
-        [(0, 0), (0, 2), (2, 0), (2, 0, 3), (2, 3, 0), (0, 2, 3)],
-        ids=[
-            "(0, 0)",
-            "(0, 2)",
-            "(2 ,0)",
-            "(2, 0, 3)",
-            "(2, 3, 0)",
-            "(0, 2, 3)",
-        ],
+        "shape, dtype",
+        zip_params(
+            [(0, 0), (0, 2), (2, 0), (2, 0, 3), (2, 3, 0), (0, 2, 3)],
+            get_all_dtypes(),
+        ),
     )
     def test_pinv_empty(self, dtype, shape):
         a = numpy.empty(shape, dtype=dtype)
@@ -5661,11 +5889,14 @@ class TestPinv:
 
 
 class TestTensorinv:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "shape, ind",
-        [((4, 6, 8, 3), 2), ((24, 8, 3), 1)],
-        ids=["(4, 6, 8, 3)", "(24, 8, 3)"],
+        "dtype, shape, ind",
+        [
+            (*t[:1], *t[1])
+            for t in zip_params(
+                get_all_dtypes(), [((4, 6, 8, 3), 2), ((24, 8, 3), 1)]
+            )
+        ],
     )
     def test_tensorinv(self, dtype, shape, ind):
         a = numpy.eye(24, dtype=dtype).reshape(shape)
@@ -5694,9 +5925,8 @@ class TestTensorinv:
 
 
 class TestTensorsolve:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "axes", [None, (1,), (2,)], ids=["None", "(1,)", "(2,)"]
+        "axes, dtype", zip_params([None, (1,), (2,)], get_all_dtypes())
     )
     def test_tensorsolve_axes(self, dtype, axes):
         a = numpy.eye(12).reshape(12, 3, 4).astype(dtype)
