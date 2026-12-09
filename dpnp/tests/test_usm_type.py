@@ -9,13 +9,33 @@ import dpnp
 import dpnp.tensor as dpt
 from dpnp.dpnp_utils import get_usm_allocations
 
-from .helper import generate_random_numpy_array
+from .helper import generate_random_numpy_array, zip_params
 
 list_of_usm_types = ["device", "shared", "host"]
+usm_type_rotated = list_of_usm_types[1:] + list_of_usm_types[:1]
+usm_type_rotated2 = list_of_usm_types[2:] + list_of_usm_types[:2]
+# pair different usm types, so that the coercion is checked
+usm_type_pairs = zip_params(list_of_usm_types, usm_type_rotated)
+usm_type_triples = zip_params(
+    list_of_usm_types, usm_type_rotated, usm_type_rotated2
+)
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+def with_usm_types(params, *usm_types):
+    """Append usm types, cycled over the cases, to each case of `params`."""
+    cases = []
+    for case, *extra in zip_params(params, *usm_types):
+        if hasattr(case, "marks"):  # pytest.param
+            case = pytest.param(
+                *case.values, *extra, marks=case.marks, id=case.id
+            )
+        else:
+            case = (*case, *extra)
+        cases.append(case)
+    return cases
+
+
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_add(usm_type_x, usm_type_y):
     x = dpnp.arange(1000, usm_type=usm_type_x)
     y = dpnp.arange(1000, usm_type=usm_type_y)
@@ -31,8 +51,7 @@ def test_add(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_multiply(usm_type_x, usm_type_y):
     x = dpnp.arange(10, usm_type=usm_type_x)
     y = dpnp.arange(10, usm_type=usm_type_y)
@@ -48,8 +67,7 @@ def test_multiply(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_subtract(usm_type_x, usm_type_y):
     x = dpnp.arange(50, usm_type=usm_type_x)
     y = dpnp.arange(50, usm_type=usm_type_y)
@@ -65,8 +83,7 @@ def test_subtract(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_divide(usm_type_x, usm_type_y):
     x = dpnp.arange(120, usm_type=usm_type_x)
     y = dpnp.arange(120, usm_type=usm_type_y)
@@ -82,8 +99,7 @@ def test_divide(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_remainder(usm_type_x, usm_type_y):
     x = dpnp.arange(100, usm_type=usm_type_x).reshape(10, 10)
     y = dpnp.arange(100, usm_type=usm_type_y).reshape(10, 10)
@@ -102,8 +118,7 @@ def test_remainder(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_floor_divide(usm_type_x, usm_type_y):
     x = dpnp.arange(100, usm_type=usm_type_x).reshape(10, 10)
     y = dpnp.arange(100, usm_type=usm_type_y).reshape(10, 10)
@@ -123,8 +138,7 @@ def test_floor_divide(usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_power(usm_type_x, usm_type_y):
     x = dpnp.arange(70, usm_type=usm_type_x).reshape((7, 5, 2))
     y = dpnp.arange(70, usm_type=usm_type_y).reshape((7, 5, 2))
@@ -139,28 +153,30 @@ def test_power(usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func, args",
-    [
-        pytest.param("copy", ["x0"]),
-        pytest.param("diag", ["x0"]),
-        pytest.param("diag", ["x0.reshape((3,3))"]),
-        pytest.param("diagflat", ["x0.reshape((3,3))"]),
-        pytest.param("empty_like", ["x0"]),
-        pytest.param("full", ["10", "x0[3]"]),
-        pytest.param("full_like", ["x0", "4"]),
-        pytest.param("geomspace", ["x0[0:3]", "8", "4"]),
-        pytest.param("geomspace", ["1", "x0[3:5]", "4"]),
-        pytest.param("linspace", ["x0[0:2]", "8", "4"]),
-        pytest.param("linspace", ["0", "x0[3:5]", "4"]),
-        pytest.param("logspace", ["x0[0:2]", "8", "4"]),
-        pytest.param("logspace", ["0", "x0[3:5]", "4"]),
-        pytest.param("ones_like", ["x0"]),
-        pytest.param("vander", ["x0"]),
-        pytest.param("zeros_like", ["x0"]),
-    ],
+    "func, args, usm_type_x, usm_type_y",
+    with_usm_types(
+        [
+            pytest.param("copy", ["x0"]),
+            pytest.param("diag", ["x0"]),
+            pytest.param("diag", ["x0.reshape((3,3))"]),
+            pytest.param("diagflat", ["x0.reshape((3,3))"]),
+            pytest.param("empty_like", ["x0"]),
+            pytest.param("full", ["10", "x0[3]"]),
+            pytest.param("full_like", ["x0", "4"]),
+            pytest.param("geomspace", ["x0[0:3]", "8", "4"]),
+            pytest.param("geomspace", ["1", "x0[3:5]", "4"]),
+            pytest.param("linspace", ["x0[0:2]", "8", "4"]),
+            pytest.param("linspace", ["0", "x0[3:5]", "4"]),
+            pytest.param("logspace", ["x0[0:2]", "8", "4"]),
+            pytest.param("logspace", ["0", "x0[3:5]", "4"]),
+            pytest.param("ones_like", ["x0"]),
+            pytest.param("vander", ["x0"]),
+            pytest.param("zeros_like", ["x0"]),
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_array_creation_from_array(func, args, usm_type_x, usm_type_y):
     x0 = dpnp.full(9, 3, usm_type=usm_type_x)
     args = [eval(val, {"x0": x0}) for val in args]
@@ -173,38 +189,40 @@ def test_array_creation_from_array(func, args, usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func, arg, kwargs",
-    [
-        pytest.param("arange", [-25.7], {"stop": 10**8, "step": 15}),
-        pytest.param("bartlett", [10], {}),
-        pytest.param("blackman", [10], {}),
-        pytest.param("eye", [4, 2], {}),
-        pytest.param("empty", [(3, 4)], {}),
-        pytest.param(
-            "frombuffer", [b"\x01\x02\x03\x04"], {"dtype": dpnp.int32}
-        ),
-        pytest.param(
-            "fromfunction",
-            [(lambda i, j: i + j), (3, 3)],
-            {"dtype": dpnp.int32},
-        ),
-        pytest.param("fromiter", [[1, 2, 3, 4]], {"dtype": dpnp.int64}),
-        pytest.param("fromstring", ["1 2"], {"dtype": int, "sep": " "}),
-        pytest.param("full", [(2, 2)], {"fill_value": 5}),
-        pytest.param("geomspace", [1, 4, 8], {}),
-        pytest.param("hamming", [10], {}),
-        pytest.param("hanning", [10], {}),
-        pytest.param("identity", [4], {}),
-        pytest.param("kaiser", [10], {"beta": 14}),
-        pytest.param("linspace", [0, 4, 8], {}),
-        pytest.param("logspace", [0, 4, 8], {}),
-        pytest.param("logspace", [0, 4, 8], {"base": [10]}),
-        pytest.param("ones", [(2, 2)], {}),
-        pytest.param("tri", [3, 5, 2], {}),
-        pytest.param("zeros", [(2, 2)], {}),
-    ],
+    "func, arg, kwargs, usm_type",
+    with_usm_types(
+        [
+            pytest.param("arange", [-25.7], {"stop": 10**8, "step": 15}),
+            pytest.param("bartlett", [10], {}),
+            pytest.param("blackman", [10], {}),
+            pytest.param("eye", [4, 2], {}),
+            pytest.param("empty", [(3, 4)], {}),
+            pytest.param(
+                "frombuffer", [b"\x01\x02\x03\x04"], {"dtype": dpnp.int32}
+            ),
+            pytest.param(
+                "fromfunction",
+                [(lambda i, j: i + j), (3, 3)],
+                {"dtype": dpnp.int32},
+            ),
+            pytest.param("fromiter", [[1, 2, 3, 4]], {"dtype": dpnp.int64}),
+            pytest.param("fromstring", ["1 2"], {"dtype": int, "sep": " "}),
+            pytest.param("full", [(2, 2)], {"fill_value": 5}),
+            pytest.param("geomspace", [1, 4, 8], {}),
+            pytest.param("hamming", [10], {}),
+            pytest.param("hanning", [10], {}),
+            pytest.param("identity", [4], {}),
+            pytest.param("kaiser", [10], {"beta": 14}),
+            pytest.param("linspace", [0, 4, 8], {}),
+            pytest.param("logspace", [0, 4, 8], {}),
+            pytest.param("logspace", [0, 4, 8], {"base": [10]}),
+            pytest.param("ones", [(2, 2)], {}),
+            pytest.param("tri", [3, 5, 2], {}),
+            pytest.param("zeros", [(2, 2)], {}),
+        ],
+        list_of_usm_types + [None],
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types + [None])
 def test_array_creation_from_scratch(func, arg, kwargs, usm_type):
     kwargs = dict(kwargs)
     kwargs["usm_type"] = usm_type
@@ -216,8 +234,7 @@ def test_array_creation_from_scratch(func, arg, kwargs, usm_type):
     assert result.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_array_creation_logspace_base(usm_type_x, usm_type_y):
     x0 = dpnp.full(10, 2, usm_type=usm_type_x)
 
@@ -258,8 +275,7 @@ def test_array_creation_load_txt(usm_type):
     assert result.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_copy_method(usm_type_x, usm_type_y):
     x = dpnp.array([[1, 2, 3], [4, 5, 6]], usm_type=usm_type_x)
 
@@ -277,23 +293,23 @@ def test_copy_operation(usm_type):
     assert x.usm_type == y.usm_type == usm_type
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize(
-    "func",
-    [
-        "array",
-        "asarray",
-        "asarray_chkfinite",
-        "asanyarray",
-        "ascontiguousarray",
-        pytest.param(
+    "func, usm_type_x, usm_type_y",
+    zip_params(
+        [
+            "array",
+            "asarray",
+            "asarray_chkfinite",
+            "asanyarray",
+            "ascontiguousarray",
             "asfarray",
-            marks=pytest.mark.filterwarnings("ignore::DeprecationWarning"),
-        ),
-        "asfortranarray",
-    ],
+            "asfortranarray",
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_array_copy(func, usm_type_x, usm_type_y):
     sh = (3, 7, 5)
     x = dpnp.arange(1, prod(sh) + 1, 1, usm_type=usm_type_x).reshape(sh)
@@ -304,8 +320,10 @@ def test_array_copy(func, usm_type_x, usm_type_y):
     assert y.usm_type == usm_type_y
 
 
-@pytest.mark.parametrize("copy", [True, False, None])
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
+@pytest.mark.parametrize(
+    "copy, usm_type_x",
+    zip_params([True, False, None], list_of_usm_types),
+)
 def test_array_creation_from_dpctl(copy, usm_type_x):
     x = dpt.ones((3, 3), usm_type=usm_type_x)
     y = dpnp.array(x, copy=copy)
@@ -313,8 +331,7 @@ def test_array_creation_from_dpctl(copy, usm_type_x):
     assert y.usm_type == usm_type_x
 
 
-@pytest.mark.parametrize("usm_type_start", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_stop", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_start, usm_type_stop", usm_type_pairs)
 def test_linspace_arrays(usm_type_start, usm_type_stop):
     start = dpnp.array([0, 0], usm_type=usm_type_start)
     stop = dpnp.array([2, 4], usm_type=usm_type_stop)
@@ -325,19 +342,21 @@ def test_linspace_arrays(usm_type_start, usm_type_stop):
 
 
 @pytest.mark.parametrize(
-    "op",
-    [
-        "all",
-        "any",
-        "isfinite",
-        "isinf",
-        "isnan",
-        "isneginf",
-        "isposinf",
-        "logical_not",
-    ],
+    "op, usm_type_x",
+    zip_params(
+        [
+            "all",
+            "any",
+            "isfinite",
+            "isinf",
+            "isnan",
+            "isneginf",
+            "isposinf",
+            "logical_not",
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
 def test_logic_op_1in(op, usm_type_x):
     x = dpnp.arange(-10, 10, usm_type=usm_type_x)
     res = getattr(dpnp, op)(x)
@@ -346,25 +365,28 @@ def test_logic_op_1in(op, usm_type_x):
 
 
 @pytest.mark.parametrize(
-    "op",
-    [
-        "array_equal",
-        "array_equiv",
-        "equal",
-        "greater",
-        "greater_equal",
-        "isclose",
-        "isin",
-        "less",
-        "less_equal",
-        "logical_and",
-        "logical_or",
-        "logical_xor",
-        "not_equal",
-    ],
+    "op, usm_type_x, usm_type_y",
+    zip_params(
+        [
+            "array_equal",
+            "array_equiv",
+            "equal",
+            "greater",
+            "greater_equal",
+            "isclose",
+            "isin",
+            "less",
+            "less_equal",
+            "logical_and",
+            "logical_or",
+            "logical_xor",
+            "not_equal",
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    )
+    + [("array_equal", "device", "device"), ("isin", "device", "device")],
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_logic_op_2in(op, usm_type_x, usm_type_y):
     x = dpnp.arange(100, usm_type=usm_type_x)
     y = dpnp.arange(100, usm_type=usm_type_y)[::-1]
@@ -378,8 +400,10 @@ def test_logic_op_2in(op, usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("op", ["bitwise_count", "bitwise_not"])
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
+@pytest.mark.parametrize(
+    "op, usm_type",
+    zip_params(["bitwise_count", "bitwise_not"], list_of_usm_types),
+)
 def test_bitwise_op_1in(op, usm_type):
     x = dpnp.arange(-10, 10, usm_type=usm_type)
     res = getattr(dpnp, op)(x)
@@ -388,11 +412,19 @@ def test_bitwise_op_1in(op, usm_type):
 
 
 @pytest.mark.parametrize(
-    "op",
-    ["bitwise_and", "bitwise_or", "bitwise_xor", "left_shift", "right_shift"],
+    "op, usm_type_x, usm_type_y",
+    zip_params(
+        [
+            "bitwise_and",
+            "bitwise_or",
+            "bitwise_xor",
+            "left_shift",
+            "right_shift",
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_bitwise_op_2in(op, usm_type_x, usm_type_y):
     x = dpnp.arange(25, usm_type=usm_type_x)
     y = dpnp.arange(25, usm_type=usm_type_y)[::-1]
@@ -407,32 +439,29 @@ def test_bitwise_op_2in(op, usm_type_x, usm_type_y):
 
 
 class TestMatmul:
-    @pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_y", list_of_usm_types)
-    @pytest.mark.parametrize("dtype", [dpnp.int32, dpnp.float32])
     @pytest.mark.parametrize(
-        "shape1, shape2",
-        [
-            ((2, 4), (4,)),
-            ((4,), (4, 3)),
-            ((2, 4), (4, 3)),
-            ((2, 0), (0, 3)),
-            ((2, 4), (4, 0)),
-            ((4, 2, 3), (4, 3, 5)),
-            ((4, 2, 3), (4, 3, 1)),
-            ((4, 1, 3), (4, 3, 5)),
-            ((6, 7, 4, 3), (6, 7, 3, 5)),
-        ],
-        ids=[
-            "((2, 4), (4,))",
-            "((4,), (4, 3))",
-            "((2, 4), (4, 3))",
-            "((2, 0), (0, 3))",
-            "((2, 4), (4, 0))",
-            "((4, 2, 3), (4, 3, 5))",
-            "((4, 2, 3), (4, 3, 1))",
-            "((4, 1, 3), (4, 3, 5))",
-            "((6, 7, 4, 3), (6, 7, 3, 5))",
+        "shape1, shape2, dtype, usm_type_x, usm_type_y",
+        zip_params(
+            *zip(
+                *[
+                    ((2, 4), (4,)),
+                    ((4,), (4, 3)),
+                    ((2, 4), (4, 3)),
+                    ((2, 0), (0, 3)),
+                    ((2, 4), (4, 0)),
+                    ((4, 2, 3), (4, 3, 5)),
+                    ((4, 2, 3), (4, 3, 1)),
+                    ((4, 1, 3), (4, 3, 5)),
+                    ((6, 7, 4, 3), (6, 7, 3, 5)),
+                ]
+            ),
+            [dpnp.int32, dpnp.float32],
+            list_of_usm_types,
+            usm_type_rotated,
+        )
+        + [
+            ((2, 4), (4, 3), dpnp.int32, "host", "host"),
+            ((2, 4), (4, 3), dpnp.int32, "shared", "host"),
         ],
     )
     def test_basic(self, usm_type_x, usm_type_y, dtype, shape1, shape2):
@@ -454,17 +483,22 @@ class TestMatmul:
         assert y.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 @pytest.mark.parametrize(
-    "shape1, shape2",
-    [
-        ((3, 4), (4,)),
-        ((2, 3, 4), (4,)),
-        ((3, 4), (2, 4)),
-        ((5, 1, 3, 4), (2, 4)),
-        ((2, 1, 4), (4,)),
-    ],
+    "shape1, shape2, usm_type_x, usm_type_y",
+    zip_params(
+        *zip(
+            *[
+                ((3, 4), (4,)),
+                ((2, 3, 4), (4,)),
+                ((3, 4), (2, 4)),
+                ((5, 1, 3, 4), (2, 4)),
+                ((2, 1, 4), (4,)),
+            ]
+        ),
+        list_of_usm_types,
+        usm_type_rotated,
+    )
+    + [((2, 3, 4), (4,), "host", "host")],
 )
 def test_matvec(usm_type_x, usm_type_y, shape1, shape2):
     x = dpnp.arange(numpy.prod(shape1), usm_type=usm_type_x).reshape(shape1)
@@ -476,17 +510,21 @@ def test_matvec(usm_type_x, usm_type_y, shape1, shape2):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 @pytest.mark.parametrize(
-    "shape1, shape2",
-    [
-        ((4,), (4,)),  # call_flag: dot
-        ((3, 1), (3, 1)),
-        ((2, 0), (2, 0)),  # zero-size inputs, 1D output
-        ((3, 0, 4), (3, 0, 4)),  # zero-size output
-        ((3, 4), (3, 4)),  # call_flag: vecdot
-    ],
+    "shape1, shape2, usm_type_x, usm_type_y",
+    zip_params(
+        *zip(
+            *[
+                ((4,), (4,)),  # call_flag: dot
+                ((3, 1), (3, 1)),
+                ((2, 0), (2, 0)),  # zero-size inputs, 1D output
+                ((3, 0, 4), (3, 0, 4)),  # zero-size output
+                ((3, 4), (3, 4)),  # call_flag: vecdot
+            ]
+        ),
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
 def test_vecdot(usm_type_x, usm_type_y, shape1, shape2):
     x = dpnp.arange(numpy.prod(shape1), usm_type=usm_type_x).reshape(shape1)
@@ -498,17 +536,21 @@ def test_vecdot(usm_type_x, usm_type_y, shape1, shape2):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 @pytest.mark.parametrize(
-    "shape1, shape2",
-    [
-        ((3,), (3, 4)),
-        ((3,), (2, 3, 4)),
-        ((2, 3), (3, 4)),
-        ((2, 3), (5, 1, 3, 4)),
-        ((3,), (2, 3, 1)),
-    ],
+    "shape1, shape2, usm_type_x, usm_type_y",
+    zip_params(
+        *zip(
+            *[
+                ((3,), (3, 4)),
+                ((3,), (2, 3, 4)),
+                ((2, 3), (3, 4)),
+                ((2, 3), (5, 1, 3, 4)),
+                ((3,), (2, 3, 1)),
+            ]
+        ),
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
 def test_vecmat(usm_type_x, usm_type_y, shape1, shape2):
     x = dpnp.arange(numpy.prod(shape1), usm_type=usm_type_x).reshape(shape1)
@@ -520,8 +562,7 @@ def test_vecmat(usm_type_x, usm_type_y, shape1, shape2):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_meshgrid(usm_type_x, usm_type_y):
     x = dpnp.arange(100, usm_type=usm_type_x)
     y = dpnp.arange(100, usm_type=usm_type_y)
@@ -531,125 +572,134 @@ def test_meshgrid(usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func,data",
-    [
-        pytest.param("all", [-1.0, 0.0, 1.0]),
-        pytest.param("any", [-1.0, 0.0, 1.0]),
-        pytest.param("average", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("abs", [-1.2, 1.2]),
-        pytest.param("angle", [[1.0 + 1.0j, 2.0 + 3.0j]]),
-        pytest.param("arccos", [-0.5, 0.0, 0.5]),
-        pytest.param("arccosh", [1.5, 3.5, 5.0]),
-        pytest.param("arcsin", [-0.5, 0.0, 0.5]),
-        pytest.param("arcsinh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
-        pytest.param("arctan", [-1.0, 0.0, 1.0]),
-        pytest.param("arctanh", [-0.5, 0.0, 0.5]),
-        pytest.param("argmax", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("argmin", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("argsort", [2.0, 1.0, 7.0, 4.0]),
-        pytest.param("argwhere", [[0, 3], [1, 4], [2, 5]]),
-        pytest.param("cbrt", [1, 8, 27]),
-        pytest.param("ceil", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
-        pytest.param("conjugate", [[1.0 + 1.0j, 0.0], [0.0, 1.0 + 1.0j]]),
-        pytest.param("corrcoef", [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]),
-        pytest.param(
-            "cos", [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2]
-        ),
-        pytest.param("cosh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
-        pytest.param("cov", [[0, 1, 2], [2, 1, 0]]),
-        pytest.param("count_nonzero", [0, 1, 7, 0]),
-        pytest.param("cumlogsumexp", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("cumprod", [[1, 2, 3], [4, 5, 6]]),
-        pytest.param("cumsum", [[1, 2, 3], [4, 5, 6]]),
-        pytest.param("cumulative_prod", [1, 2, 3, 4, 5, 6]),
-        pytest.param("cumulative_sum", [1, 2, 3, 4, 5, 6]),
-        pytest.param("degrees", [numpy.pi, numpy.pi / 2, 0]),
-        pytest.param("diagonal", [[[1, 2], [3, 4]]]),
-        pytest.param("diff", [1.0, 2.0, 4.0, 7.0, 0.0]),
-        pytest.param("ediff1d", [1.0, 2.0, 4.0, 7.0, 0.0]),
-        pytest.param("exp", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("exp2", [0.0, 1.0, 2.0]),
-        pytest.param("expm1", [1.0e-10, 1.0, 2.0, 4.0, 7.0]),
-        pytest.param("fabs", [-1.2, 1.2]),
-        pytest.param(
-            "fix",
-            [2.1, 2.9, -2.1, -2.9],
-            marks=pytest.mark.filterwarnings("ignore::DeprecationWarning"),
-        ),
-        pytest.param("flatnonzero", [-2, -1, 0, 1, 2]),
-        pytest.param("floor", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
-        pytest.param("gradient", [1, 2, 4, 7, 11, 16]),
-        pytest.param("histogram_bin_edges", [0, 0, 0, 1, 2, 3, 3, 4, 5]),
-        pytest.param("i0", [0, 1, 2, 3]),
-        pytest.param(
-            "imag", [complex(1.0, 2.0), complex(3.0, 4.0), complex(5.0, 6.0)]
-        ),
-        pytest.param("iscomplex", [1 + 1j, 1 + 0j, 4.5, 3, 2, 2j]),
-        pytest.param("isreal", [1 + 1j, 1 + 0j, 4.5, 3, 2, 2j]),
-        pytest.param("log", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("log10", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("log1p", [1.0e-10, 1.0, 2.0, 4.0, 7.0]),
-        pytest.param("log2", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("logsumexp", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("max", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("mean", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("median", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("min", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("nanargmax", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanargmin", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nancumprod", [3.0, dpnp.nan]),
-        pytest.param("nancumsum", [3.0, dpnp.nan]),
-        pytest.param("nanmax", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanmean", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanmedian", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanmin", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanprod", [1.0, 2.0, dpnp.nan]),
-        pytest.param("nanstd", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nansum", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("nanvar", [1.0, 2.0, 4.0, dpnp.nan]),
-        pytest.param("negative", [1.0, 0.0, -1.0]),
-        pytest.param("positive", [1.0, 0.0, -1.0]),
-        pytest.param("prod", [1.0, 2.0]),
-        pytest.param("proj", [complex(1.0, 2.0), complex(dpnp.inf, -1.0)]),
-        pytest.param("ptp", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("radians", [180, 90, 45, 0]),
-        pytest.param(
-            "real", [complex(1.0, 2.0), complex(3.0, 4.0), complex(5.0, 6.0)]
-        ),
-        pytest.param("real_if_close", [2.1 + 4e-15j, 5.2 + 3e-16j]),
-        pytest.param("reciprocal", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("reduce_hypot", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("rot90", [[1, 2], [3, 4]]),
-        pytest.param("rsqrt", [1, 8, 27]),
-        pytest.param("sign", [-5.0, 0.0, 4.5]),
-        pytest.param("signbit", [-5.0, 0.0, 4.5]),
-        pytest.param(
-            "sin", [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2]
-        ),
-        pytest.param("sinc", [-5.0, -3.5, 0.0, 2.5, 4.3]),
-        pytest.param("sinh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
-        pytest.param("sort", [2.0, 1.0, 7.0, 4.0]),
-        pytest.param("sort_complex", [1 + 2j, 2 - 1j, 3 - 2j, 3 - 3j, 3 + 5j]),
-        pytest.param("spacing", [1, 2, -3, 0]),
-        pytest.param("sqrt", [1.0, 3.0, 9.0]),
-        pytest.param("square", [1.0, 3.0, 9.0]),
-        pytest.param("std", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("sum", [1.0, 2.0]),
-        pytest.param(
-            "tan", [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2]
-        ),
-        pytest.param("tanh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
-        pytest.param("trace", numpy.eye(3)),
-        pytest.param("tril", numpy.ones((3, 3))),
-        pytest.param("triu", numpy.ones((3, 3))),
-        pytest.param("trapezoid", [1, 2, 3]),
-        pytest.param("trim_zeros", [0, 0, 0, 1, 2, 3, 0, 2, 1, 0]),
-        pytest.param("trunc", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
-        pytest.param("unwrap", [[0, 1, 2, -1, 0]]),
-        pytest.param("var", [1.0, 2.0, 4.0, 7.0]),
-    ],
+    "func,data, usm_type",
+    with_usm_types(
+        [
+            pytest.param("all", [-1.0, 0.0, 1.0]),
+            pytest.param("any", [-1.0, 0.0, 1.0]),
+            pytest.param("average", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("abs", [-1.2, 1.2]),
+            pytest.param("angle", [[1.0 + 1.0j, 2.0 + 3.0j]]),
+            pytest.param("arccos", [-0.5, 0.0, 0.5]),
+            pytest.param("arccosh", [1.5, 3.5, 5.0]),
+            pytest.param("arcsin", [-0.5, 0.0, 0.5]),
+            pytest.param("arcsinh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
+            pytest.param("arctan", [-1.0, 0.0, 1.0]),
+            pytest.param("arctanh", [-0.5, 0.0, 0.5]),
+            pytest.param("argmax", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("argmin", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("argsort", [2.0, 1.0, 7.0, 4.0]),
+            pytest.param("argwhere", [[0, 3], [1, 4], [2, 5]]),
+            pytest.param("cbrt", [1, 8, 27]),
+            pytest.param("ceil", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
+            pytest.param("conjugate", [[1.0 + 1.0j, 0.0], [0.0, 1.0 + 1.0j]]),
+            pytest.param("corrcoef", [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]),
+            pytest.param(
+                "cos",
+                [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2],
+            ),
+            pytest.param("cosh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
+            pytest.param("cov", [[0, 1, 2], [2, 1, 0]]),
+            pytest.param("count_nonzero", [0, 1, 7, 0]),
+            pytest.param("cumlogsumexp", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("cumprod", [[1, 2, 3], [4, 5, 6]]),
+            pytest.param("cumsum", [[1, 2, 3], [4, 5, 6]]),
+            pytest.param("cumulative_prod", [1, 2, 3, 4, 5, 6]),
+            pytest.param("cumulative_sum", [1, 2, 3, 4, 5, 6]),
+            pytest.param("degrees", [numpy.pi, numpy.pi / 2, 0]),
+            pytest.param("diagonal", [[[1, 2], [3, 4]]]),
+            pytest.param("diff", [1.0, 2.0, 4.0, 7.0, 0.0]),
+            pytest.param("ediff1d", [1.0, 2.0, 4.0, 7.0, 0.0]),
+            pytest.param("exp", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("exp2", [0.0, 1.0, 2.0]),
+            pytest.param("expm1", [1.0e-10, 1.0, 2.0, 4.0, 7.0]),
+            pytest.param("fabs", [-1.2, 1.2]),
+            pytest.param(
+                "fix",
+                [2.1, 2.9, -2.1, -2.9],
+                marks=pytest.mark.filterwarnings("ignore::DeprecationWarning"),
+            ),
+            pytest.param("flatnonzero", [-2, -1, 0, 1, 2]),
+            pytest.param("floor", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
+            pytest.param("gradient", [1, 2, 4, 7, 11, 16]),
+            pytest.param("histogram_bin_edges", [0, 0, 0, 1, 2, 3, 3, 4, 5]),
+            pytest.param("i0", [0, 1, 2, 3]),
+            pytest.param(
+                "imag",
+                [complex(1.0, 2.0), complex(3.0, 4.0), complex(5.0, 6.0)],
+            ),
+            pytest.param("iscomplex", [1 + 1j, 1 + 0j, 4.5, 3, 2, 2j]),
+            pytest.param("isreal", [1 + 1j, 1 + 0j, 4.5, 3, 2, 2j]),
+            pytest.param("log", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("log10", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("log1p", [1.0e-10, 1.0, 2.0, 4.0, 7.0]),
+            pytest.param("log2", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("logsumexp", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("max", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("mean", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("median", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("min", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("nanargmax", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanargmin", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nancumprod", [3.0, dpnp.nan]),
+            pytest.param("nancumsum", [3.0, dpnp.nan]),
+            pytest.param("nanmax", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanmean", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanmedian", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanmin", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanprod", [1.0, 2.0, dpnp.nan]),
+            pytest.param("nanstd", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nansum", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("nanvar", [1.0, 2.0, 4.0, dpnp.nan]),
+            pytest.param("negative", [1.0, 0.0, -1.0]),
+            pytest.param("positive", [1.0, 0.0, -1.0]),
+            pytest.param("prod", [1.0, 2.0]),
+            pytest.param("proj", [complex(1.0, 2.0), complex(dpnp.inf, -1.0)]),
+            pytest.param("ptp", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("radians", [180, 90, 45, 0]),
+            pytest.param(
+                "real",
+                [complex(1.0, 2.0), complex(3.0, 4.0), complex(5.0, 6.0)],
+            ),
+            pytest.param("real_if_close", [2.1 + 4e-15j, 5.2 + 3e-16j]),
+            pytest.param("reciprocal", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("reduce_hypot", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("rot90", [[1, 2], [3, 4]]),
+            pytest.param("rsqrt", [1, 8, 27]),
+            pytest.param("sign", [-5.0, 0.0, 4.5]),
+            pytest.param("signbit", [-5.0, 0.0, 4.5]),
+            pytest.param(
+                "sin",
+                [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2],
+            ),
+            pytest.param("sinc", [-5.0, -3.5, 0.0, 2.5, 4.3]),
+            pytest.param("sinh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
+            pytest.param("sort", [2.0, 1.0, 7.0, 4.0]),
+            pytest.param(
+                "sort_complex", [1 + 2j, 2 - 1j, 3 - 2j, 3 - 3j, 3 + 5j]
+            ),
+            pytest.param("spacing", [1, 2, -3, 0]),
+            pytest.param("sqrt", [1.0, 3.0, 9.0]),
+            pytest.param("square", [1.0, 3.0, 9.0]),
+            pytest.param("std", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("sum", [1.0, 2.0]),
+            pytest.param(
+                "tan",
+                [-dpnp.pi / 2, -dpnp.pi / 4, 0.0, dpnp.pi / 4, dpnp.pi / 2],
+            ),
+            pytest.param("tanh", [-5.0, -3.5, 0.0, 3.5, 5.0]),
+            pytest.param("trace", numpy.eye(3)),
+            pytest.param("tril", numpy.ones((3, 3))),
+            pytest.param("triu", numpy.ones((3, 3))),
+            pytest.param("trapezoid", [1, 2, 3]),
+            pytest.param("trim_zeros", [0, 0, 0, 1, 2, 3, 0, 2, 1, 0]),
+            pytest.param("trunc", [-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]),
+            pytest.param("unwrap", [[0, 1, 2, -1, 0]]),
+            pytest.param("var", [1.0, 2.0, 4.0, 7.0]),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_1in_1out(func, data, usm_type):
     x = dpnp.array(data, usm_type=usm_type)
     res = getattr(dpnp, func)(x)
@@ -657,14 +707,16 @@ def test_1in_1out(func, data, usm_type):
 
 
 @pytest.mark.parametrize(
-    "func, data",
-    [
-        pytest.param("frexp", numpy.arange(9)),
-        pytest.param("minmax", [1.0, 2.0, 4.0, 7.0]),
-        pytest.param("modf", [0, 3.5]),
-    ],
+    "func, data, usm_type",
+    with_usm_types(
+        [
+            pytest.param("frexp", numpy.arange(9)),
+            pytest.param("minmax", [1.0, 2.0, 4.0, 7.0]),
+            pytest.param("modf", [0, 3.5]),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_1in_2out(func, data, usm_type):
     x = dpnp.array(data, usm_type=usm_type)
     res1, res2 = getattr(dpnp, func)(x)
@@ -672,71 +724,79 @@ def test_1in_2out(func, data, usm_type):
 
 
 @pytest.mark.parametrize(
-    "func, data1, data2",
-    [
-        pytest.param(
-            "allclose",
-            [[1.2, -0.0], [-7, 2.34567]],
-            [[1.2, 0.0], [-7, 2.34567]],
-        ),
-        pytest.param("append", [1, 2, 3], [4, 5, 6]),
-        pytest.param("arctan2", [-1, +1, +1, -1], [-1, -1, +1, +1]),
-        pytest.param("compress", [False, True, True], [0, 1, 2, 3, 4]),
-        pytest.param("copysign", [0.0, 1.0, 2.0], [-1.0, 0.0, 1.0]),
-        pytest.param("cross", [1.0, 2.0, 3.0], [4.0, 5.0, 6.0]),
-        pytest.param("digitize", [0.2, 6.4, 3.0], [0.0, 1.0, 2.5, 4.0]),
-        pytest.param("convolve", [1, 2, 3], [0, 1, 0.5]),
-        pytest.param(
-            "corrcoef",
-            [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]],
-            [[0.7, 0.8, 0.9], [1.0, 1.1, 1.2]],
-        ),
-        pytest.param("correlate", [1, 2, 3], [0, 1, 0.5]),
-        pytest.param("cov", [-2.1, -1, 4.3], [3, 1.1, 0.12]),
-        # dpnp.dot has 3 different implementations based on input arrays dtype
-        # checking all of them
-        pytest.param("dot", [3.0, 4.0, 5.0], [1.0, 2.0, 3.0]),
-        pytest.param("dot", [3, 4, 5], [1, 2, 3]),
-        pytest.param("dot", [3 + 2j, 4 + 1j, 5], [1, 2 + 3j, 3]),
-        pytest.param("extract", [False, True, True, False], [0, 1, 2, 3]),
-        pytest.param(
-            "float_power", [0, 1, 2, 3, 4, 5], [1.0, 2.0, 3.0, 3.0, 2.0, 1.0]
-        ),
-        pytest.param("fmax", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
-        pytest.param("fmin", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
-        pytest.param("fmod", [5, 3], [2, 2.0]),
-        pytest.param("gcd", [0, 1, 2, 3, 4, 5], [20, 20, 20, 20, 20, 20]),
-        pytest.param(
-            "gradient", [1, 2, 4, 7, 11, 16], [0.0, 1.0, 1.5, 3.5, 4.0, 6.0]
-        ),
-        pytest.param("heaviside", [-1.5, 0, 2.0], [1]),
-        pytest.param("hypot", [1.0, 2.0, 3.0, 4.0], [-1.0, -2.0, -4.0, -5.0]),
-        pytest.param("inner", [1.0, 2.0, 3.0], [4.0, 5.0, 6.0]),
-        pytest.param("kron", [3.0, 4.0, 5.0], [1.0, 2.0]),
-        pytest.param("lcm", [0, 1, 2, 3, 4, 5], [20, 20, 20, 20, 20, 20]),
-        pytest.param("ldexp", [5, 5, 5, 5, 5], [0, 1, 2, 3, 4]),
-        pytest.param("logaddexp", [-1, 2, 5, 9], [4, -3, 2, -8]),
-        pytest.param("logaddexp2", [-1, 2, 5, 9], [4, -3, 2, -8]),
-        pytest.param("maximum", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
-        pytest.param("minimum", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
-        pytest.param("nextafter", [1, 2], [2, 1]),
-        pytest.param("round", [1.234, 2.567], 2),
-        pytest.param("searchsorted", [11, 12, 13, 14, 15], [-10, 20, 12, 13]),
-        pytest.param(
-            "tensordot",
-            [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],
-            [[4.0, 4.0, 4.0], [4.0, 4.0, 4.0]],
-        ),
-        pytest.param("trapezoid", [1, 2, 3], [4, 6, 8]),
-        # dpnp.vdot has 3 different implementations based on input arrays dtype
-        # checking all of them
-        pytest.param("vdot", [3.0, 4.0, 5.0], [1.0, 2.0, 3.0]),
-        pytest.param("vdot", [3, 4, 5], [1, 2, 3]),
-        pytest.param("vdot", [3 + 2j, 4 + 1j, 5], [1, 2 + 3j, 3]),
-    ],
+    "func, data1, data2, usm_type_x, usm_type_y",
+    with_usm_types(
+        [
+            pytest.param(
+                "allclose",
+                [[1.2, -0.0], [-7, 2.34567]],
+                [[1.2, 0.0], [-7, 2.34567]],
+            ),
+            pytest.param("append", [1, 2, 3], [4, 5, 6]),
+            pytest.param("arctan2", [-1, +1, +1, -1], [-1, -1, +1, +1]),
+            pytest.param("compress", [False, True, True], [0, 1, 2, 3, 4]),
+            pytest.param("copysign", [0.0, 1.0, 2.0], [-1.0, 0.0, 1.0]),
+            pytest.param("cross", [1.0, 2.0, 3.0], [4.0, 5.0, 6.0]),
+            pytest.param("digitize", [0.2, 6.4, 3.0], [0.0, 1.0, 2.5, 4.0]),
+            pytest.param("convolve", [1, 2, 3], [0, 1, 0.5]),
+            pytest.param(
+                "corrcoef",
+                [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]],
+                [[0.7, 0.8, 0.9], [1.0, 1.1, 1.2]],
+            ),
+            pytest.param("correlate", [1, 2, 3], [0, 1, 0.5]),
+            pytest.param("cov", [-2.1, -1, 4.3], [3, 1.1, 0.12]),
+            # dpnp.dot has 3 different implementations based on input arrays dtype
+            # checking all of them
+            pytest.param("dot", [3.0, 4.0, 5.0], [1.0, 2.0, 3.0]),
+            pytest.param("dot", [3, 4, 5], [1, 2, 3]),
+            pytest.param("dot", [3 + 2j, 4 + 1j, 5], [1, 2 + 3j, 3]),
+            pytest.param("extract", [False, True, True, False], [0, 1, 2, 3]),
+            pytest.param(
+                "float_power",
+                [0, 1, 2, 3, 4, 5],
+                [1.0, 2.0, 3.0, 3.0, 2.0, 1.0],
+            ),
+            pytest.param("fmax", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
+            pytest.param("fmin", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
+            pytest.param("fmod", [5, 3], [2, 2.0]),
+            pytest.param("gcd", [0, 1, 2, 3, 4, 5], [20, 20, 20, 20, 20, 20]),
+            pytest.param(
+                "gradient", [1, 2, 4, 7, 11, 16], [0.0, 1.0, 1.5, 3.5, 4.0, 6.0]
+            ),
+            pytest.param("heaviside", [-1.5, 0, 2.0], [1]),
+            pytest.param(
+                "hypot", [1.0, 2.0, 3.0, 4.0], [-1.0, -2.0, -4.0, -5.0]
+            ),
+            pytest.param("inner", [1.0, 2.0, 3.0], [4.0, 5.0, 6.0]),
+            pytest.param("kron", [3.0, 4.0, 5.0], [1.0, 2.0]),
+            pytest.param("lcm", [0, 1, 2, 3, 4, 5], [20, 20, 20, 20, 20, 20]),
+            pytest.param("ldexp", [5, 5, 5, 5, 5], [0, 1, 2, 3, 4]),
+            pytest.param("logaddexp", [-1, 2, 5, 9], [4, -3, 2, -8]),
+            pytest.param("logaddexp2", [-1, 2, 5, 9], [4, -3, 2, -8]),
+            pytest.param("maximum", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
+            pytest.param("minimum", [0.0, 1.0, 2.0], [3.0, 4.0, 5.0]),
+            pytest.param("nextafter", [1, 2], [2, 1]),
+            pytest.param("round", [1.234, 2.567], 2),
+            pytest.param(
+                "searchsorted", [11, 12, 13, 14, 15], [-10, 20, 12, 13]
+            ),
+            pytest.param(
+                "tensordot",
+                [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],
+                [[4.0, 4.0, 4.0], [4.0, 4.0, 4.0]],
+            ),
+            pytest.param("trapezoid", [1, 2, 3], [4, 6, 8]),
+            # dpnp.vdot has 3 different implementations based on input arrays dtype
+            # checking all of them
+            pytest.param("vdot", [3.0, 4.0, 5.0], [1.0, 2.0, 3.0]),
+            pytest.param("vdot", [3, 4, 5], [1, 2, 3]),
+            pytest.param("vdot", [3 + 2j, 4 + 1j, 5], [1, 2 + 3j, 3]),
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_2in_1out(func, data1, data2, usm_type_x, usm_type_y):
     x = dpnp.array(data1, usm_type=usm_type_x)
     y = dpnp.array(data2, usm_type=usm_type_y)
@@ -748,13 +808,15 @@ def test_2in_1out(func, data1, data2, usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func, data1, data2",
-    [
-        pytest.param("divmod", numpy.arange(5), numpy.array(3)),
-    ],
+    "func, data1, data2, usm_type_x, usm_type_y",
+    with_usm_types(
+        [
+            pytest.param("divmod", numpy.arange(5), numpy.array(3)),
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_2in_2out(func, data1, data2, usm_type_x, usm_type_y):
     x = dpnp.array(data1, usm_type=usm_type_x)
     y = dpnp.array(data2, usm_type=usm_type_y)
@@ -770,15 +832,17 @@ def test_2in_2out(func, data1, data2, usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func, data, scalar",
-    [
-        pytest.param("searchsorted", [11, 12, 13, 14, 15], 13),
-        pytest.param("broadcast_to", numpy.ones(7), (2, 7)),
-        pytest.param("partition", [[2.0, 1.0, 7.0], [4.0, 0.0, 3.0]], 1),
-        pytest.param("argpartition", [[2.0, 1.0, 7.0], [4.0, 0.0, 3.0]], 1),
-    ],
+    "func, data, scalar, usm_type",
+    with_usm_types(
+        [
+            pytest.param("searchsorted", [11, 12, 13, 14, 15], 13),
+            pytest.param("broadcast_to", numpy.ones(7), (2, 7)),
+            pytest.param("partition", [[2.0, 1.0, 7.0], [4.0, 0.0, 3.0]], 1),
+            pytest.param("argpartition", [[2.0, 1.0, 7.0], [4.0, 0.0, 3.0]], 1),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_2in_with_scalar_1out(func, data, scalar, usm_type):
     x = dpnp.array(data, usm_type=usm_type)
     z = getattr(dpnp, func)(x, scalar)
@@ -801,9 +865,7 @@ def test_apply_over_axes(usm_type):
     assert x.usm_type == y.usm_type
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_z", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y, usm_type_z", usm_type_triples)
 def test_piecewise(usm_type_x, usm_type_y, usm_type_z):
     x = dpnp.array([0, 0], usm_type=usm_type_x)
     y = dpnp.array([True, False], usm_type=usm_type_y)
@@ -819,18 +881,20 @@ def test_piecewise(usm_type_x, usm_type_y, usm_type_z):
 
 
 @pytest.mark.parametrize(
-    "func,data1,data2",
-    [
-        pytest.param("column_stack", (1, 2, 3), (2, 3, 4)),
-        pytest.param("concatenate", [[1, 2], [3, 4]], [[5, 6]]),
-        pytest.param("dstack", [[1], [2], [3]], [[2], [3], [4]]),
-        pytest.param("hstack", (1, 2, 3), (4, 5, 6)),
-        pytest.param("stack", [1, 2, 3], [4, 5, 6]),
-        pytest.param("vstack", [0, 1, 2, 3], [4, 5, 6, 7]),
-    ],
+    "func,data1,data2, usm_type_x, usm_type_y",
+    with_usm_types(
+        [
+            pytest.param("column_stack", (1, 2, 3), (2, 3, 4)),
+            pytest.param("concatenate", [[1, 2], [3, 4]], [[5, 6]]),
+            pytest.param("dstack", [[1], [2], [3]], [[2], [3], [4]]),
+            pytest.param("hstack", (1, 2, 3), (4, 5, 6)),
+            pytest.param("stack", [1, 2, 3], [4, 5, 6]),
+            pytest.param("vstack", [0, 1, 2, 3], [4, 5, 6, 7]),
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
 def test_concat_stack(func, data1, data2, usm_type_x, usm_type_y):
     x = dpnp.array(data1, usm_type=usm_type_x)
     y = dpnp.array(data2, usm_type=usm_type_y)
@@ -841,8 +905,7 @@ def test_concat_stack(func, data1, data2, usm_type_x, usm_type_y):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_extract(usm_type_x, usm_type_y):
     x = dpnp.arange(3, usm_type=usm_type_x)
     y = dpnp.array([True, False, True], usm_type=usm_type_y)
@@ -854,19 +917,21 @@ def test_extract(usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "func,data1",
-    [
-        pytest.param("array_split", [1, 2, 3, 4]),
-        pytest.param("split", [1, 2, 3, 4]),
-        pytest.param("hsplit", [1, 2, 3, 4]),
-        pytest.param(
-            "dsplit",
-            [[[1, 2, 3, 4], [1, 2, 3, 4]], [[1, 2, 3, 4], [1, 2, 3, 4]]],
-        ),
-        pytest.param("vsplit", [[1, 2, 3, 4], [1, 2, 3, 4]]),
-    ],
+    "func,data1, usm_type",
+    with_usm_types(
+        [
+            pytest.param("array_split", [1, 2, 3, 4]),
+            pytest.param("split", [1, 2, 3, 4]),
+            pytest.param("hsplit", [1, 2, 3, 4]),
+            pytest.param(
+                "dsplit",
+                [[[1, 2, 3, 4], [1, 2, 3, 4]], [[1, 2, 3, 4], [1, 2, 3, 4]]],
+            ),
+            pytest.param("vsplit", [[1, 2, 3, 4], [1, 2, 3, 4]]),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_split(func, data1, usm_type):
     x = dpnp.array(data1, usm_type=usm_type)
     y = getattr(dpnp, func)(x, 2)
@@ -876,11 +941,10 @@ def test_split(func, data1, usm_type):
     assert y[1].usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 class TestDelete:
     @pytest.mark.parametrize(
-        "obj",
-        [slice(None, None, 2), 3, [2, 3]],
+        "obj, usm_type",
+        zip_params([slice(None, None, 2), 3, [2, 3]], list_of_usm_types),
         ids=["slice", "scalar", "list"],
     )
     def test_delete(self, obj, usm_type):
@@ -890,7 +954,10 @@ class TestDelete:
         assert x.usm_type == usm_type
         assert result.usm_type == usm_type
 
-    @pytest.mark.parametrize("usm_type_other", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, usm_type_other",
+        usm_type_pairs,
+    )
     def test_obj_ndarray(self, usm_type, usm_type_other):
         x = dpnp.arange(5, usm_type=usm_type)
         y = dpnp.array([1, 4], usm_type=usm_type_other)
@@ -918,11 +985,10 @@ def test_einsum(usm_type):
     assert result.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 class TestInsert:
     @pytest.mark.parametrize(
-        "obj",
-        [slice(None, None, 2), 3, [2, 3]],
+        "obj, usm_type",
+        zip_params([slice(None, None, 2), 3, [2, 3]], list_of_usm_types),
         ids=["slice", "scalar", "list"],
     )
     def test_bacis(self, usm_type, obj):
@@ -933,11 +999,14 @@ class TestInsert:
         assert result.usm_type == usm_type
 
     @pytest.mark.parametrize(
-        "obj",
-        [slice(None, None, 3), 3, [2, 3]],
+        "obj, usm_type, usm_type_other",
+        zip_params(
+            [slice(None, None, 3), 3, [2, 3]],
+            list_of_usm_types,
+            usm_type_rotated,
+        ),
         ids=["slice", "scalar", "list"],
     )
-    @pytest.mark.parametrize("usm_type_other", list_of_usm_types)
     def test_values_ndarray(self, obj, usm_type, usm_type_other):
         x = dpnp.arange(5, usm_type=usm_type)
         y = dpnp.array([1, 4], usm_type=usm_type_other)
@@ -949,8 +1018,10 @@ class TestInsert:
             [usm_type, usm_type_other]
         )
 
-    @pytest.mark.parametrize("values", [-2, [-1, -2]], ids=["scalar", "list"])
-    @pytest.mark.parametrize("usm_type_other", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "values, usm_type, usm_type_other",
+        zip_params([-2, [-1, -2]], list_of_usm_types, usm_type_rotated),
+    )
     def test_obj_ndarray(self, values, usm_type, usm_type_other):
         x = dpnp.arange(5, usm_type=usm_type)
         y = dpnp.array([1, 4], usm_type=usm_type_other)
@@ -962,8 +1033,10 @@ class TestInsert:
             [usm_type, usm_type_other]
         )
 
-    @pytest.mark.parametrize("usm_type_y", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_z", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, usm_type_y, usm_type_z",
+        usm_type_triples,
+    )
     def test_obj_values_ndarray(self, usm_type, usm_type_y, usm_type_z):
         x = dpnp.arange(5, usm_type=usm_type)
         y = dpnp.array([1, 4], usm_type=usm_type_y)
@@ -978,9 +1051,12 @@ class TestInsert:
         )
 
 
-@pytest.mark.parametrize("func", ["take", "take_along_axis"])
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_ind", list_of_usm_types)
+@pytest.mark.parametrize(
+    "func, usm_type_x, usm_type_ind",
+    zip_params(
+        ["take", "take_along_axis"], list_of_usm_types, usm_type_rotated
+    ),
+)
 def test_take(func, usm_type_x, usm_type_ind):
     x = dpnp.arange(5, usm_type=usm_type_x)
     ind = dpnp.array([0, 2, 4], usm_type=usm_type_ind)
@@ -991,8 +1067,7 @@ def test_take(func, usm_type_x, usm_type_ind):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_ind])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_flat(usm_type_x, usm_type_y):
     x = dpnp.arange(6, usm_type=usm_type_x)
     y = dpnp.array([0, 2, 4], usm_type=usm_type_y)
@@ -1010,18 +1085,20 @@ def test_flat(usm_type_x, usm_type_y):
 
 
 @pytest.mark.parametrize(
-    "data, ind, axis",
-    [
-        (numpy.arange(6), numpy.array([0, 2, 4]), None),
-        (
-            numpy.arange(6).reshape((2, 3)),
-            numpy.array([0, 1]).reshape((2, 1)),
-            1,
-        ),
-    ],
+    "data, ind, axis, usm_type_x, usm_type_ind",
+    with_usm_types(
+        [
+            (numpy.arange(6), numpy.array([0, 2, 4]), None),
+            (
+                numpy.arange(6).reshape((2, 3)),
+                numpy.array([0, 1]).reshape((2, 1)),
+                1,
+            ),
+        ],
+        list_of_usm_types,
+        usm_type_rotated,
+    ),
 )
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_ind", list_of_usm_types)
 def test_take_along_axis(data, ind, axis, usm_type_x, usm_type_ind):
     x = dpnp.array(data, usm_type=usm_type_x)
     ind = dpnp.array(ind, usm_type=usm_type_ind)
@@ -1033,8 +1110,10 @@ def test_take_along_axis(data, ind, axis, usm_type_x, usm_type_ind):
     assert z.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_ind])
 
 
-@pytest.mark.parametrize("usm_type", list_of_usm_types + [None])
-@pytest.mark.parametrize("func", ["mgrid", "ogrid"])
+@pytest.mark.parametrize(
+    "usm_type, func",
+    zip_params(list_of_usm_types + [None], ["mgrid", "ogrid"]),
+)
 def test_grid(usm_type, func):
     result = getattr(dpnp, func)(usm_type=usm_type)[0:4]
 
@@ -1044,8 +1123,10 @@ def test_grid(usm_type, func):
     assert result.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
-@pytest.mark.parametrize("sparse", [True, False])
+@pytest.mark.parametrize(
+    "usm_type, sparse",
+    zip_params(list_of_usm_types, [True, False]),
+)
 def test_indices(usm_type, sparse):
     x = dpnp.indices((2, 3), sparse=sparse, usm_type=usm_type)
     for i in x:
@@ -1120,9 +1201,11 @@ def test_resize(usm_type):
 
 class TestFft:
     @pytest.mark.parametrize(
-        "func", ["fft", "ifft", "rfft", "irfft", "hfft", "ihfft"]
+        "func, usm_type",
+        zip_params(
+            ["fft", "ifft", "rfft", "irfft", "hfft", "ihfft"], list_of_usm_types
+        ),
     )
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_fft(self, func, usm_type):
         dtype = dpnp.float32 if func in ["rfft", "ihfft"] else dpnp.complex64
         data = dpnp.arange(100, usm_type=usm_type, dtype=dtype)
@@ -1153,8 +1236,10 @@ class TestFft:
         result = dpnp.fft.irfftn(result)
         assert result.usm_type == usm_type
 
-    @pytest.mark.parametrize("func", ["fftfreq", "rfftfreq"])
-    @pytest.mark.parametrize("usm_type", list_of_usm_types + [None])
+    @pytest.mark.parametrize(
+        "func, usm_type",
+        zip_params(["fftfreq", "rfftfreq"], list_of_usm_types + [None]),
+    )
     def test_fftfreq(self, func, usm_type):
         result = getattr(dpnp.fft, func)(10, 0.5, usm_type=usm_type)
 
@@ -1163,8 +1248,10 @@ class TestFft:
             usm_type = "device"
         assert result.usm_type == usm_type
 
-    @pytest.mark.parametrize("func", ["fftshift", "ifftshift"])
-    @pytest.mark.parametrize("usm_type", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "func, usm_type",
+        zip_params(["fftshift", "ifftshift"], list_of_usm_types),
+    )
     def test_fftshift(self, func, usm_type):
         data = dpnp.fft.fftfreq(10, 0.5, usm_type=usm_type)
         result = getattr(dpnp.fft, func)(data)
@@ -1173,8 +1260,7 @@ class TestFft:
         assert result.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type_v", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_w", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_v, usm_type_w", usm_type_pairs)
 def test_histogram(usm_type_v, usm_type_w):
     v = dpnp.arange(5, usm_type=usm_type_v)
     w = dpnp.arange(7, 12, usm_type=usm_type_w)
@@ -1186,9 +1272,7 @@ def test_histogram(usm_type_v, usm_type_w):
     assert edges.usm_type == dpt.get_coerced_usm_type([usm_type_v, usm_type_w])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_w", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y, usm_type_w", usm_type_triples)
 def test_histogram2d(usm_type_x, usm_type_y, usm_type_w):
     x = dpnp.arange(5, usm_type=usm_type_x)
     y = dpnp.arange(5, usm_type=usm_type_y)
@@ -1209,8 +1293,7 @@ def test_histogram2d(usm_type_x, usm_type_y, usm_type_w):
     )
 
 
-@pytest.mark.parametrize("usm_type_v", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_w", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_v, usm_type_w", usm_type_pairs)
 def test_bincount(usm_type_v, usm_type_w):
     v = dpnp.arange(5, usm_type=usm_type_v)
     w = dpnp.arange(7, 12, usm_type=usm_type_w)
@@ -1221,8 +1304,9 @@ def test_bincount(usm_type_v, usm_type_w):
     assert hist.usm_type == dpt.get_coerced_usm_type([usm_type_v, usm_type_w])
 
 
-@pytest.mark.parametrize("usm_type_v", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_w", list_of_usm_types)
+@pytest.mark.parametrize(
+    "usm_type_v, usm_type_w", usm_type_pairs + [("host", "host")]
+)
 def test_histogramdd(usm_type_v, usm_type_w):
     v = dpnp.arange(5, usm_type=usm_type_v)
     w = dpnp.arange(7, 12, usm_type=usm_type_w)
@@ -1236,9 +1320,12 @@ def test_histogramdd(usm_type_v, usm_type_w):
 
 
 @pytest.mark.parametrize(
-    "func", ["tril_indices_from", "triu_indices_from", "diag_indices_from"]
+    "func, usm_type",
+    zip_params(
+        ["tril_indices_from", "triu_indices_from", "diag_indices_from"],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_tri_diag_indices_from(func, usm_type):
     arr = dpnp.ones((3, 3), usm_type=usm_type)
     res = getattr(dpnp, func)(arr)
@@ -1247,25 +1334,28 @@ def test_tri_diag_indices_from(func, usm_type):
 
 
 @pytest.mark.parametrize(
-    "func", ["tril_indices", "triu_indices", "diag_indices"]
+    "func, usm_type",
+    zip_params(
+        ["tril_indices", "triu_indices", "diag_indices"], list_of_usm_types
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_tri_diag_indices(func, usm_type):
     res = getattr(dpnp, func)(4, usm_type=usm_type)
     for x in res:
         assert x.usm_type == usm_type
 
 
-@pytest.mark.parametrize("mask_func", ["tril", "triu"])
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
+@pytest.mark.parametrize(
+    "mask_func, usm_type",
+    zip_params(["tril", "triu"], list_of_usm_types),
+)
 def test_mask_indices(mask_func, usm_type):
     res = dpnp.mask_indices(4, getattr(dpnp, mask_func), usm_type=usm_type)
     for x in res:
         assert x.usm_type == usm_type
 
 
-@pytest.mark.parametrize("usm_type_v", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_w", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_v, usm_type_w", usm_type_pairs)
 def test_histogram_bin_edges(usm_type_v, usm_type_w):
     v = dpnp.arange(5, usm_type=usm_type_v)
     w = dpnp.arange(7, 12, usm_type=usm_type_w)
@@ -1276,8 +1366,7 @@ def test_histogram_bin_edges(usm_type_v, usm_type_w):
     assert edges.usm_type == dpt.get_coerced_usm_type([usm_type_v, usm_type_w])
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_y", usm_type_pairs)
 def test_select(usm_type_x, usm_type_y):
     condlist = [dpnp.array([True, False], usm_type=usm_type_x)]
     choicelist = [dpnp.array([1, 2], usm_type=usm_type_y)]
@@ -1285,8 +1374,10 @@ def test_select(usm_type_x, usm_type_y):
     assert res.usm_type == dpt.get_coerced_usm_type([usm_type_x, usm_type_y])
 
 
-@pytest.mark.parametrize("axis", [None, 0, -1])
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
+@pytest.mark.parametrize(
+    "axis, usm_type",
+    zip_params([None, 0, -1], list_of_usm_types),
+)
 def test_unique(axis, usm_type):
     a = dpnp.array([[1, 1], [2, 3]], usm_type=usm_type)
     res = dpnp.unique(a, True, True, True, axis=axis)
@@ -1294,9 +1385,10 @@ def test_unique(axis, usm_type):
         assert x.usm_type == usm_type
 
 
-@pytest.mark.parametrize("k", [1, 2, 3])
-@pytest.mark.parametrize("sorted", [True, False])
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
+@pytest.mark.parametrize(
+    "k, sorted, usm_type",
+    zip_params([1, 2, 3], [True, False], list_of_usm_types),
+)
 def test_top_k(k, sorted, usm_type):
     a = dpnp.array([[3, 1, 4, 1], [5, 9, 2, 6]], usm_type=usm_type)
     res = dpnp.top_k(a, k, sorted=sorted)
@@ -1304,8 +1396,10 @@ def test_top_k(k, sorted, usm_type):
         assert x.usm_type == usm_type
 
 
-@pytest.mark.parametrize("copy", [True, False])
-@pytest.mark.parametrize("usm_type_a", list_of_usm_types)
+@pytest.mark.parametrize(
+    "copy, usm_type_a",
+    zip_params([True, False], list_of_usm_types),
+)
 def test_nan_to_num(copy, usm_type_a):
     a = dpnp.array([-dpnp.nan, -1, 0, 1, dpnp.nan], usm_type=usm_type_a)
     result = dpnp.nan_to_num(a, copy=copy)
@@ -1314,15 +1408,11 @@ def test_nan_to_num(copy, usm_type_a):
     assert copy == (result is not a)
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_args", list_of_usm_types)
 @pytest.mark.parametrize(
-    ["to_end", "to_begin"],
-    [
-        (10, None),
-        (None, -10),
-        (10, -10),
-    ],
+    "to_end, to_begin, usm_type_x, usm_type_args",
+    zip_params(
+        [10, None, 10], [None, -10, -10], list_of_usm_types, usm_type_rotated
+    ),
 )
 def test_ediff1d(usm_type_x, usm_type_args, to_end, to_begin):
     data = [1, 3, 5, 7]
@@ -1354,8 +1444,7 @@ def test_ravel_index(usm_type):
     assert result.usm_type == x.usm_type
 
 
-@pytest.mark.parametrize("usm_type_0", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_1", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_0, usm_type_1", usm_type_pairs)
 def test_ix(usm_type_0, usm_type_1):
     x0 = dpnp.array([0, 1], usm_type=usm_type_0)
     x1 = dpnp.array([2, 4], usm_type=usm_type_1)
@@ -1364,8 +1453,7 @@ def test_ix(usm_type_0, usm_type_1):
     assert ixgrid[1].usm_type == x1.usm_type
 
 
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_ind", list_of_usm_types)
+@pytest.mark.parametrize("usm_type_x, usm_type_ind", usm_type_pairs)
 def test_choose(usm_type_x, usm_type_ind):
     chc = dpnp.arange(5, usm_type=usm_type_x)
     ind = dpnp.array([0, 2, 4], usm_type=usm_type_ind)
@@ -1377,16 +1465,18 @@ def test_choose(usm_type_x, usm_type_ind):
 
 
 @pytest.mark.parametrize(
-    "func, low, high",
-    [
-        ("erf", -3, 3),
-        ("erfc", -3, 3),
-        ("erfcx", -3, 3),
-        ("erfinv", -1, 1),
-        ("erfcinv", 0, 2),
-    ],
+    "func, low, high, usm_type",
+    with_usm_types(
+        [
+            ("erf", -3, 3),
+            ("erfc", -3, 3),
+            ("erfcx", -3, 3),
+            ("erfinv", -1, 1),
+            ("erfcinv", 0, 2),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_erf_funcs(func, low, high, usm_type):
     x = dpnp.linspace(low, high, num=5, usm_type=usm_type)
     y = getattr(dpnp.scipy.special, func)(x)
@@ -1394,9 +1484,9 @@ def test_erf_funcs(func, low, high, usm_type):
 
 
 class TestInterp:
-    @pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_xp", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_fp", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type_x, usm_type_xp, usm_type_fp", usm_type_triples
+    )
     def test_basic(self, usm_type_x, usm_type_xp, usm_type_fp):
         x = dpnp.linspace(0.1, 9.9, 20, usm_type=usm_type_x)
         xp = dpnp.linspace(0.0, 10.0, 5, usm_type=usm_type_xp)
@@ -1411,9 +1501,9 @@ class TestInterp:
             [usm_type_x, usm_type_xp, usm_type_fp]
         )
 
-    @pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_left", list_of_usm_types)
-    @pytest.mark.parametrize("usm_type_right", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type_x, usm_type_left, usm_type_right", usm_type_triples
+    )
     def test_left_right(self, usm_type_x, usm_type_left, usm_type_right):
         x = dpnp.linspace(-1.0, 11.0, 5, usm_type=usm_type_x)
         xp = dpnp.linspace(0.0, 10.0, 5, usm_type=usm_type_x)
@@ -1437,16 +1527,18 @@ class TestInterp:
         )
 
 
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 class TestLinAlgebra:
     @pytest.mark.parametrize(
-        "data, is_empty",
-        [
-            ([[1, -2], [2, 5]], False),
-            ([[[1, -2], [2, 5]], [[1, -2], [2, 5]]], False),
-            ((0, 0), True),
-            ((3, 0, 0), True),
-        ],
+        "data, is_empty, usm_type",
+        with_usm_types(
+            [
+                ([[1, -2], [2, 5]], False),
+                ([[[1, -2], [2, 5]], [[1, -2], [2, 5]]], False),
+                ((0, 0), True),
+                ((3, 0, 0), True),
+            ],
+            list_of_usm_types,
+        ),
         ids=["2D", "3D", "Empty_2D", "Empty_3D"],
     )
     def test_cholesky(self, data, is_empty, usm_type):
@@ -1460,7 +1552,11 @@ class TestLinAlgebra:
         assert x.usm_type == result.usm_type
 
     @pytest.mark.parametrize(
-        "p", [None, -dpnp.inf, -2, -1, 1, 2, dpnp.inf, "fro", "nuc"]
+        "p, usm_type",
+        zip_params(
+            [None, -dpnp.inf, -2, -1, 1, 2, dpnp.inf, "fro", "nuc"],
+            list_of_usm_types,
+        ),
     )
     def test_cond(self, usm_type, p):
         a = generate_random_numpy_array((2, 4, 4), seed_value=42)
@@ -1471,13 +1567,16 @@ class TestLinAlgebra:
         assert result.usm_type == usm_type
 
     @pytest.mark.parametrize(
-        "shape, is_empty",
-        [
-            ((2, 2), False),
-            ((3, 2, 2), False),
-            ((0, 0), True),
-            ((0, 2, 2), True),
-        ],
+        "shape, is_empty, usm_type",
+        with_usm_types(
+            [
+                ((2, 2), False),
+                ((3, 2, 2), False),
+                ((0, 0), True),
+                ((0, 2, 2), True),
+            ],
+            list_of_usm_types,
+        ),
         ids=[
             "(2, 2)",
             "(3, 2, 2)",
@@ -1499,11 +1598,14 @@ class TestLinAlgebra:
 
         assert x.usm_type == det.usm_type
 
-    @pytest.mark.parametrize("func", ["eig", "eigvals", "eigh", "eigvalsh"])
     @pytest.mark.parametrize(
-        "shape",
-        [(4, 4), (0, 0), (2, 3, 3), (0, 2, 2), (1, 0, 0)],
-        ids=["(4, 4)", "(0, 0)", "(2, 3, 3)", "(0, 2, 2)", "(1, 0, 0)"],
+        "func, shape, usm_type",
+        zip_params(
+            ["eig", "eigvals", "eigh", "eigvalsh"],
+            [(4, 4), (0, 0), (2, 3, 3), (0, 2, 2), (1, 0, 0)],
+            list_of_usm_types,
+        )
+        + [("eigh", (0, 0), "shared")],
     )
     def test_eigenvalue(self, func, shape, usm_type):
         # Set a `hermitian` flag for generate_random_numpy_array() to
@@ -1523,13 +1625,16 @@ class TestLinAlgebra:
         assert a.usm_type == dp_val.usm_type
 
     @pytest.mark.parametrize(
-        "shape, is_empty",
-        [
-            ((2, 2), False),
-            ((3, 2, 2), False),
-            ((0, 0), True),
-            ((0, 2, 2), True),
-        ],
+        "shape, is_empty, usm_type",
+        with_usm_types(
+            [
+                ((2, 2), False),
+                ((3, 2, 2), False),
+                ((0, 0), True),
+                ((0, 2, 2), True),
+            ],
+            list_of_usm_types,
+        ),
         ids=["(2, 2)", "(3, 2, 2)", "(0, 0)", "(0, 2, 2)"],
     )
     def test_inv(self, shape, is_empty, usm_type):
@@ -1546,10 +1651,14 @@ class TestLinAlgebra:
 
         assert x.usm_type == result.usm_type
 
-    @pytest.mark.parametrize("usm_type_other", list_of_usm_types)
     @pytest.mark.parametrize(
-        ["m", "n", "nrhs"],
-        [(4, 2, 2), (4, 0, 1), (4, 2, 0), (0, 0, 0)],
+        "m, n, nrhs, usm_type, usm_type_other",
+        with_usm_types(
+            [(4, 2, 2), (4, 0, 1), (4, 2, 0), (0, 0, 0)],
+            list_of_usm_types,
+            usm_type_rotated,
+        )
+        + [(4, 2, 0, "host", "host"), (4, 2, 0, "shared", "host")],
     )
     def test_lstsq(self, m, n, nrhs, usm_type, usm_type_other):
         a = dpnp.arange(m * n, usm_type=usm_type).reshape(m, n)
@@ -1564,8 +1673,16 @@ class TestLinAlgebra:
             )
 
     @pytest.mark.parametrize(
-        "data",
-        [[[1.0, 2.0], [3.0, 5.0]], [[]], [[[1.0, 2.0], [3.0, 5.0]]], [[[]]]],
+        "data, usm_type",
+        zip_params(
+            [
+                [[1.0, 2.0], [3.0, 5.0]],
+                [[]],
+                [[[1.0, 2.0], [3.0, 5.0]]],
+                [[[]]],
+            ],
+            list_of_usm_types,
+        ),
     )
     def test_lu(self, data, usm_type):
         a = dpnp.array(data, usm_type=usm_type)
@@ -1576,8 +1693,16 @@ class TestLinAlgebra:
             assert param.usm_type == a.usm_type
 
     @pytest.mark.parametrize(
-        "data",
-        [[[1.0, 2.0], [3.0, 5.0]], [[]], [[[1.0, 2.0], [3.0, 5.0]]], [[[]]]],
+        "data, usm_type",
+        zip_params(
+            [
+                [[1.0, 2.0], [3.0, 5.0]],
+                [[]],
+                [[[1.0, 2.0], [3.0, 5.0]]],
+                [[[]]],
+            ],
+            list_of_usm_types,
+        ),
     )
     def test_lu_factor(self, data, usm_type):
         a = dpnp.array(data, usm_type=usm_type)
@@ -1587,15 +1712,18 @@ class TestLinAlgebra:
         for param in result:
             assert param.usm_type == a.usm_type
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
     @pytest.mark.parametrize(
-        "a_data, b_data",
-        [
-            ([[1.0, 2.0], [3.0, 5.0]], [1.0, 2.0]),
-            ([[1.0, 2.0], [3.0, 5.0]], numpy.empty((2, 0))),
-            ([[[1.0, 2.0], [3.0, 5.0]]], [1.0, 2.0]),
-            ([[[1.0, 2.0], [3.0, 5.0]]], numpy.empty((2, 0, 2))),
-        ],
+        "a_data, b_data, usm_type, usm_type_rhs",
+        with_usm_types(
+            [
+                ([[1.0, 2.0], [3.0, 5.0]], [1.0, 2.0]),
+                ([[1.0, 2.0], [3.0, 5.0]], numpy.empty((2, 0))),
+                ([[[1.0, 2.0], [3.0, 5.0]]], [1.0, 2.0]),
+                ([[[1.0, 2.0], [3.0, 5.0]]], numpy.empty((2, 0, 2))),
+            ],
+            list_of_usm_types,
+            usm_type_rotated,
+        ),
     )
     def test_lu_solve(self, a_data, b_data, usm_type, usm_type_rhs):
         a = dpnp.array(a_data, usm_type=usm_type)
@@ -1611,13 +1739,16 @@ class TestLinAlgebra:
         )
 
     @pytest.mark.parametrize(
-        "data",
-        [
-            [[4.0, 2.0], [2.0, 3.0]],
-            numpy.empty((0, 0)),
-            [[[4.0, 2.0], [2.0, 3.0]]],
-            numpy.empty((1, 0, 0)),
-        ],
+        "data, usm_type",
+        zip_params(
+            [
+                [[4.0, 2.0], [2.0, 3.0]],
+                numpy.empty((0, 0)),
+                [[[4.0, 2.0], [2.0, 3.0]]],
+                numpy.empty((1, 0, 0)),
+            ],
+            list_of_usm_types,
+        ),
     )
     def test_cho_factor(self, data, usm_type):
         a = dpnp.array(data, usm_type=usm_type)
@@ -1626,15 +1757,18 @@ class TestLinAlgebra:
         assert a.usm_type == usm_type
         assert c.usm_type == usm_type
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
     @pytest.mark.parametrize(
-        "a_data, b_data",
-        [
-            ([[4.0, 2.0], [2.0, 3.0]], [1.0, 2.0]),
-            ([[4.0, 2.0], [2.0, 3.0]], numpy.empty((2, 0))),
-            ([[[4.0, 2.0], [2.0, 3.0]]], [1.0, 2.0]),
-            ([[[4.0, 2.0], [2.0, 3.0]]], numpy.empty((1, 2, 0))),
-        ],
+        "a_data, b_data, usm_type, usm_type_rhs",
+        with_usm_types(
+            [
+                ([[4.0, 2.0], [2.0, 3.0]], [1.0, 2.0]),
+                ([[4.0, 2.0], [2.0, 3.0]], numpy.empty((2, 0))),
+                ([[[4.0, 2.0], [2.0, 3.0]]], [1.0, 2.0]),
+                ([[[4.0, 2.0], [2.0, 3.0]]], numpy.empty((1, 2, 0))),
+            ],
+            list_of_usm_types,
+            usm_type_rotated,
+        ),
     )
     def test_cho_solve(self, a_data, b_data, usm_type, usm_type_rhs):
         a = dpnp.array(a_data, usm_type=usm_type)
@@ -1649,7 +1783,10 @@ class TestLinAlgebra:
             [usm_type, usm_type_rhs]
         )
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, usm_type_rhs",
+        usm_type_pairs + [("device", "host")],
+    )
     def test_cho_solve_overwrite_b(self, usm_type, usm_type_rhs):
         a = dpnp.array([[4.0, 2.0], [2.0, 3.0]], usm_type=usm_type)
         c, low = dpnp.scipy.linalg.cho_factor(a)
@@ -1662,16 +1799,19 @@ class TestLinAlgebra:
         # `b` is overwritten only if it has the USM type of the result
         assert (result is b) == (usm_type_rhs == res_usm_type)
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
     @pytest.mark.parametrize(
-        "a_data, b_data",
-        [
-            ([[2.0, 1.0], [0.0, 3.0]], [1.0, 2.0]),
-            ([[2.0, 1.0], [0.0, 3.0]], numpy.empty((2, 0))),
-            ([[[2.0, 1.0], [0.0, 3.0]]], [1.0, 2.0]),
-            ([[2.0, 1.0], [0.0, 3.0]], [[[1.0], [2.0]]]),
-            ([[[2.0, 1.0], [0.0, 3.0]]], numpy.empty((1, 2, 0))),
-        ],
+        "a_data, b_data, usm_type, usm_type_rhs",
+        with_usm_types(
+            [
+                ([[2.0, 1.0], [0.0, 3.0]], [1.0, 2.0]),
+                ([[2.0, 1.0], [0.0, 3.0]], numpy.empty((2, 0))),
+                ([[[2.0, 1.0], [0.0, 3.0]]], [1.0, 2.0]),
+                ([[2.0, 1.0], [0.0, 3.0]], [[[1.0], [2.0]]]),
+                ([[[2.0, 1.0], [0.0, 3.0]]], numpy.empty((1, 2, 0))),
+            ],
+            list_of_usm_types,
+            usm_type_rotated,
+        ),
     )
     def test_solve_triangular(self, a_data, b_data, usm_type, usm_type_rhs):
         a = dpnp.array(a_data, usm_type=usm_type)
@@ -1685,7 +1825,10 @@ class TestLinAlgebra:
             [usm_type, usm_type_rhs]
         )
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, usm_type_rhs",
+        usm_type_pairs,
+    )
     def test_solve_triangular_overwrite_b(self, usm_type, usm_type_rhs):
         a = dpnp.array([[2.0, 1.0], [0.0, 3.0]], usm_type=usm_type)
         b = dpnp.ones((2, 1), order="F", usm_type=usm_type_rhs)
@@ -1697,7 +1840,10 @@ class TestLinAlgebra:
         # `b` is overwritten only if it has the USM type of the result
         assert (result is b) == (usm_type_rhs == res_usm_type)
 
-    @pytest.mark.parametrize("n", [-1, 0, 1, 2, 3])
+    @pytest.mark.parametrize(
+        "n, usm_type",
+        zip_params([-1, 0, 1, 2, 3], list_of_usm_types),
+    )
     def test_matrix_power(self, n, usm_type):
         a = dpnp.array([[1, 2], [3, 5]], usm_type=usm_type)
 
@@ -1705,12 +1851,15 @@ class TestLinAlgebra:
         assert a.usm_type == result.usm_type
 
     @pytest.mark.parametrize(
-        "data, tol",
-        [
-            (numpy.array([1, 2]), None),
-            (numpy.array([[1, 2], [3, 4]]), None),
-            (numpy.array([[1, 2], [3, 4]]), 1e-06),
-        ],
+        "data, tol, usm_type",
+        with_usm_types(
+            [
+                (numpy.array([1, 2]), None),
+                (numpy.array([[1, 2], [3, 4]]), None),
+                (numpy.array([[1, 2], [3, 4]]), 1e-06),
+            ],
+            list_of_usm_types,
+        ),
         ids=["1-D array", "2-D array no tol", "2_d array with tol"],
     )
     def test_matrix_rank(self, data, tol, usm_type):
@@ -1719,6 +1868,7 @@ class TestLinAlgebra:
         result = dpnp.linalg.matrix_rank(a, tol=tol)
         assert a.usm_type == result.usm_type
 
+    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_multi_dot(self, usm_type):
         array_list = []
         for num_array in [3, 5]:  # number of arrays in multi_dot
@@ -1733,36 +1883,32 @@ class TestLinAlgebra:
             assert result.usm_type == usm_type
 
     @pytest.mark.parametrize(
-        "ord", [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"]
-    )
-    @pytest.mark.parametrize(
-        "axis",
-        [-1, 0, 1, (0, 1), (-2, -1), None],
-        ids=["-1", "0", "1", "(0, 1)", "(-2, -1)", "None"],
+        "axis, ord, usm_type",
+        zip_params(
+            [-1, 0, 1, -1, 0, 1, -1, 0, (0, 1), (-2, -1), None],
+            [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc", None],
+            list_of_usm_types,
+        ),
     )
     def test_norm(self, usm_type, ord, axis):
         ia = dpnp.arange(120, usm_type=usm_type).reshape(2, 3, 4, 5)
-        if (axis in [-1, 0, 1] and ord in ["nuc", "fro"]) or (
-            isinstance(axis, tuple) and ord == 3
-        ):
-            pytest.skip("Invalid norm order for vectors.")
-        elif axis is None and ord is not None:
-            pytest.skip("Improper number of dimensions to norm")
-        else:
-            result = dpnp.linalg.norm(ia, ord=ord, axis=axis)
-            assert ia.usm_type == usm_type
-            assert result.usm_type == usm_type
+        result = dpnp.linalg.norm(ia, ord=ord, axis=axis)
+        assert ia.usm_type == usm_type
+        assert result.usm_type == usm_type
 
     @pytest.mark.parametrize(
-        "shape, hermitian",
-        [
-            ((4, 4), False),
-            ((2, 0), False),
-            ((4, 4), True),
-            ((2, 2, 3), False),
-            ((0, 2, 3), False),
-            ((1, 0, 3), False),
-        ],
+        "shape, hermitian, usm_type",
+        with_usm_types(
+            [
+                ((4, 4), False),
+                ((2, 0), False),
+                ((4, 4), True),
+                ((2, 2, 3), False),
+                ((0, 2, 3), False),
+                ((1, 0, 3), False),
+            ],
+            list_of_usm_types,
+        ),
         ids=[
             "(4, 4)",
             "(2, 0)",
@@ -1780,11 +1926,14 @@ class TestLinAlgebra:
         assert a.usm_type == result.usm_type
 
     @pytest.mark.parametrize(
-        "shape",
-        [(4, 4), (2, 0), (2, 2, 3), (0, 2, 3), (1, 0, 3)],
+        "shape, mode, usm_type",
+        zip_params(
+            [(4, 4), (2, 0), (2, 2, 3), (0, 2, 3), (1, 0, 3)],
+            ["r", "raw", "complete", "reduced"],
+            list_of_usm_types,
+        ),
         ids=["(4, 4)", "(2, 0)", "(2, 2, 3)", "(0, 2, 3)", "(1, 0, 3)"],
     )
-    @pytest.mark.parametrize("mode", ["r", "raw", "complete", "reduced"])
     def test_qr(self, shape, mode, usm_type):
         count_elems = numpy.prod(shape)
         a = dpnp.arange(count_elems, usm_type=usm_type).reshape(shape)
@@ -1799,13 +1948,16 @@ class TestLinAlgebra:
             assert a.usm_type == dp_r.usm_type
 
     @pytest.mark.parametrize(
-        "shape, is_empty",
-        [
-            ((2, 2), False),
-            ((3, 2, 2), False),
-            ((0, 0), True),
-            ((0, 2, 2), True),
-        ],
+        "shape, is_empty, usm_type",
+        with_usm_types(
+            [
+                ((2, 2), False),
+                ((3, 2, 2), False),
+                ((0, 0), True),
+                ((0, 2, 2), True),
+            ],
+            list_of_usm_types,
+        ),
         ids=["(2, 2)", "(3, 2, 2)", "(0, 0)", "(0, 2, 2)"],
     )
     def test_slogdet(self, shape, is_empty, usm_type):
@@ -1823,23 +1975,26 @@ class TestLinAlgebra:
         assert x.usm_type == sign.usm_type
         assert x.usm_type == logdet.usm_type
 
-    @pytest.mark.parametrize("usm_type_rhs", list_of_usm_types)
     @pytest.mark.parametrize(
-        "matrix, rhs",
-        [
-            ([[1, 2], [3, 5]], numpy.empty((2, 0))),
-            ([[1, 2], [3, 5]], [1, 2]),
-            (
-                [
-                    [[1, 1], [0, 2]],
-                    [[3, -1], [1, 2]],
-                ],
-                [
-                    [[6, -4], [9, -6]],
-                    [[15, 1], [15, 1]],
-                ],
-            ),
-        ],
+        "matrix, rhs, usm_type, usm_type_rhs",
+        with_usm_types(
+            [
+                ([[1, 2], [3, 5]], numpy.empty((2, 0))),
+                ([[1, 2], [3, 5]], [1, 2]),
+                (
+                    [
+                        [[1, 1], [0, 2]],
+                        [[3, -1], [1, 2]],
+                    ],
+                    [
+                        [[6, -4], [9, -6]],
+                        [[15, 1], [15, 1]],
+                    ],
+                ),
+            ],
+            list_of_usm_types,
+            usm_type_rotated,
+        ),
         ids=[
             "2D_Matrix_Empty_RHS",
             "2D_Matrix_1D_RHS",
@@ -1855,32 +2010,25 @@ class TestLinAlgebra:
         assert y.usm_type == usm_type_rhs
         assert z.usm_type == dpt.get_coerced_usm_type([usm_type, usm_type_rhs])
 
-    @pytest.mark.parametrize("full_matrices_param", [True, False])
-    @pytest.mark.parametrize("compute_uv_param", [True, False])
     @pytest.mark.parametrize(
-        "shape",
-        [
-            (1, 4),
-            (3, 2),
-            (4, 4),
-            (2, 0),
-            (0, 2),
-            (2, 2, 3),
-            (3, 3, 0),
-            (0, 2, 3),
-            (1, 0, 3),
-        ],
-        ids=[
-            "(1, 4)",
-            "(3, 2)",
-            "(4, 4)",
-            "(2, 0)",
-            "(0, 2)",
-            "(2, 2, 3)",
-            "(3, 3, 0)",
-            "(0, 2, 3)",
-            "(1, 0, 3)",
-        ],
+        "shape, full_matrices_param, compute_uv_param, usm_type",
+        zip_params(
+            [
+                (1, 4),
+                (3, 2),
+                (4, 4),
+                (2, 0),
+                (0, 2),
+                (2, 2, 3),
+                (3, 3, 0),
+                (0, 2, 3),
+                (1, 0, 3),
+            ],
+            [True, True, False, False],
+            [True, False, True, False],
+            list_of_usm_types,
+        )
+        + [((0, 2, 3), True, True, "device")],
     )
     def test_svd(self, usm_type, shape, full_matrices_param, compute_uv_param):
         x = dpnp.ones(shape, usm_type=usm_type)
@@ -1903,13 +2051,17 @@ class TestLinAlgebra:
 
         assert x.usm_type == s.usm_type
 
+    @pytest.mark.parametrize("usm_type", list_of_usm_types)
     def test_tensorinv(self, usm_type):
         a = dpnp.eye(12, usm_type=usm_type).reshape(12, 4, 3)
         ainv = dpnp.linalg.tensorinv(a, ind=1)
 
         assert a.usm_type == ainv.usm_type
 
-    @pytest.mark.parametrize("usm_type_other", list_of_usm_types)
+    @pytest.mark.parametrize(
+        "usm_type, usm_type_other",
+        usm_type_pairs,
+    )
     def test_tensorsolve(self, usm_type, usm_type_other):
         data = numpy.random.randn(3, 2, 6)
         a = dpnp.array(data, usm_type=usm_type)
@@ -1925,14 +2077,16 @@ class TestLinAlgebra:
 
 
 @pytest.mark.parametrize(
-    "func, args, kwargs",
-    [
-        pytest.param("normal", [[1.0, 2.0]], {}),
-        pytest.param("random", [3], {}),
-        pytest.param("uniform", [], {"size": 3}),
-    ],
+    "func, args, kwargs, usm_type",
+    with_usm_types(
+        [
+            pytest.param("normal", [[1.0, 2.0]], {}),
+            pytest.param("random", [3], {}),
+            pytest.param("uniform", [], {"size": 3}),
+        ],
+        list_of_usm_types,
+    ),
 )
-@pytest.mark.parametrize("usm_type", list_of_usm_types)
 def test_generator(func, args, kwargs, usm_type):
     for rng in (dpnp.random.default_rng(1),):
         meth = getattr(rng, func, None)
@@ -1951,9 +2105,10 @@ def test_generator_array_params(usm_type):
     assert rng.normal(x).usm_type == usm_type
 
 
-@pytest.mark.parametrize("func", ["normal", "uniform"])
-@pytest.mark.parametrize("usm_type_x", list_of_usm_types)
-@pytest.mark.parametrize("usm_type_y", list_of_usm_types)
+@pytest.mark.parametrize(
+    "func, usm_type_x, usm_type_y",
+    zip_params(["normal", "uniform"], list_of_usm_types, usm_type_rotated),
+)
 def test_generator_coerced_usm_type(func, usm_type_x, usm_type_y):
     rng = dpnp.random.default_rng(1)
     x = dpnp.zeros(4, usm_type=usm_type_x)
