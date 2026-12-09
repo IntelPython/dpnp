@@ -40,6 +40,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -48,6 +49,7 @@
 #include "kernels/dpnp_tensor_types.hpp"
 #include "kernels/sorting/search_sorted_detail.hpp"
 #include "kernels/sorting/sort_utils.hpp"
+#include "utils/sycl_alloc_utils.hpp"
 
 namespace dpnp::tensor::kernels
 {
@@ -273,27 +275,10 @@ struct GetValueType<
     using value_type = ElementType;
 };
 
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetValueType<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    using value_type = ElementType;
-};
-
 template <typename Iter>
 struct GetReadOnlyAccess
 {
     Iter operator()(const Iter &it, sycl::handler &) { return it; }
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetReadOnlyAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(const sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::read_only);
-        return acc;
-    }
 };
 
 template <typename Iter>
@@ -302,32 +287,10 @@ struct GetWriteDiscardAccess
     Iter operator()(Iter it, sycl::handler &) { return it; }
 };
 
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetWriteDiscardAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::write_only, sycl::no_init);
-        return acc;
-    }
-};
-
 template <typename Iter>
 struct GetReadWriteAccess
 {
     Iter operator()(Iter &it, sycl::handler &) { return it; }
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetReadWriteAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::read_write);
-        return acc;
-    }
 };
 
 template <typename T1, typename T2, typename Comp>
@@ -581,10 +544,13 @@ sycl::event
 
     assert(sorted_block_size % chunk_size == 0);
 
+    static_assert(std::is_pointer_v<Acc>,
+                  "merging expects the output as a USM pointer");
     using T = typename GetValueType<Acc>::value_type;
 
-    sycl::buffer<T, 1> temp_buf(sycl::range<1>{iter_nelems * sort_nelems});
-    // T *allocated_mem = sycl::malloc_device<T>(iter_nelems * sort_nelems, q);
+    auto temp_owner = dpnp::tensor::alloc_utils::smart_malloc_device<T>(
+        iter_nelems * sort_nelems, q);
+    T *temp = temp_owner.get();
 
     bool needs_copy = true;
     bool used_depends = false;
@@ -613,9 +579,8 @@ sycl::event
             const std::size_t n_chunks = quotient_ceil(sort_nelems, chunk_size);
 
             if (needs_copy) {
-                sycl::accessor temp_acc{temp_buf, cgh, sycl::write_only,
-                                        sycl::no_init};
-                auto output_acc = GetReadOnlyAccess<Acc>{}(output, cgh);
+                T *temp_acc = temp;
+                const T *output_acc = output;
                 cgh.parallel_for<ToTempKernelName>(
                     {iter_nelems * n_chunks}, [=](sycl::id<1> wid) {
                         auto flat_idx = wid[0];
@@ -642,8 +607,8 @@ sycl::event
                     });
             }
             else {
-                sycl::accessor temp_acc{temp_buf, cgh, sycl::read_only};
-                auto output_acc = GetWriteDiscardAccess<Acc>{}(output, cgh);
+                const T *temp_acc = temp;
+                T *output_acc = output;
                 cgh.parallel_for<FromTempKernelName>(
                     {iter_nelems * n_chunks}, [=](sycl::id<1> wid) {
                         auto flat_idx = wid[0];
@@ -680,17 +645,11 @@ sycl::event
     }
 
     if (needs_copy) {
-        sycl::event copy_ev = q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(dep_ev);
-
-            sycl::accessor temp_acc{temp_buf, cgh, sycl::read_only};
-            auto output_acc = GetWriteDiscardAccess<Acc>{}(output, cgh);
-
-            cgh.copy(temp_acc, output_acc);
-        });
-        dep_ev = copy_ev;
+        dep_ev = q.copy<T>(temp, output, iter_nelems * sort_nelems, dep_ev);
     }
 
+    // the merges' event, as the release may wait on the host
+    dpnp::tensor::alloc_utils::async_smart_free(q, {dep_ev}, temp_owner);
     return dep_ev;
 }
 

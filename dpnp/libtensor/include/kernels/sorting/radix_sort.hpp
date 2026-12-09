@@ -40,6 +40,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -332,6 +333,12 @@ template <typename AccT>
 auto get_accessor_pointer(const AccT &acc)
 {
     return acc.template get_multi_ptr<sycl::access::decorated::no>().get();
+}
+
+template <typename T>
+T *get_accessor_pointer(T *ptr)
+{
+    return ptr;
 }
 
 template <typename OffsetT>
@@ -957,31 +964,42 @@ private:
         std::size_t buf_size;
 
     public:
-        TempBuf(std::size_t, std::size_t n) : buf_size(n) {}
+        TempBuf(sycl::queue &, std::size_t, std::size_t n) : buf_size(n) {}
         auto get_acc(sycl::handler &cgh)
         {
             return sycl::local_accessor<KeyT>(buf_size, cgh);
         }
 
         std::size_t get_iter_stride() const { return std::size_t{0}; }
+
+        void release(sycl::queue &, const std::vector<sycl::event> &) {}
     };
 
     template <typename KeyT>
     class TempBuf<KeyT, use_global_mem_tag>
     {
-        sycl::buffer<KeyT> buf;
+        std::unique_ptr<KeyT, dpnp::tensor::alloc_utils::USMDeleter> buf;
         std::size_t iter_stride;
 
+        static auto allocate(sycl::queue &q, std::size_t count)
+        {
+            return dpnp::tensor::alloc_utils::smart_malloc_device<KeyT>(count,
+                                                                        q);
+        }
+
     public:
-        TempBuf(std::size_t n_iters, std::size_t n)
-            : buf(n_iters * n), iter_stride(n)
+        TempBuf(sycl::queue &q, std::size_t n_iters, std::size_t n)
+            : buf(allocate(q, n_iters * n)), iter_stride(n)
         {
         }
-        auto get_acc(sycl::handler &cgh)
-        {
-            return sycl::accessor(buf, cgh, sycl::read_write, sycl::no_init);
-        }
+        KeyT *get_acc(sycl::handler &) { return buf.get(); }
         std::size_t get_iter_stride() const { return iter_stride; }
+
+        /*! @brief Frees the memory once the work in `depends` completes. */
+        void release(sycl::queue &q, const std::vector<sycl::event> &depends)
+        {
+            dpnp::tensor::alloc_utils::async_smart_free(q, depends, buf);
+        }
     };
 
     static_assert(wg_size <= 1024);
@@ -1062,9 +1080,10 @@ private:
             using KeyT = std::invoke_result_t<ProjT, ValueT>;
 
             TempBuf<ValueT, SLM_value_tag> buf_val(
-                n_batch_size, static_cast<std::size_t>(block_size * wg_size));
+                exec_q, n_batch_size,
+                static_cast<std::size_t>(block_size * wg_size));
             TempBuf<std::uint16_t, SLM_counter_tag> buf_count(
-                n_batch_size, static_cast<std::size_t>(counter_buf_sz));
+                exec_q, n_batch_size, static_cast<std::size_t>(counter_buf_sz));
 
             sycl::range<1> lRange{wg_size};
 
@@ -1340,6 +1359,8 @@ private:
                 deps = {sort_ev};
             }
 
+            buf_val.release(exec_q, {sort_ev});
+            buf_count.release(exec_q, {sort_ev});
             return sort_ev;
         }
     };

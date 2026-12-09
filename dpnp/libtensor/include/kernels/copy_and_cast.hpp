@@ -37,12 +37,15 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <sycl/sycl.hpp>
+#include <memory>
 #include <vector>
+
+#include <sycl/sycl.hpp>
 
 #include "dpnp_tensor_types.hpp"
 #include "kernels/alignment.hpp"
 #include "utils/offset_utils.hpp"
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/sycl_utils.hpp"
 #include "utils/type_utils.hpp"
 
@@ -626,33 +629,42 @@ void copy_and_cast_from_host_impl(
     dpnp::tensor::type_utils::validate_type_for_device<dstTy>(q);
     dpnp::tensor::type_utils::validate_type_for_device<srcTy>(q);
 
-    sycl::buffer<srcTy, 1> npy_buf(
+    // staged on the device, as the copy reads the host data once
+    auto npy_owner =
+        dpnp::tensor::alloc_utils::smart_malloc_device<srcTy>(nelems_range, q);
+    const srcTy *npy_acc = npy_owner.get();
+    sycl::event stage_ev = q.copy<srcTy>(
         reinterpret_cast<const srcTy *>(host_src_p) + src_min_nelem_offset,
-        sycl::range<1>(nelems_range), {sycl::property::buffer::use_host_ptr{}});
+        npy_owner.get(), nelems_range);
 
-    sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(depends);
-        cgh.depends_on(additional_depends);
+    sycl::event copy_and_cast_from_host_ev;
+    try {
+        copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
+            cgh.depends_on(depends);
+            cgh.depends_on(additional_depends);
+            cgh.depends_on(stage_ev);
 
-        sycl::accessor npy_acc(npy_buf, cgh, sycl::read_only);
+            const TwoOffsets_StridedIndexer indexer{
+                nd, src_offset - src_min_nelem_offset, dst_offset,
+                const_cast<const ssize_t *>(shape_and_strides)};
 
-        const TwoOffsets_StridedIndexer indexer{
-            nd, src_offset - src_min_nelem_offset, dst_offset,
-            const_cast<const ssize_t *>(shape_and_strides)};
+            dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p);
 
-        dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p);
+            cgh.parallel_for<copy_cast_from_host_kernel<
+                srcTy, dstTy, TwoOffsets_StridedIndexer>>(
+                sycl::range<1>(nelems),
+                GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
+                                           Caster<srcTy, dstTy>,
+                                           TwoOffsets_StridedIndexer>(
+                    npy_acc, dst_tp, indexer));
+        });
+    } catch (...) {
+        // the staging memory is freed on unwinding
+        stage_ev.wait();
+        throw;
+    }
 
-        cgh.parallel_for<copy_cast_from_host_kernel<srcTy, dstTy,
-                                                    TwoOffsets_StridedIndexer>>(
-            sycl::range<1>(nelems),
-            GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
-                                       Caster<srcTy, dstTy>,
-                                       TwoOffsets_StridedIndexer>(
-                npy_acc, dst_tp, indexer));
-    });
-
-    // perform explicit synchronization. Implicit synchronization would be
-    // performed by sycl::buffer destructor.
+    // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();
 
     return;
@@ -721,33 +733,43 @@ void copy_and_cast_from_host_contig_impl(
     dpnp::tensor::type_utils::validate_type_for_device<dstTy>(q);
     dpnp::tensor::type_utils::validate_type_for_device<srcTy>(q);
 
-    sycl::buffer<srcTy, 1> npy_buf(
-        reinterpret_cast<const srcTy *>(host_src_p) + src_offset,
-        sycl::range<1>(nelems), {sycl::property::buffer::use_host_ptr{}});
+    // staged on the device, as the copy reads the host data once
+    auto npy_owner =
+        dpnp::tensor::alloc_utils::smart_malloc_device<srcTy>(nelems, q);
+    const srcTy *npy_acc = npy_owner.get();
+    sycl::event stage_ev =
+        q.copy<srcTy>(reinterpret_cast<const srcTy *>(host_src_p) + src_offset,
+                      npy_owner.get(), nelems);
 
-    sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(depends);
+    sycl::event copy_and_cast_from_host_ev;
+    try {
+        copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
+            cgh.depends_on(depends);
+            cgh.depends_on(stage_ev);
 
-        sycl::accessor npy_acc(npy_buf, cgh, sycl::read_only);
+            using IndexerT =
+                TwoOffsets_CombinedIndexer<NoOpIndexer, NoOpIndexer>;
+            static constexpr NoOpIndexer src_indexer{};
+            static constexpr NoOpIndexer dst_indexer{};
+            static constexpr TwoOffsets_CombinedIndexer indexer{src_indexer,
+                                                                dst_indexer};
 
-        using IndexerT = TwoOffsets_CombinedIndexer<NoOpIndexer, NoOpIndexer>;
-        static constexpr NoOpIndexer src_indexer{};
-        static constexpr NoOpIndexer dst_indexer{};
-        static constexpr TwoOffsets_CombinedIndexer indexer{src_indexer,
-                                                            dst_indexer};
+            dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p) + dst_offset;
 
-        dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p) + dst_offset;
+            cgh.parallel_for<
+                copy_cast_from_host_contig_kernel<srcTy, dstTy, IndexerT>>(
+                sycl::range<1>(nelems),
+                GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
+                                           Caster<srcTy, dstTy>, IndexerT>(
+                    npy_acc, dst_tp, indexer));
+        });
+    } catch (...) {
+        // the staging memory is freed on unwinding
+        stage_ev.wait();
+        throw;
+    }
 
-        cgh.parallel_for<
-            copy_cast_from_host_contig_kernel<srcTy, dstTy, IndexerT>>(
-            sycl::range<1>(nelems),
-            GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
-                                       Caster<srcTy, dstTy>, IndexerT>(
-                npy_acc, dst_tp, indexer));
-    });
-
-    // perform explicit synchronization. Implicit synchronization would be
-    // performed by sycl::buffer destructor.
+    // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();
 
     return;
