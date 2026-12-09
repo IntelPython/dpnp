@@ -28,7 +28,28 @@ updates:
       default-days: 7
     rebase-strategy: "disabled"
     labels: ["autoupdate"]
+    ignore:
+      # TODO: drop when dpnp (https://github.com/IntelPython/dpnp/issues/3222) and dpctl, which os-llvm-sycl-build.yml builds from source, move to scikit-build-core; 1.0 dropped the classic backend
+      - dependency-name: "scikit-build"
+        versions: [">=1.0"]
+      # Pinned to match [build-system].requires in pyproject.toml and the conda recipes, which Dependabot doesn't bump
+      - dependency-name: "versioneer"
     groups:
+      # os_llvm_sycl_build.txt, coverity.txt: a bump that breaks a build blocks no other pin
+      # (an update joins the first group it matches, so keep this before "pip")
+      build:
+        patterns:
+          - "cmake"
+          - "cython"
+          - "mkl-devel-dpcpp"
+          - "ninja"
+          - "numpy"
+          - "onedpl-devel"
+          - "pytest"
+          - "scikit-build"
+          - "setuptools"
+          - "versioneer"
+          - "wheel"
       pip:
         patterns: ["*"]
 
