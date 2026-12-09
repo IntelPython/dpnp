@@ -1105,6 +1105,19 @@ class TestRationalFunctions:
         result = dpnp.lcm(ia, ib)
         assert_array_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "dt", get_integer_dtypes(all_int_types=True, no_unsigned=True)
+    )
+    def test_lcm_overflow_wraps(self, dt):
+        m = numpy.iinfo(dt).max
+        a = numpy.array([m, -m], dtype=dt)
+        b = numpy.array([m - 1, m - 1], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        expected = numpy.lcm(a, b)
+        result = dpnp.lcm(ia, ib)
+        assert_array_equal(result, expected)
+
     @pytest.mark.parametrize("func", ["gcd", "lcm"])
     @pytest.mark.parametrize("xp", [dpnp, numpy])
     def test_inf_and_nan(self, func, xp):

@@ -50,13 +50,18 @@ struct LcmFunctor
         if (in1 == 0 || in2 == 0)
             return 0;
 
-        resT res = in1 / dpnp::tensor::math_utils::gcd(in1, in2) * in2;
+        // Unsigned, at least unsigned int wide: the product wraps as in NumPy
+        using uT =
+            std::common_type_t<std::make_unsigned_t<argT1>, unsigned int>;
+        const uT q =
+            static_cast<uT>(in1 / dpnp::tensor::math_utils::gcd(in1, in2));
+        uT res = q * static_cast<uT>(in2);
         if constexpr (std::is_signed_v<argT1>) {
-            if (res < 0) {
-                return -res;
+            if ((in1 < 0) != (in2 < 0)) {
+                res = uT(0) - res;
             }
         }
-        return res;
+        return static_cast<resT>(res);
     }
 };
 } // namespace dpnp::tensor::kernels::lcm
