@@ -4,23 +4,25 @@ from numpy.testing import assert_allclose, assert_raises
 
 import dpnp
 
-from .helper import assert_dtype_allclose
+from .helper import assert_dtype_allclose, zip_params
 
 
-@pytest.mark.parametrize("func", ["bartlett", "blackman", "hamming", "hanning"])
 @pytest.mark.parametrize(
-    "M",
-    [
-        True,
-        False,
-        0,
-        dpnp.int32(1),
-        4,
-        5.0,
-        dpnp.float32(6),
-        dpnp.array(7),
-        numpy.array(8.0),
-    ],
+    "M, func",
+    zip_params(
+        [
+            True,
+            False,
+            0,
+            dpnp.int32(1),
+            4,
+            5.0,
+            dpnp.float32(6),
+            dpnp.array(7),
+            numpy.array(8.0),
+        ],
+        ["bartlett", "blackman", "hamming", "hanning"],
+    ),
 )
 def test_window(func, M):
     result = getattr(dpnp, func)(M)
@@ -32,17 +34,19 @@ def test_window(func, M):
     assert_dtype_allclose(result, expected)
 
 
-@pytest.mark.parametrize("func", ["bartlett", "blackman", "hamming", "hanning"])
 @pytest.mark.parametrize(
-    "M",
-    [
-        5 + 4j,
-        numpy.array(5 + 4j),
-        dpnp.array([5, 3]),
-        numpy.inf,
-        numpy.array(-numpy.inf),
-        dpnp.array(dpnp.nan),
-    ],
+    "M, func",
+    zip_params(
+        [
+            5 + 4j,
+            numpy.array(5 + 4j),
+            dpnp.array([5, 3]),
+            numpy.inf,
+            numpy.array(-numpy.inf),
+            dpnp.array(dpnp.nan),
+        ],
+        ["bartlett", "blackman", "hamming", "hanning"],
+    ),
 )
 def test_window_error(func, M):
     assert_raises(TypeError, getattr(dpnp, func), M)

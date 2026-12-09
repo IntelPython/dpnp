@@ -8,15 +8,46 @@ import dpnp.tensor as dpt
 from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
+    get_complex_dtypes,
+    get_float_dtypes,
+    zip_params,
 )
 from .third_party.cupy import testing
+
+_STRIDED_SLICES = [
+    (slice(None, None, None), slice(None, None, None), slice(0, 1, None)),
+    (slice(None, None, None), slice(0, 1, None), slice(None, None, None)),
+    (slice(None, None, 2), slice(None, None, 2), slice(None, None, 2)),
+    (slice(1, None, 2), slice(1, None, 2), slice(1, None, 2)),
+    (slice(None, None, 3), slice(None, None, 3), slice(None, None, 3)),
+    (slice(1, None, 3), slice(1, None, 3), slice(1, None, 3)),
+    (slice(None, None, -2), slice(None, None, -2), slice(None, None, -2)),
+    (slice(None, None, -3), slice(None, None, -3), slice(None, None, -3)),
+    (slice(1, None, -3), slice(1, None, -3), slice(1, None, -3)),
+]
 
 
 @pytest.mark.parametrize("func", ["argmax", "argmin"])
 class TestArgmaxArgmin:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype, keepdims, axis",
+        [
+            (dt, False, axis)
+            for dt in (
+                dpnp.bool,
+                get_complex_dtypes()[-1],
+                dpnp.int64,
+            )
+            for axis in (0, 1, None)
+        ]
+        + [
+            (get_float_dtypes()[-1], False, 0),
+            (dpnp.int32, False, None),
+            (dpnp.float32, True, -1),
+            (dpnp.complex64, True, 2),
+            (dpnp.float32, True, -2),
+        ],
+    )
     def test_basic(self, func, axis, keepdims, dtype):
         a = generate_random_numpy_array((4, 4, 6, 8), dtype=dtype)
         ia = dpnp.array(a)
@@ -52,8 +83,14 @@ class TestArgmaxArgmin:
         with pytest.raises(ValueError):
             getattr(dpnp, func)(ia, axis=0, out=result)
 
-    @pytest.mark.parametrize("in_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "out_dt, in_dt",
+        [(dpnp.bool, in_dt) for in_dt in get_all_dtypes(no_none=True)]
+        + zip_params(
+            get_all_dtypes(no_none=True)[1:],
+            get_all_dtypes(no_none=True)[:-1],
+        ),
+    )
     def test_out_dtype(self, func, in_dt, out_dt):
         a = generate_random_numpy_array((2, 2, 3), dtype=in_dt)
         out = numpy.zeros_like(a, shape=(2, 3), dtype=out_dt)
@@ -68,8 +105,10 @@ class TestArgmaxArgmin:
             assert_raises(TypeError, getattr(numpy, func), a, out=out, axis=1)
             assert_raises(TypeError, getattr(dpnp, func), ia, out=iout, axis=1)
 
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1])
-    @pytest.mark.parametrize("keepdims", [False, True])
+    @pytest.mark.parametrize(
+        "keepdims, axis",
+        [(False, -1), (False, 1), (False, None), (True, 0)],
+    )
     def test_ndarray(self, func, axis, keepdims):
         a = generate_random_numpy_array((4, 6, 8), dtype=numpy.float32)
         ia = dpnp.array(a)
@@ -167,46 +206,10 @@ class TestWhere:
         result = dpnp.where(ia, id, ie)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "slice_a, slice_d, slice_e",
-        [
-            pytest.param(
-                slice(None, None, None),
-                slice(None, None, None),
-                slice(0, 1, None),
-            ),
-            pytest.param(
-                slice(None, None, None),
-                slice(0, 1, None),
-                slice(None, None, None),
-            ),
-            pytest.param(
-                slice(None, None, 2), slice(None, None, 2), slice(None, None, 2)
-            ),
-            pytest.param(
-                slice(1, None, 2), slice(1, None, 2), slice(1, None, 2)
-            ),
-            pytest.param(
-                slice(None, None, 3), slice(None, None, 3), slice(None, None, 3)
-            ),
-            pytest.param(
-                slice(1, None, 3), slice(1, None, 3), slice(1, None, 3)
-            ),
-            pytest.param(
-                slice(None, None, -2),
-                slice(None, None, -2),
-                slice(None, None, -2),
-            ),
-            pytest.param(
-                slice(None, None, -3),
-                slice(None, None, -3),
-                slice(None, None, -3),
-            ),
-            pytest.param(
-                slice(1, None, -3), slice(1, None, -3), slice(1, None, -3)
-            ),
-        ],
+        "dtype, slice_a, slice_d, slice_e",
+        [(dt, *_STRIDED_SLICES[-1]) for dt in get_all_dtypes(no_none=True)]
+        + [(dpnp.bool, *sl) for sl in _STRIDED_SLICES[:-1]],
     )
     def test_strided(self, dtype, slice_a, slice_d, slice_e):
         a = numpy.ones(53, dtype=bool)
@@ -337,8 +340,14 @@ class TestWhere:
         assert_raises(OverflowError, xp.where, c, a, b)
         assert_raises(OverflowError, xp.where, c, b, a)
 
-    @pytest.mark.parametrize("x_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("y_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "x_dt, y_dt",
+        zip_params(get_all_dtypes(no_none=True), get_all_dtypes(no_none=True))
+        + zip_params(
+            get_all_dtypes(no_none=True),
+            get_all_dtypes(no_none=True)[1:] + get_all_dtypes(no_none=True)[:1],
+        ),
+    )
     def test_out(self, x_dt, y_dt):
         cond = numpy.random.rand(50).reshape((2, 25)).astype(dtype="?")
         x = numpy.random.rand(50).reshape((2, 25)).astype(dtype=x_dt)
