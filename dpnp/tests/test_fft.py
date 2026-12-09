@@ -9,6 +9,7 @@ import dpnp
 import dpnp.tensor as dpt
 from dpnp.dpnp_utils import map_dtype_to_device
 from dpnp.exceptions import ExecutionPlacementError
+from dpnp.fft.dpnp_utils_fft import _descriptor_cache, _DescriptorCache
 
 from .helper import (
     assert_dtype_allclose,
@@ -994,6 +995,8 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
     monkeypatch.setattr(fi, name, _fft)
     a = dpnp.ones(64, dtype=dpnp.complex64)
     dpnp.fft.fft(a, out=a if in_place else None)
+    # leaves the descriptor to the extension
+    _descriptor_cache.clear()
     dsc_ref, fft_ev = calls[0]
     # the extension keeps only the arrays alive while the FFT runs
     assert dsc_ref() is not None
@@ -1001,3 +1004,54 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
     fft_ev.wait()
     dpnp.fft.fft(a)
     assert dsc_ref() is None
+
+
+class TestDescriptorCache:
+    def test_reuse(self, monkeypatch):
+        import dpnp.libtensor._fft_impl as fi
+
+        fft_fn = fi._fft_out_of_place
+        calls = []
+
+        def _fft(dsc, *args, depends, **kwargs):
+            fft_ev, ht_ev = fft_fn(dsc, *args, depends=depends, **kwargs)
+            calls.append((dsc, depends, fft_ev))
+            return fft_ev, ht_ev
+
+        monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
+        a = generate_random_numpy_array(64, dtype=dpnp.complex64)
+        ia = dpnp.array(a)
+        for _ in range(2):
+            assert_dtype_allclose(dpnp.fft.fft(ia), numpy.fft.fft(a))
+        dpnp.fft.fft(dpnp.ones(32, dtype=dpnp.complex64))
+
+        assert calls[0][0] is calls[1][0]
+        # ordered after the previous transform with the descriptor
+        assert calls[0][2] in calls[1][1]
+        assert calls[2][0] is not calls[0][0]
+
+    def test_evicts_least_recently_used(self):
+        cache = _DescriptorCache(size=2)
+        a = cache.get("a", object)
+        cache.get("b", object)
+        assert cache.get("a", object) is a
+        cache.get("c", object)
+
+        assert len(cache) == 2
+        assert "a" in cache
+        assert "b" not in cache
+        cache.clear()
+        assert len(cache) == 0
+
+    def test_keeps_descriptor_committed_meanwhile(self):
+        cache = _DescriptorCache()
+        inner = []
+
+        def make_descriptor():
+            # as if another thread committed one for the key meanwhile
+            inner.append(cache.get("a", object))
+            return object()
+
+        entry = cache.get("a", make_descriptor)
+        assert entry is inner[0]
+        assert len(cache) == 1
