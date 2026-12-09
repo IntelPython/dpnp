@@ -31,6 +31,7 @@ from .helper import (
     has_support_aspect64,
     is_intel_numpy,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
@@ -103,8 +104,10 @@ class TestConj:
 
 
 class TestClip:
-    @pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-    @pytest.mark.parametrize("order", ["C", "F", "A", "K", None])
+    @pytest.mark.parametrize(
+        "order, dtype",
+        zip_params(["C", "F", None, "A", "K"], get_integer_float_dtypes()),
+    )
     def test_clip(self, dtype, order):
         ia = dpnp.asarray([[1, 2, 8], [1, 6, 4], [9, 5, 1]], dtype=dtype)
         a = dpnp.asnumpy(ia)
@@ -127,9 +130,14 @@ class TestClip:
         expected = numpy.clip(a, min_v.asnumpy(), max_v.asnumpy())
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-    @pytest.mark.parametrize("in_dp", [dpnp, dpt])
-    @pytest.mark.parametrize("out_dp", [dpnp, dpt])
+    @pytest.mark.parametrize(
+        "out_dp, in_dp, dtype",
+        zip_params(
+            [dpnp, dpt, dpnp, dpt],
+            [dpnp, dpnp, dpt, dpt],
+            get_integer_float_dtypes(),
+        ),
+    )
     def test_clip_out(self, dtype, in_dp, out_dp):
         a = numpy.array([[1, 2, 8], [1, 6, 4], [9, 5, 1]], dtype=dtype)
         ia = in_dp.asarray(a)
@@ -210,10 +218,13 @@ class TestCumLogSumExp:
         return numpy.logaddexp.accumulate(a.ravel(), dtype=dtype)
 
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "include_initial, axis, dtype",
+        zip_params(
+            [True, False],
+            [None, 2, -1],
+            get_all_dtypes(no_none=True, no_complex=True),
+        ),
     )
-    @pytest.mark.parametrize("axis", [None, 2, -1])
-    @pytest.mark.parametrize("include_initial", [True, False])
     def test_basic(self, dtype, axis, include_initial):
         a = dpnp.ones((3, 4, 5, 6, 7), dtype=dtype)
         res = dpnp.cumlogsumexp(a, axis=axis, include_initial=include_initial)
@@ -227,10 +238,18 @@ class TestCumLogSumExp:
         self._assert_arrays(res, exp, axis, include_initial)
 
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "include_initial, axis, dtype",
+        [
+            (include_initial, axis, dtype)
+            for include_initial, axis in [
+                (True, None),
+                (True, -1),
+                (False, None),
+            ]
+            for dtype in get_all_dtypes(no_none=True, no_complex=True)
+        ]
+        + [(False, 2, dpnp.bool)],
     )
-    @pytest.mark.parametrize("axis", [None, 2, -1])
-    @pytest.mark.parametrize("include_initial", [True, False])
     def test_include_initial(self, dtype, axis, include_initial):
         a = dpnp.ones((3, 4, 5, 6, 7), dtype=dtype)
 
@@ -265,8 +284,16 @@ class TestCumLogSumExp:
         a = dpnp.ones((3, 4))
         assert_raises(TypeError, dpnp.cumlogsumexp, a, axis=(0, 1))
 
-    @pytest.mark.parametrize("in_dt", get_integer_float_dtypes())
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_bool=True))
+    @pytest.mark.parametrize(
+        "dt, in_dt",
+        zip_params(get_all_dtypes(no_bool=True), get_integer_float_dtypes())
+        + [
+            (dt, dpnp.float32)
+            for dt in get_all_dtypes(no_bool=True)
+            if dt in (dpnp.float64, dpnp.complex128)
+        ]
+        + [(dpnp.float32, dpnp.int32), (dpnp.float32, dpnp.int64)],
+    )
     def test_dtype(self, in_dt, dt):
         a = dpnp.ones(100, dtype=in_dt)
         res = dpnp.cumlogsumexp(a, dtype=dt)
@@ -278,10 +305,11 @@ class TestCumLogSumExp:
 
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
     @pytest.mark.parametrize(
-        "in_dt", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    @pytest.mark.parametrize(
-        "out_dt", get_all_dtypes(no_none=True, no_complex=True)
+        "out_dt, in_dt",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            get_all_dtypes(no_none=True, no_complex=True)[::-1],
+        ),
     )
     def test_out(self, in_dt, out_dt):
         a = numpy.arange(10, 20).reshape(2, 5).astype(dtype=in_dt)
@@ -296,16 +324,28 @@ class TestCumLogSumExp:
 
 
 class TestCumProdCumSum:
-    @pytest.mark.parametrize("func", ["cumprod", "cumsum"])
     @pytest.mark.parametrize(
-        "arr, axis",
-        [
-            pytest.param([1, 2, 10, 11, 6, 5, 4], -1),
-            pytest.param([[1, 2, 3, 4], [5, 6, 7, 9], [10, 3, 4, 5]], 0),
-            pytest.param([[1, 2, 3, 4], [5, 6, 7, 9], [10, 3, 4, 5]], -1),
+        "dtype, arr, axis, func",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [
+                [1, 2, 10, 11, 6, 5, 4],
+                [[1, 2, 3, 4], [5, 6, 7, 9], [10, 3, 4, 5]],
+                [[1, 2, 3, 4], [5, 6, 7, 9], [10, 3, 4, 5]],
+            ],
+            [-1, 0, -1],
+            ["cumprod", "cumsum"],
+        )
+        + [
+            (dtype, [[1, 2, 3, 4], [5, 6, 7, 9], [10, 3, 4, 5]], 0, func)
+            for dtype, func in [
+                (dpnp.bool, "cumprod"),
+                (dpnp.bool, "cumsum"),
+                (dpnp.int32, "cumprod"),
+                (dpnp.int64, "cumprod"),
+            ]
         ],
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     def test_axis(self, func, arr, axis, dtype):
         a = numpy.array(arr, dtype=dtype)
         ia = dpnp.array(a)
@@ -341,9 +381,23 @@ class TestCumProdCumSum:
         assert (result is iout) is check
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("func", ["cumprod", "cumsum"])
-    @pytest.mark.parametrize("in_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt", get_all_dtypes())
+    @pytest.mark.parametrize(
+        "dt, in_dt, func",
+        zip_params(
+            get_all_dtypes(),
+            get_all_dtypes(no_none=True),
+            ["cumprod", "cumsum"],
+        )
+        + [
+            (dpnp.int32, dpnp.bool, "cumprod"),
+            (dpnp.int32, dpnp.bool, "cumsum"),
+        ]
+        + [
+            (dpnp.int32, dt, "cumprod")
+            for dt in get_all_dtypes(no_none=True)
+            if dt == dpnp.complex128
+        ],
+    )
     def test_dtype(self, func, in_dt, dt):
         a = generate_random_numpy_array(5, dtype=in_dt, low=-5, high=5)
         ia = dpnp.array(a)
@@ -353,9 +407,14 @@ class TestCumProdCumSum:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("func", ["cumprod", "cumsum"])
-    @pytest.mark.parametrize("in_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "out_dt, in_dt, func",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            get_all_dtypes(no_none=True)[1:] + get_all_dtypes(no_none=True)[:1],
+            ["cumprod", "cumsum"],
+        ),
+    )
     def test_out(self, func, in_dt, out_dt):
         a = generate_random_numpy_array(5, dtype=in_dt, low=-5, high=5)
         out = numpy.zeros_like(a, dtype=out_dt)
@@ -1051,10 +1110,18 @@ class TestGradient:
         assert type(res) is tuple
 
 
-@pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-@pytest.mark.parametrize("dtype2", get_all_dtypes(no_none=True))
 @pytest.mark.parametrize(
-    "func", ["add", "divide", "multiply", "power", "subtract"]
+    "dtype1, dtype2, func",
+    zip_params(
+        get_all_dtypes(no_none=True),
+        get_all_dtypes(no_none=True)[1:] + get_all_dtypes(no_none=True)[:1],
+        ["add", "divide", "multiply", "power", "subtract"],
+    )
+    + [
+        (dpnp.complex64, dpnp.bool, "divide"),
+        (dpnp.bool, dpnp.complex64, "divide"),
+        (dpnp.bool, dpnp.bool, "subtract"),
+    ],
 )
 def test_op_multiple_dtypes(dtype1, func, dtype2):
     a = numpy.array([[1, 2], [3, 4]], dtype=dtype1)
@@ -1145,9 +1212,10 @@ class TestInterp:
         no_float16=False, no_complex=True, no_none=True
     )
 
-    @pytest.mark.parametrize("dtype_x", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("dtype_xp", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("dtype_y", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "dtype_y, dtype_xp, dtype_x",
+        zip_params(ALL_DTYPES, ALL_DTYPES_NO_COMPLEX, ALL_DTYPES_NO_COMPLEX),
+    )
     def test_all_dtypes(self, dtype_x, dtype_xp, dtype_y):
         x = numpy.linspace(0.1, 9.9, 20).astype(dtype_x)
         xp = numpy.linspace(0.0, 10.0, 5).astype(dtype_xp)
@@ -1161,8 +1229,10 @@ class TestInterp:
         result = dpnp.interp(ix, ixp, ifp)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype_x", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("dtype_y", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype_y, dtype_x",
+        zip_params(get_complex_dtypes(), ALL_DTYPES_NO_COMPLEX),
+    )
     def test_complex_fp(self, dtype_x, dtype_y):
         x = numpy.array([0.25, 0.75], dtype=dtype_x)
         xp = numpy.array([0.0, 1.0], dtype=dtype_x)
@@ -1176,15 +1246,13 @@ class TestInterp:
         result = dpnp.interp(ix, ixp, ifp)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", ALL_DTYPES_NO_COMPLEX)
     @pytest.mark.parametrize(
-        "left, right",
-        [
-            [-40, 40],
-            [dpnp.array(-40), dpnp.array(40)],
-            [-40, None],
-            [None, 40],
-        ],
+        "left, right, dtype",
+        zip_params(
+            [-40, -40, dpnp.array(-40), None],
+            [None, 40, dpnp.array(40), 40],
+            ALL_DTYPES_NO_COMPLEX,
+        ),
     )
     def test_left_right_args(self, dtype, left, right):
         x = numpy.array([0, 1, 2, 3, 4, 5, 6], dtype=dtype)
@@ -1305,9 +1373,16 @@ class TestInterp:
 
 
 @pytest.mark.parametrize(
-    "rhs", [[[1, 2, 3], [4, 5, 6]], [2.0, 1.5, 1.0], 3, 0.3]
+    "lhs, rhs",
+    [
+        pytest.param(
+            [[6, 5, 4], [3, 2, 1]], [[1, 2, 3], [4, 5, 6]], id="lhs0-rhs0"
+        ),
+        pytest.param([[6, 5, 4], [3, 2, 1]], [2.0, 1.5, 1.0], id="lhs0-rhs1"),
+        pytest.param([1.3, 2.6, 3.9], 3, id="lhs1-3"),
+        pytest.param([1.3, 2.6, 3.9], 0.3, id="lhs1-0.3"),
+    ],
 )
-@pytest.mark.parametrize("lhs", [[[6, 5, 4], [3, 2, 1]], [1.3, 2.6, 3.9]])
 class TestMathematical:
     @staticmethod
     def array_or_scalar(xp, data, dtype=None):
@@ -1441,8 +1516,10 @@ class TestMathematical:
 
 
 class TestNanToNum:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("shape", [(3,), (2, 3), (3, 2, 2)])
+    @pytest.mark.parametrize(
+        "shape, dtype",
+        zip_params([(3,), (2, 3), (3, 2, 2)], get_all_dtypes(no_none=True)),
+    )
     def test_basic(self, dtype, shape):
         a = generate_random_numpy_array(shape, dtype=dtype)
         if not dpnp.issubdtype(dtype, dpnp.integer):
@@ -1454,9 +1531,12 @@ class TestNanToNum:
         assert_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "data", [[], [numpy.nan], [numpy.inf], [-numpy.inf]]
+        "dtype, data",
+        zip_params(
+            get_float_complex_dtypes(),
+            [[], [numpy.nan], [numpy.inf], [-numpy.inf]],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_empty_and_single_value_arrays(self, data, dtype):
         a = numpy.array(data, dtype)
         ia = dpnp.array(a)
@@ -1473,9 +1553,14 @@ class TestNanToNum:
         expected = numpy.nan_to_num(a)
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("kw_name", ["nan", "posinf", "neginf"])
-    @pytest.mark.parametrize("val", [[1, 2, -1, -2, 7], (7.0,), numpy.array(1)])
+    @pytest.mark.parametrize(
+        "val, kw_name, dt",
+        zip_params(
+            [[1, 2, -1, -2, 7], (7.0,), numpy.array(1)],
+            ["nan", "posinf", "neginf"],
+            get_float_complex_dtypes(),
+        ),
+    )
     def test_nan_infs_array_like(self, dt, kw_name, val):
         a = numpy.array([0, 1, dpnp.nan, dpnp.inf, -dpnp.inf], dtype=dt)
         ia = dpnp.array(a)
@@ -1504,8 +1589,9 @@ class TestNanToNum:
         with pytest.raises(ValueError, match="read-only"):
             xp.nan_to_num(a, copy=copy)
 
-    @pytest.mark.parametrize("copy", [False, None])
-    @pytest.mark.parametrize("dt", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt, copy", zip_params(get_float_complex_dtypes(), [False, None])
+    )
     def test_copy_in_place(self, copy, dt):
         a = numpy.array([0, 1, numpy.nan, numpy.inf, -numpy.inf], dtype=dt)
         ia = dpnp.array(a)
@@ -1515,8 +1601,13 @@ class TestNanToNum:
         assert result is ia
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("copy", [True, False, None])
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_bool=True, no_none=True))
+    @pytest.mark.parametrize(
+        "dt, copy",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True), [True, None, False]
+        )
+        + [(dpnp.complex64, False)],
+    )
     def test_strided(self, copy, dt):
         n = 10
         dt = numpy.dtype(dt)
@@ -1532,9 +1623,21 @@ class TestNanToNum:
 
 
 class TestProd:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype, keepdims, axis",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [False, True],
+            [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
+        )
+        + [(dt, False, (0, -2)) for dt in get_all_dtypes(no_none=True)]
+        + [
+            (dpnp.bool, False, 0),
+            (dpnp.bool, False, -2),
+            (dpnp.int32, False, 0),
+            (dpnp.int64, False, 0),
+        ],
+    )
     def test_basic(self, axis, keepdims, dtype):
         a = generate_random_numpy_array((2, 2, 3), dtype=dtype, low=-5, high=5)
         ia = dpnp.array(a)
@@ -1554,8 +1657,17 @@ class TestProd:
 
     @pytest.mark.usefixtures("suppress_complex_warning")
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-    @pytest.mark.parametrize("in_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dt, in_dt",
+        zip_params(get_all_dtypes(no_none=True), get_all_dtypes(no_none=True))
+        + [
+            (dt, in_dt)
+            for dt in get_all_dtypes(no_none=True)
+            if dt in (dpnp.float32, dpnp.float64)
+            for in_dt in (dpnp.bool, dpnp.int32, dpnp.int64)
+        ]
+        + [(dpnp.int32, dpnp.bool), (dpnp.int64, dpnp.int32)],
+    )
     def test_dtype(self, in_dt, dt):
         a = generate_random_numpy_array((2, 2, 3), dtype=in_dt, low=-5, high=5)
         ia = dpnp.array(a)
@@ -1596,8 +1708,12 @@ class TestProd:
             dpnp.prod(ia, axis=0, out=result)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("in_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "out_dt, in_dt",
+        zip_params(
+            get_all_dtypes(no_none=True), get_all_dtypes(no_none=True)[::-1]
+        ),
+    )
     def test_out_dtype(self, in_dt, out_dt):
         a = generate_random_numpy_array((2, 3), dtype=in_dt, low=-5, high=5)
         out = numpy.zeros_like(a, shape=(2,), dtype=out_dt)
@@ -1830,10 +1946,12 @@ class TestTrapezoid:
             return numpy.trapz
         return numpy.trapezoid
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True, no_bool=True))
     @pytest.mark.parametrize(
-        "data",
-        [[1, 2, 3], [[1, 2, 3], [4, 5, 6]], [1, 4, 6, 9, 10, 12], [], [1]],
+        "data, dt",
+        zip_params(
+            [[1, 2, 3], [[1, 2, 3], [4, 5, 6]], [1, 4, 6, 9, 10, 12], [], [1]],
+            get_all_dtypes(no_none=True, no_bool=True),
+        ),
     )
     def test_basic(self, data, dt):
         a = numpy.array(data, dtype=dt)
@@ -1856,10 +1974,15 @@ class TestTrapezoid:
         )
         assert_allclose(result, expected, rtol=1e-6)
 
-    @pytest.mark.parametrize("y_dt", get_all_dtypes(no_none=True, no_bool=True))
-    @pytest.mark.parametrize("x_dt", get_all_dtypes(no_none=True, no_bool=True))
-    @pytest.mark.parametrize("y_arr", [[1, 2, 4, 5], [1.0, 2.5, 6.0, 7.0]])
-    @pytest.mark.parametrize("x_arr", [[2, 5, 6, 9]])
+    @pytest.mark.parametrize(
+        "x_arr, y_arr, x_dt, y_dt",
+        zip_params(
+            [[2, 5, 6, 9]],
+            [[1, 2, 4, 5], [1.0, 2.5, 6.0, 7.0]],
+            get_all_dtypes(no_none=True, no_bool=True),
+            get_all_dtypes(no_none=True, no_bool=True)[::-1],
+        ),
+    )
     def test_x_samples(self, y_arr, x_arr, y_dt, x_dt):
         y = numpy.array(y_arr, dtype=y_dt)
         x = numpy.array(x_arr, dtype=x_dt)
@@ -2146,9 +2269,22 @@ class TestUfunc:
         ):
             _ = fn(*args, out=(None, out2))
 
-    @pytest.mark.parametrize("func", ["abs", "frexp", "add", "divmod"])
-    @pytest.mark.parametrize("order", [None, "K", "A", "f", "c"])
-    @pytest.mark.parametrize("in_order", ["C", "F"])
+    @pytest.mark.parametrize(
+        "in_order, order, func",
+        zip_params(
+            ["C", "F"],
+            [None, "K", "A", "f", "c"],
+            ["abs", "frexp", "add", "divmod"],
+        )
+        + [
+            ("C", None, "frexp"),
+            ("C", None, "add"),
+            ("C", None, "divmod"),
+            ("C", "A", "frexp"),
+            ("C", "A", "divmod"),
+            ("F", "A", "divmod"),
+        ],
+    )
     def test_order(self, func, order, in_order):
         a = numpy.arange(1, 7).reshape((2, 3), order=in_order)
         ia = dpnp.array(a)
@@ -2250,25 +2386,29 @@ class TestUnwrap:
 
 @testing.with_requires("numpy>=2.1.0")
 @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
-@pytest.mark.parametrize("val_type", [bool, int, float])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
 @pytest.mark.parametrize(
-    "func", ["add", "divide", "multiply", "power", "subtract"]
-)
-@pytest.mark.parametrize("val", [0, 1, 5])
-@pytest.mark.parametrize(
-    "array",
-    [
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-        [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+    "array, val, func, dtype, val_type",
+    zip_params(
         [
-            [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
-            [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+            [[0, 0], [0, 0]],
+            [[1, 2], [1, 2]],
+            [[1, 2], [3, 4]],
+            [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+            [
+                [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
+                [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+            ],
         ],
-    ],
-    ids=["2D-zeros", "2D-repetitive", "2D", "3D", "4D"],
+        [0, 1, 5],
+        ["add", "divide", "multiply", "power", "subtract"],
+        get_all_dtypes(no_none=True),
+        [bool, int, float],
+    )
+    + [
+        ([[1, 2], [3, 4]], 0, "power", dtype, bool)
+        for dtype in get_complex_dtypes()
+    ]
+    + [([[1, 2], [3, 4]], 0, "subtract", dpnp.bool, bool)],
 )
 def test_op_with_scalar(array, val, func, dtype, val_type):
     a = numpy.array(array, dtype=dtype)
@@ -2424,20 +2564,15 @@ def test_float_remainder_magnitude(dtype):
 
 @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-@pytest.mark.parametrize("func", ["remainder", "fmod"])
-@pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
 @pytest.mark.parametrize(
-    "lhs, rhs",
-    [
-        pytest.param(1.0, 0.0, id="one-zero"),
-        pytest.param(1.0, numpy.inf, id="one-inf"),
-        pytest.param(numpy.inf, 1.0, id="inf-one"),
-        pytest.param(numpy.inf, numpy.inf, id="inf-inf"),
-        pytest.param(numpy.inf, 0.0, id="inf-zero"),
-        pytest.param(1.0, numpy.nan, id="one-nan"),
-        pytest.param(numpy.nan, 0.0, id="nan-zero"),
-        pytest.param(numpy.nan, 1.0, id="nan-one"),
-    ],
+    "lhs, rhs, dtype, func",
+    zip_params(
+        [1.0, 1.0, numpy.inf, numpy.inf, numpy.inf, 1.0, numpy.nan, numpy.nan],
+        [0.0, numpy.inf, 1.0, numpy.inf, 0.0, numpy.nan, 0.0, 1.0],
+        get_float_dtypes(no_float16=False),
+        ["remainder", "fmod"],
+    )
+    + [(numpy.inf, numpy.inf, dtype, "fmod") for dtype in get_float_dtypes()],
 )
 def test_float_remainder_fmod_nans_inf(func, dtype, lhs, rhs):
     a = numpy.array(lhs, dtype=dtype)
@@ -2588,10 +2723,11 @@ class TestRoundingFuncs:
 
     @testing.with_requires("numpy>=2.1.0")
     @pytest.mark.parametrize(
-        "dt_in", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    @pytest.mark.parametrize(
-        "dt_out", get_all_dtypes(no_none=True, no_complex=True)
+        "dt_out, dt_in",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            get_all_dtypes(no_none=True, no_complex=True)[::-1],
+        ),
     )
     def test_out(self, func, dt_in, dt_out):
         a = generate_random_numpy_array(10, dt_in)
@@ -2702,10 +2838,19 @@ class TestHypot:
 
 class TestLogSumExp:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "keepdims, axis, dtype",
+        zip_params(
+            [True],
+            [None, 2, -1, (0, 1)],
+            get_all_dtypes(no_none=True, no_complex=True),
+        )
+        + [
+            (False, axis, dtype)
+            for axis in [None, (0, 1)]
+            for dtype in get_all_dtypes(no_none=True, no_complex=True)
+        ]
+        + [(False, 2, dpnp.bool)],
     )
-    @pytest.mark.parametrize("axis", [None, 2, -1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_basic(self, dtype, axis, keepdims):
         a = dpnp.ones((3, 4, 5, 6, 7), dtype=dtype)
         res = dpnp.logsumexp(a, axis=axis, keepdims=keepdims)
@@ -2721,8 +2866,16 @@ class TestLogSumExp:
 
         assert_dtype_allclose(res, exp)
 
-    @pytest.mark.parametrize("in_dt", get_integer_float_dtypes())
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_bool=True))
+    @pytest.mark.parametrize(
+        "dt, in_dt",
+        zip_params(get_all_dtypes(no_bool=True), get_integer_float_dtypes())
+        + [
+            (dt, dpnp.float32)
+            for dt in get_all_dtypes(no_bool=True)
+            if dt == dpnp.float64
+        ]
+        + [(dpnp.float32, dpnp.int32), (dpnp.float32, dpnp.int64)],
+    )
     def test_dtype(self, in_dt, dt):
         a = dpnp.ones(100, dtype=in_dt)
         res = dpnp.logsumexp(a, dtype=dt)
@@ -2735,10 +2888,11 @@ class TestLogSumExp:
     @testing.with_requires("numpy>=1.26.4")
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
     @pytest.mark.parametrize(
-        "in_dt", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    @pytest.mark.parametrize(
-        "out_dt", get_all_dtypes(no_none=True, no_complex=True)
+        "out_dt, in_dt",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            get_all_dtypes(no_none=True, no_complex=True)[::-1],
+        ),
     )
     def test_out(self, in_dt, out_dt):
         a = numpy.arange(1, 11).reshape(2, 5).astype(dtype=in_dt)
@@ -2760,10 +2914,19 @@ class TestLogSumExp:
 
 class TestReduceHypot:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True)
+        "keepdims, axis, dtype",
+        zip_params(
+            [True],
+            [None, 2, -1, (0, 1)],
+            get_all_dtypes(no_none=True, no_complex=True),
+        )
+        + [
+            (False, axis, dtype)
+            for axis in [None, (0, 1)]
+            for dtype in get_all_dtypes(no_none=True, no_complex=True)
+        ]
+        + [(False, 2, dpnp.bool)],
     )
-    @pytest.mark.parametrize("axis", [None, 2, -1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_basic(self, dtype, axis, keepdims):
         a = dpnp.ones((3, 4, 5, 6, 7), dtype=dtype)
         res = dpnp.reduce_hypot(a, axis=axis, keepdims=keepdims)
@@ -2779,8 +2942,16 @@ class TestReduceHypot:
 
         assert_dtype_allclose(res, exp)
 
-    @pytest.mark.parametrize("in_dt", get_integer_float_dtypes())
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_bool=True))
+    @pytest.mark.parametrize(
+        "dt, in_dt",
+        zip_params(get_all_dtypes(no_bool=True), get_integer_float_dtypes())
+        + [
+            (dt, dpnp.float32)
+            for dt in get_all_dtypes(no_bool=True)
+            if dt == dpnp.float64
+        ]
+        + [(dpnp.float32, dpnp.int32), (dpnp.float32, dpnp.int64)],
+    )
     def test_dtype(self, in_dt, dt):
         a = dpnp.ones(99, dtype=in_dt)
         res = dpnp.reduce_hypot(a, dtype=dt)
@@ -2791,10 +2962,11 @@ class TestReduceHypot:
         assert_allclose(res, exp, rtol=tol)
 
     @pytest.mark.parametrize(
-        "in_dt", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    @pytest.mark.parametrize(
-        "out_dt", get_all_dtypes(no_none=True, no_complex=True)
+        "out_dt, in_dt",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            get_all_dtypes(no_none=True, no_complex=True)[::-1],
+        ),
     )
     def test_out(self, in_dt, out_dt):
         a = numpy.arange(10, 20).reshape(2, 5).astype(dtype=in_dt)

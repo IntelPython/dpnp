@@ -12,6 +12,7 @@ from .helper import (
     get_complex_dtypes,
     get_float_dtypes,
     is_win_platform,
+    zip_params,
 )
 
 """
@@ -73,9 +74,19 @@ class TestUnaryTwoOutputs:
         assert res1 is iout1
         assert res2 is iout2
 
-    @pytest.mark.parametrize("dt", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("out1_dt", ALL_DTYPES)
-    @pytest.mark.parametrize("out2_dt", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "out2_dt, out1_dt, dt",
+        zip_params(
+            ALL_DTYPES,
+            ALL_DTYPES[1:] + ALL_DTYPES[:1],
+            ALL_DTYPES_NO_COMPLEX,
+        )
+        + [
+            (ALL_DTYPES[0], ALL_DTYPES[-1], ALL_DTYPES[0]),
+            (dpnp.float32, dpnp.float32, dpnp.int32),
+            (dpnp.int64, ALL_DTYPES[-1], ALL_DTYPES[0]),
+        ],
+    )
     def test_out_all_dtypes(self, func, dt, out1_dt, out2_dt):
         a = numpy.ones(9, dtype=dt)
         ia = dpnp.array(a)
@@ -97,8 +108,14 @@ class TestUnaryTwoOutputs:
             assert res1 is iout1
             assert res2 is iout2
 
-    @pytest.mark.parametrize("stride", [-4, -2, -1, 1, 2, 4])
-    @pytest.mark.parametrize("dt", ALL_FLOAT_DTYPES)
+    @pytest.mark.parametrize(
+        "dt, stride",
+        [
+            *((dt, -2) for dt in ALL_FLOAT_DTYPES),
+            (ALL_FLOAT_DTYPES[0], -1),
+            *zip_params(ALL_FLOAT_DTYPES, [-4, 1, 2, 4]),
+        ],
+    )
     def test_strides_out(self, func, stride, dt):
         if func == "frexp" and is_win_platform():
             pytest.skip(

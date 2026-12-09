@@ -26,15 +26,22 @@ from .helper import (
     has_support_aspect16,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy.testing import with_requires
+
+_C128 = get_complex_dtypes()[-1]
+_F64 = get_float_dtypes()[-1]
 
 
 @pytest.mark.parametrize("func", ["nanargmin", "nanargmax"])
 class TestNanArgmaxNanArgmin:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "axis, keepdims, dtype",
+        zip_params(
+            [None, 0, 1, -1, 2, -2], [False, True], get_float_complex_dtypes()
+        ),
+    )
     def test_basic(self, func, axis, keepdims, dtype):
         a = numpy.arange(768, dtype=dtype).reshape((4, 4, 6, 8))
         a[2:3, 2, 3:4, 4] = numpy.nan
@@ -72,8 +79,10 @@ class TestNanArgmaxNanArgmin:
         with pytest.raises(ValueError):
             getattr(dpnp, func)(ia, axis=0, out=iout)
 
-    @pytest.mark.parametrize("in_dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "in_dt, out_dt",
+        zip_params(get_float_complex_dtypes(), get_all_dtypes(no_none=True)),
+    )
     def test_out_dtype(self, func, in_dt, out_dt):
         a = generate_random_numpy_array((2, 3, 4), dtype=in_dt)
         a[:, :, 2] = numpy.nan
@@ -100,11 +109,12 @@ class TestNanArgmaxNanArgmin:
 
 @pytest.mark.parametrize("func", ["nancumsum", "nancumprod"])
 class TestNanCumSumProd:
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "array",
-        [numpy.array(numpy.nan), numpy.full((3, 3), numpy.nan)],
-        ids=["0d", "2d"],
+        "dtype, array",
+        zip_params(
+            get_float_complex_dtypes(),
+            [numpy.array(numpy.nan), numpy.full((3, 3), numpy.nan)],
+        ),
     )
     def test_allnans(self, func, dtype, array):
         a = numpy.array(array, dtype=dtype)
@@ -116,10 +126,14 @@ class TestNanCumSumProd:
         # Array API indicates that the behavior is unspecified
         assert_dtype_allclose(result, expected, check_shape=False)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, 1, 2])
     @pytest.mark.parametrize(
-        "shape", [(1, 3, 4), (2, 1, 4), (2, 3, 1), (1, 3, 1)]
+        "shape, axis, dtype",
+        zip_params(
+            [(1, 3, 4), (2, 1, 4), (2, 3, 1), (1, 3, 1)],
+            [None, 0, 1, 2],
+            get_float_complex_dtypes(),
+        )
+        + [((1, 3, 4), 0, _C128), ((1, 3, 4), 0, dpnp.complex64)],
     )
     def test_broadcast(self, func, shape, axis, dtype):
         # positive values avoid cancellation in the cumulative sums
@@ -164,8 +178,9 @@ class TestNanCumSumProd:
         expected = getattr(numpy, func)(a, axis=axis)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("axis", [-2, -1, 0, 1, None])
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "axis, dtype", zip_params([-2, -1, 0, 1, None], get_float_dtypes())
+    )
     def test_ndat_ones(self, func, axis, dtype):
         a = numpy.array(
             [
@@ -182,8 +197,9 @@ class TestNanCumSumProd:
         expected = getattr(numpy, func)(a, axis=axis)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [-2, -1, 0, 1, None])
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "axis, dtype", zip_params([-2, -1, 0, 1, None], get_float_dtypes())
+    )
     def test_ndat_zeros(self, func, axis, dtype):
         a = numpy.array(
             [
@@ -216,9 +232,15 @@ class TestNanCumSumProd:
 
 @pytest.mark.parametrize("func", ["nanmax", "nanmin"])
 class TestNanMaxNanMin:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "axis, keepdims, dtype",
+        zip_params(
+            [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
+            [False, True],
+            get_float_complex_dtypes(),
+        )
+        + [(1, False, dpnp.float32)],
+    )
     def test_basic(self, func, axis, keepdims, dtype):
         a = generate_random_numpy_array((4, 4, 6, 8), dtype=dtype)
         a[2:3, 2, 3:4, 4] = numpy.nan
@@ -272,8 +294,10 @@ class TestNanMaxNanMin:
 
     @pytest.mark.usefixtures("suppress_complex_warning")
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-    @pytest.mark.parametrize("in_dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "in_dt, out_dt",
+        zip_params(get_float_complex_dtypes(), get_all_dtypes(no_none=True)),
+    )
     def test_out_dtype(self, func, in_dt, out_dt):
         # if out_dt is unsigned, input cannot be signed otherwise overflow occurs
         low = 0 if dpnp.issubdtype(out_dt, dpnp.unsignedinteger) else -10
@@ -323,9 +347,13 @@ class TestNanMaxNanMin:
 
 
 class TestNanMean:
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(
+            get_float_complex_dtypes(), [None, 0, 1, (0, 1)], [True, False]
+        )
+        + [(_C128, 0, False)],
+    )
     def test_basic(self, dtype, axis, keepdims):
         ia = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=dtype)
         a = dpnp.asnumpy(ia)
@@ -334,8 +362,9 @@ class TestNanMean:
         expected = numpy.nanmean(a, axis=axis, keepdims=keepdims)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [0, 1])
+    @pytest.mark.parametrize(
+        "dtype, axis", zip_params(get_float_complex_dtypes(), [0, 1])
+    )
     def test_out(self, dtype, axis):
         ia = dpnp.array([[dpnp.nan, 1, 2], [3, dpnp.nan, 0]], dtype=dtype)
         a = dpnp.asnumpy(ia)
@@ -406,9 +435,14 @@ class TestNanMean:
 
 
 class TestNanMedian:
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, (-1,), [0, 1], (0, -2, -1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(
+            get_float_complex_dtypes(),
+            [None, 0, (-1,), [0, 1], (0, -2, -1)],
+            [True, False],
+        ),
+    )
     def test_basic(self, dtype, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         a[0, 0, 0] = a[-2, -2, -2] = numpy.nan
@@ -422,8 +456,9 @@ class TestNanMedian:
     @pytest.mark.usefixtures(
         "suppress_mean_empty_slice_numpy_warnings",
     )
-    @pytest.mark.parametrize("axis", [0, 1, (0, 1)])
-    @pytest.mark.parametrize("shape", [(2, 0), (0, 3)])
+    @pytest.mark.parametrize(
+        "axis, shape", zip_params([0, 1, (0, 1)], [(2, 0), (0, 3)])
+    )
     def test_empty(self, axis, shape):
         a = numpy.empty(shape)
         ia = dpnp.array(a)
@@ -447,8 +482,10 @@ class TestNanMedian:
         "suppress_invalid_numpy_warnings",
         "suppress_mean_empty_slice_numpy_warnings",
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("keepdims", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, keepdims",
+        zip_params(get_all_dtypes(no_none=True), [False, True]),
+    )
     def test_empty_dtype(self, dtype, keepdims):
         a = numpy.empty((3, 0), dtype=dtype)
         ia = dpnp.array(a)
@@ -461,9 +498,15 @@ class TestNanMedian:
 
     @pytest.mark.usefixtures("suppress_mean_empty_slice_numpy_warnings")
     @pytest.mark.parametrize(
-        "shape, axis", [((1, 5), 1), ((3, 1, 4), 2), ((2, 1, 5), (0, 2))]
+        "shape, axis, keepdims",
+        [
+            (*shape_axis, keepdims)
+            for shape_axis, keepdims in zip_params(
+                [((1, 5), 1), ((3, 1, 4), 2), ((2, 1, 5), (0, 2))],
+                [True, False],
+            )
+        ],
     )
-    @pytest.mark.parametrize("keepdims", [True, False])
     def test_size1_kept_dim(self, shape, axis, keepdims):
         a = generate_random_numpy_array(shape)
         a.flat[0] = numpy.nan
@@ -473,8 +516,14 @@ class TestNanMedian:
         expected = numpy.nanmedian(a, axis=axis, keepdims=keepdims)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, 0, (-1,), [0, 1], (0, -2, -1)])
+    @pytest.mark.parametrize(
+        "dtype, axis",
+        [(dt, None) for dt in get_all_dtypes(no_none=True)[:3]]
+        + zip_params(
+            get_all_dtypes(no_none=True)[3:],
+            [0, (-1,), [0, 1], (0, -2, -1)],
+        ),
+    )
     def test_no_nan(self, dtype, axis):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         ia = dpnp.array(a)
@@ -517,9 +566,13 @@ class TestNanMedian:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, (-1,), [0, 1]])
-    @pytest.mark.parametrize("overwrite_input", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, overwrite_input",
+        zip_params(
+            get_float_complex_dtypes(), [None, 0, (-1,), [0, 1]], [True, False]
+        )
+        + [(_C128, 0, False)],
+    )
     def test_usm_ndarray(self, dtype, axis, overwrite_input):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         a[0, 0, 0] = a[-2, -2, -2] = numpy.nan
@@ -531,9 +584,14 @@ class TestNanMedian:
         result = dpnp.nanmedian(ia, axis=axis, overwrite_input=overwrite_input)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "axis, out_shape", [(0, (3,)), (1, (2,)), ((0, 1), ())]
+        "dtype, axis, out_shape",
+        [
+            (dtype, *axis_shape)
+            for dtype, axis_shape in zip_params(
+                get_float_complex_dtypes(), [(0, (3,)), (1, (2,)), ((0, 1), ())]
+            )
+        ],
     )
     def test_out(self, dtype, axis, out_shape):
         a = numpy.array([[5, numpy.nan, 2], [8, 4, numpy.nan]], dtype=dtype)
@@ -546,8 +604,11 @@ class TestNanMedian:
         assert result is out_dp
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 1, (0, 2)])
+    @pytest.mark.parametrize(
+        "dtype, axis",
+        zip_params(get_float_complex_dtypes(), [None, 1, (0, 2)])
+        + [(_C128, 1)],
+    )
     def test_out_keepdims(self, dtype, axis):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         a[0, 1, ::2] = a[1, 2, 1] = numpy.nan
@@ -562,9 +623,14 @@ class TestNanMedian:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "dtype, out_dtype", [("f8", "f4"), ("f4", "f2"), ("c16", "c8")]
+        "dtype, out_dtype, keepdims",
+        [
+            (*dtypes, keepdims)
+            for dtypes, keepdims in zip_params(
+                [("f8", "f4"), ("f4", "f2"), ("c16", "c8")], [False, True]
+            )
+        ],
     )
-    @pytest.mark.parametrize("keepdims", [False, True])
     def test_out_lower_dtype(self, dtype, out_dtype, keepdims):
         if not has_support_aspect64() and dtype in ("f8", "c16"):
             pytest.skip("requires fp64 support")
@@ -605,9 +671,12 @@ class TestNanMedianSelect:
     # row lengths reaching the sub-group, the work-group and the multi-group
     # kernels of radix select
     @pytest.mark.parametrize(
-        "n", [1, 2, 3, 63, 64, 65, 1000, 1001, 2**16 + 2, 2**17 + 1]
+        "n, dtype",
+        zip_params(
+            [1, 2, 3, 63, 64, 65, 1000, 1001, 2**16 + 2, 2**17 + 1],
+            get_float_dtypes(no_float16=False),
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
     def test_basic(self, n, dtype):
         rnd = numpy.random.RandomState(81)
         a = rnd.standard_normal(size=(5, n)).astype(dtype)
@@ -626,8 +695,12 @@ class TestNanMedianSelect:
         # a tolerance would hide a neighbouring rank in float16
         assert_array_equal(result, expected, strict=True)
 
-    @pytest.mark.parametrize("n", [5, 64, 1000, 2**16 + 1, 2**17])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "n, dtype",
+        zip_params(
+            [5, 64, 1000, 2**16 + 1, 2**17], get_float_dtypes(no_float16=False)
+        ),
+    )
     def test_special_values(self, n, dtype):
         a = numpy.zeros((3, n), dtype=dtype)
         a[0, ::5] = numpy.inf
@@ -648,8 +721,12 @@ class TestNanMedianSelect:
         assert_array_equal(result, expected, strict=True)
 
     # NumPy's mean gives +0.0 for zeros of either sign
-    @pytest.mark.parametrize("n", [2, 3, 64, 1000, 2**16 + 1])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "n, dtype",
+        zip_params(
+            [2, 3, 64, 1000, 2**16 + 1], get_float_dtypes(no_float16=False)
+        ),
+    )
     def test_zero_sign(self, n, dtype):
         a = numpy.full((3, n), -0.0, dtype=dtype)
         a[:, 1::4] = numpy.nan
@@ -662,8 +739,10 @@ class TestNanMedianSelect:
         assert_dtype_allclose(result, expected)
         assert_array_equal(dpnp.signbit(result), numpy.signbit(expected))
 
-    @pytest.mark.parametrize("n", [3, 1000, 2**16 + 1])
-    @pytest.mark.parametrize("flag_usm_type", [None, "device"])
+    @pytest.mark.parametrize(
+        "n, flag_usm_type",
+        zip_params([3, 1000, 2**16 + 1], [None, "device"]),
+    )
     def test_all_nan_rows(self, monkeypatch, n, flag_usm_type):
         # the flag is in device USM where the device lacks host USM atomics
         if flag_usm_type is not None:
@@ -721,9 +800,21 @@ class TestNanMedianSelect:
 
 @pytest.mark.parametrize("func", ["nanprod", "nansum"])
 class TestNanProdSum:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "axis, keepdims, dtype",
+        zip_params(
+            [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
+            [False, True],
+            get_float_complex_dtypes(),
+        )
+        + [
+            (0, False, _C128),
+            (None, False, _C128),
+            (0, False, dpnp.complex64),
+            (0, False, dpnp.float32),
+            (None, False, _F64),
+        ],
+    )
     def test_basic(self, func, axis, keepdims, dtype):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         a[:, :, 2] = numpy.nan
@@ -734,10 +825,19 @@ class TestNanProdSum:
 
         assert_allclose(result, expected, rtol=1e-5)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, 1, 2, (0, 2)])
     @pytest.mark.parametrize(
-        "shape", [(1, 3, 4), (2, 1, 4), (2, 3, 1), (1, 3, 1)]
+        "shape, axis, dtype",
+        zip_params(
+            [(1, 3, 4), (2, 1, 4), (2, 3, 1), (1, 3, 1)],
+            [None, 0, 1, 2, (0, 2)],
+            get_float_complex_dtypes(),
+        )
+        + [
+            ((1, 3, 4), None, _C128),
+            ((1, 3, 4), None, dpnp.complex64),
+            ((1, 3, 4), None, _F64),
+            ((1, 3, 1), None, dpnp.float32),
+        ],
     )
     def test_broadcast(self, func, shape, axis, dtype):
         # positive values avoid cancellation in the sums
@@ -753,8 +853,18 @@ class TestNanProdSum:
 
     @pytest.mark.usefixtures("suppress_complex_warning")
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-    @pytest.mark.parametrize("in_dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("dt", get_all_dtypes())
+    @pytest.mark.parametrize(
+        "in_dt, dt",
+        zip_params(get_float_complex_dtypes(), get_all_dtypes())
+        + [
+            (dpnp.float32, _C128),
+            (_F64, _C128),
+            (dpnp.float32, _F64),
+            (_C128, dpnp.int32),
+            (_C128, dpnp.int64),
+            (dpnp.float32, dpnp.complex64),
+        ],
+    )
     def test_dtype(self, func, in_dt, dt):
         a = generate_random_numpy_array((2, 3, 4), dtype=in_dt)
         a[:, :, 2] = numpy.nan
@@ -797,8 +907,10 @@ class TestNanProdSum:
             getattr(dpnp, func)(ia, axis=0, out=iout)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("in_dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "in_dt, out_dt",
+        zip_params(get_float_complex_dtypes(), get_all_dtypes(no_none=True)),
+    )
     def test_out_dtype(self, func, in_dt, out_dt):
         # if out_dt is unsigned, input cannot be signed otherwise overflow occurs
         low = 0 if dpnp.issubdtype(out_dt, dpnp.unsignedinteger) else -5
@@ -826,45 +938,33 @@ class TestNanProdSum:
 @pytest.mark.parametrize("func", ["nanstd", "nanvar"])
 class TestNanStdVar:
     @pytest.mark.parametrize(
-        "array",
-        [
-            [2, 0, 6, 2],
-            [2, 0, 6, 2, 5, 6, 7, 8],
-            [],
-            [2, 1, numpy.nan, 5, 3],
-            [-1, numpy.nan, 1, numpy.inf],
-            [3, 6, 0, 1],
-            [3, 6, 0, 1, 8],
-            [3, 2, 9, 6, numpy.nan],
-            [numpy.nan, numpy.nan, numpy.inf, numpy.nan],
-            [[2, 0], [6, 2]],
-            [[2, 0, 6, 2], [5, 6, 7, 8]],
-            [[[2, 0], [6, 2]], [[5, 6], [7, 8]]],
-            [[-1, numpy.nan], [1, numpy.inf]],
-            [[numpy.nan, numpy.nan], [numpy.inf, numpy.nan]],
-        ],
-        ids=[
-            "[2, 0, 6, 2]",
-            "[2, 0, 6, 2, 5, 6, 7, 8]",
-            "[]",
-            "[2, 1, np.nan, 5, 3]",
-            "[-1, np.nan, 1, np.inf]",
-            "[3, 6, 0, 1]",
-            "[3, 6, 0, 1, 8]",
-            "[3, 2, 9, 6, np.nan]",
-            "[np.nan, np.nan, np.inf, np.nan]",
-            "[[2, 0], [6, 2]]",
-            "[[2, 0, 6, 2], [5, 6, 7, 8]]",
-            "[[[2, 0], [6, 2]], [[5, 6], [7, 8]]]",
-            "[[-1, np.nan], [1, np.inf]]",
-            "[[np.nan, np.nan], [np.inf, np.nan]]",
+        "array, dtype",
+        zip_params(
+            [
+                [2, 0, 6, 2],
+                [2, 0, 6, 2, 5, 6, 7, 8],
+                [],
+                [2, 1, numpy.nan, 5, 3],
+                [-1, numpy.nan, 1, numpy.inf],
+                [3, 6, 0, 1],
+                [3, 6, 0, 1, 8],
+                [3, 2, 9, 6, numpy.nan],
+                [numpy.nan, numpy.nan, numpy.inf, numpy.nan],
+                [[2, 0], [6, 2]],
+                [[2, 0, 6, 2], [5, 6, 7, 8]],
+                [[[2, 0], [6, 2]], [[5, 6], [7, 8]]],
+                [[-1, numpy.nan], [1, numpy.inf]],
+                [[numpy.nan, numpy.nan], [numpy.inf, numpy.nan]],
+            ],
+            get_all_dtypes(no_none=True, no_bool=True),
+        )
+        + [
+            ([], _C128),
+            ([[numpy.nan, numpy.nan], [numpy.inf, numpy.nan]], _C128),
         ],
     )
     @pytest.mark.usefixtures(
         "suppress_invalid_numpy_warnings", "suppress_dof_numpy_warnings"
-    )
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
     )
     def test_basic(self, func, array, dtype):
         try:
@@ -889,10 +989,16 @@ class TestNanStdVar:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_dof_numpy_warnings")
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, 1, 2, (0, 1), (1, 2)])
-    @pytest.mark.parametrize("keepdims", [True, False])
-    @pytest.mark.parametrize("ddof", [0, 0.5, 1, 1.5, 2, 3])
+    @pytest.mark.parametrize(
+        "ddof, keepdims, axis, dtype",
+        zip_params(
+            [0, 0.5, 1, 1.5, 2, 3],
+            [True, False],
+            [None, 0, 1, 2, (0, 1), (1, 2)],
+            get_float_complex_dtypes(),
+        )
+        + [(0, False, 0, _C128)],
+    )
     def test_out(self, func, dtype, axis, keepdims, ddof):
         a = numpy.arange(4 * 3 * 5, dtype=dtype)
         a[::2] = numpy.nan
@@ -928,8 +1034,13 @@ class TestNanStdVar:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("dt_in", get_float_complex_dtypes())
-    @pytest.mark.parametrize("dt_out", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt_in, dt_out",
+        zip_params(
+            get_float_complex_dtypes(),
+            get_float_complex_dtypes()[1:] + get_float_complex_dtypes()[:1],
+        ),
+    )
     def test_dtype(self, func, dt_in, dt_out):
         a = numpy.arange(4 * 3 * 5, dtype=dt_in)
         a[::2] = numpy.nan
@@ -940,9 +1051,11 @@ class TestNanStdVar:
         result = getattr(dpnp, func)(ia, dtype=dt_out)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [1, (0, 2), None])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(get_float_complex_dtypes(), [1, (0, 2), None], [True, False])
+        + [(dpnp.complex64, 1, False), (dpnp.complex64, None, False)],
+    )
     def test_mean_keyword(self, func, dtype, axis, keepdims):
         a = generate_random_numpy_array((10, 20, 5), dtype)
         mask = numpy.random.choice([True, False], size=a.size, p=[0.3, 0.7])

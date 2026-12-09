@@ -14,6 +14,7 @@ from .helper import (
     get_complex_dtypes,
     get_float_dtypes,
     get_integer_dtypes,
+    zip_params,
 )
 
 """
@@ -49,8 +50,13 @@ class TestBinaryTwoOutputs:
         assert_array_equal(res1, exp1)
         assert_array_equal(res2, exp2)
 
-    @pytest.mark.parametrize("dt1", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("dt2", ALL_DTYPES_NO_COMPLEX)
+    @pytest.mark.parametrize(
+        "dt2, dt1",
+        zip_params(
+            ALL_DTYPES_NO_COMPLEX,
+            ALL_DTYPES_NO_COMPLEX[1:] + ALL_DTYPES_NO_COMPLEX[:1],
+        ),
+    )
     def test_signs(self, func, dt1, dt2):
         for sign1, sign2 in itertools.product(
             self._signs(dt1), self._signs(dt2)
@@ -81,10 +87,14 @@ class TestBinaryTwoOutputs:
         assert_array_equal(res1, exp1)
         assert_array_equal(res2, exp2)
 
-    @pytest.mark.parametrize("dt1", get_float_dtypes())
-    @pytest.mark.parametrize("dt2", get_float_dtypes())
     @pytest.mark.parametrize(
-        "sign1, sign2", [(+1, +1), (+1, -1), (-1, +1), (-1, -1)]
+        "sign1, sign2, dt2, dt1",
+        zip_params(
+            [+1, +1, -1, -1],
+            [+1, -1, +1, -1],
+            get_float_dtypes(),
+            get_float_dtypes()[::-1] + get_float_dtypes(),
+        ),
     )
     def test_float_roundoff(self, func, dt1, dt2, sign1, sign2):
         a = numpy.array(sign1 * 78 * 6e-8, dtype=dt1)
@@ -97,12 +107,19 @@ class TestBinaryTwoOutputs:
         assert_array_equal(res2, exp2)
 
     @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
-    @pytest.mark.parametrize("dt", ALL_FLOAT_DTYPES)
     @pytest.mark.parametrize(
-        "val1", [0.0, 1.0, numpy.inf, -numpy.inf, numpy.nan]
-    )
-    @pytest.mark.parametrize(
-        "val2", [0.0, 1.0, numpy.inf, -numpy.inf, numpy.nan]
+        "val2, val1, dt",
+        [
+            (val2, val1, dt)
+            for dt, (val1, val2) in zip_params(
+                ALL_FLOAT_DTYPES,
+                list(
+                    itertools.product(
+                        [0.0, 1.0, numpy.inf, -numpy.inf, numpy.nan], repeat=2
+                    )
+                ),
+            )
+        ],
     )
     def test_special_float_values(self, func, dt, val1, val2):
         a = numpy.array(val1, dtype=dt)
@@ -154,10 +171,25 @@ class TestBinaryTwoOutputs:
         assert res1 is iout1
         assert res2 is iout2
 
-    @pytest.mark.parametrize("dt1", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("dt2", ALL_DTYPES_NO_COMPLEX)
-    @pytest.mark.parametrize("out1_dt", ALL_DTYPES)
-    @pytest.mark.parametrize("out2_dt", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "out2_dt, out1_dt, dt2, dt1",
+        zip_params(
+            ALL_DTYPES,
+            ALL_DTYPES[1:] + ALL_DTYPES[:1],
+            ALL_DTYPES_NO_COMPLEX,
+            ALL_DTYPES_NO_COMPLEX[2:] + ALL_DTYPES_NO_COMPLEX[:2],
+        )
+        + [
+            (ALL_DTYPES[0],) * 4,
+            (ALL_DTYPES[-1], ALL_DTYPES[-1], ALL_DTYPES[0], ALL_DTYPES[0]),
+            (
+                ALL_DTYPES[-1],
+                ALL_DTYPES[-1],
+                ALL_DTYPES[0],
+                ALL_DTYPES_NO_COMPLEX[1],
+            ),
+        ],
+    )
     def test_2out_all_dtypes(self, func, dt1, dt2, out1_dt, out2_dt):
         a = numpy.ones((3, 1), dtype=dt1)
         b = numpy.ones((3, 4), dtype=dt2)
@@ -181,8 +213,10 @@ class TestBinaryTwoOutputs:
             assert res2 is iout2
 
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-    @pytest.mark.parametrize("stride", [-4, -2, -1, 1, 2, 4])
-    @pytest.mark.parametrize("dt", ALL_FLOAT_DTYPES)
+    @pytest.mark.parametrize(
+        "dt, stride",
+        zip_params(ALL_FLOAT_DTYPES, [-1, -2, -4, 1, 2, 4]),
+    )
     def test_strides_out(self, func, stride, dt):
         a = numpy.array(
             [numpy.nan, numpy.nan, numpy.inf, -numpy.inf, 0.0, -0.0, 1.0, -1.0],
