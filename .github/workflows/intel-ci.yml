@@ -96,6 +96,8 @@ jobs:
   test:
     name: Test ${{ matrix.name }} Python ${{ matrix.python }}
     needs: [matrix, build, build-wheel]
+    # Runs after a failed build too: a skipped matrix job never reports the required check names
+    if: ${{ !cancelled() && needs.matrix.result == 'success' }}
     runs-on: ${{ matrix.platform == 'windows' && (vars.GH_CI_WINDOWS_RUNNER || 'windows-2022') || matrix.platform == 'macos' && (vars.GH_CI_MACOS_RUNNER || 'macos-26-intel') || (vars.GH_CI_RUNNER || 'ubuntu-latest') }}
     timeout-minutes: 180
     strategy:
@@ -176,6 +178,8 @@ jobs:
   test-wheel:
     name: Test ${{ matrix.name }} Wheels Python ${{ matrix.python }}
     needs: [matrix, build, build-wheel]
+    # Runs after a failed build too: a skipped matrix job never reports the required check names
+    if: ${{ !cancelled() && needs.matrix.result == 'success' }}
     runs-on: ${{ matrix.platform == 'windows' && (vars.GH_CI_WINDOWS_RUNNER || 'windows-2022') || matrix.platform == 'macos' && (vars.GH_CI_MACOS_RUNNER || 'macos-26-intel') || (vars.GH_CI_RUNNER || 'ubuntu-latest') }}
     timeout-minutes: 180
     strategy:
