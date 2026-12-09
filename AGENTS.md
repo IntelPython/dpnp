@@ -55,7 +55,7 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
 | Coverage (Coveralls) | `generate_coverage.yaml` | no |
 
-Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit.
+Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit. The required check names carry Python versions, so a pull request that changes the oldest or newest declared Python needs the ruleset's required checks changed with it, or the queue waits for checks that never report.
 
 GitHub-hosted runners have no GPU, so tests there run on a CPU device: a green run says nothing about GPUs or devices without fp64.
 
