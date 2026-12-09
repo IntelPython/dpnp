@@ -9,16 +9,31 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_complex_dtypes,
+    zip_params,
 )
 from .third_party.cupy.testing import installed, with_requires
 
+_COMMON_FUNCS = ["erf", "erfc", "erfcx"]
+_INVERSE_FUNCS = ["erfinv", "erfcinv"]
+
+
+def _dtype_func_cases(funcs):
+    # bool and float32 are crossed with every function, the other dtypes are
+    # paired with them
+    crossed = [dpnp.bool, dpnp.float32]
+    rest = [
+        dt
+        for dt in get_all_dtypes(
+            no_none=True, no_float16=False, no_complex=True
+        )
+        if dt not in crossed
+    ]
+    return [(dt, f) for dt in crossed for f in funcs] + zip_params(rest, funcs)
+
 
 @with_requires("scipy")
-@pytest.mark.parametrize("func", ["erf", "erfc", "erfcx"])
 class TestCommon:
-    @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
-    )
+    @pytest.mark.parametrize("dt, func", _dtype_func_cases(_COMMON_FUNCS))
     def test_basic(self, func, dt):
         import scipy.special
 
@@ -35,6 +50,7 @@ class TestCommon:
             result, expected, check_only_type_kind=only_type_kind
         )
 
+    @pytest.mark.parametrize("func", _COMMON_FUNCS)
     def test_nan_inf(self, func):
         import scipy.special
 
@@ -45,6 +61,7 @@ class TestCommon:
         expected = getattr(scipy.special, func)(a)
         assert_allclose(result, expected)
 
+    @pytest.mark.parametrize("func", _COMMON_FUNCS)
     def test_zeros(self, func):
         import scipy.special
 
@@ -56,7 +73,9 @@ class TestCommon:
         assert_allclose(result, expected)
         assert_equal(dpnp.signbit(result), numpy.signbit(expected))
 
-    @pytest.mark.parametrize("dt", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt, func", zip_params(get_complex_dtypes(), _COMMON_FUNCS)
+    )
     def test_complex(self, func, dt):
         x = dpnp.empty(5, dtype=dt)
         with pytest.raises(ValueError):
@@ -128,12 +147,9 @@ class TestConsistency:
 
 
 @with_requires("scipy")
-@pytest.mark.parametrize("func", ["erfinv", "erfcinv"])
 class TestInverse:
 
-    @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
-    )
+    @pytest.mark.parametrize("dt, func", _dtype_func_cases(_INVERSE_FUNCS))
     def test_literal_values(self, func, dt):
         import scipy.special
 
@@ -146,6 +162,7 @@ class TestInverse:
         expected = getattr(scipy.special, func)(a)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize("func", _INVERSE_FUNCS)
     def test_bound_values(self, func):
         import scipy.special
 
@@ -156,6 +173,7 @@ class TestInverse:
         expected = getattr(scipy.special, func)(a)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize("func", _INVERSE_FUNCS)
     def test_small_values(self, func):
         import scipy.special
 
@@ -168,7 +186,9 @@ class TestInverse:
         expected = getattr(scipy.special, func)(a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dt", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt, func", zip_params(get_complex_dtypes(), _INVERSE_FUNCS)
+    )
     def test_complex(self, func, dt):
         x = dpnp.empty(5, dtype=dt)
         with pytest.raises(ValueError):

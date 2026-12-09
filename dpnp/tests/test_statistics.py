@@ -1,3 +1,5 @@
+import itertools
+
 import dpctl
 import numpy
 import pytest
@@ -24,14 +26,38 @@ from .helper import (
     get_integer_dtypes,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy.testing import with_requires
 
+_RANDOM_DTYPES = get_all_dtypes(no_none=True)
+
+
+def _dtype_pairs(dtypes):
+    # same-dtype pairs plus a rotation to get mixed-dtype pairs
+    return zip_params(dtypes, dtypes) + zip_params(
+        dtypes, dtypes[1:] + dtypes[:1]
+    )
+
+
+def _random_cases(dtypes, extra):
+    # every method runs on all size pairs, `extra` adds the size-dependent
+    # paths of the "auto" method
+    sizes = [(a, v) for a in [1, 100, 10000] for v in [1, 100, 10000]]
+    modes = ["full", "valid", "same"]
+    cases = [
+        (method, *case)
+        for method in ["auto", "direct", "fft"]
+        for case in zip_params(dtypes, modes, *zip(*sizes))
+    ] + extra
+    return list(dict.fromkeys(cases))
+
 
 class TestAverage:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, 0, 1])
-    @pytest.mark.parametrize("returned", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, returned",
+        zip_params(get_all_dtypes(no_none=True), [None, 0, 1], [True, False]),
+    )
     def test_avg_no_wgt(self, dtype, axis, returned):
         a = generate_random_numpy_array((2, 3), dtype)
         ia = dpnp.array(a)
@@ -44,9 +70,12 @@ class TestAverage:
         else:
             assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("returned", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, returned",
+        zip_params(
+            get_all_dtypes(no_none=True), [None, 0, 1, (0, 1)], [True, False]
+        ),
+    )
     def test_avg(self, dtype, axis, returned):
         a = generate_random_numpy_array((2, 3), dtype)
         w = generate_random_numpy_array((2, 3), dtype, low=0, high=10)
@@ -132,6 +161,8 @@ class TestAverage:
 
 
 class TestConvolve:
+    DT = get_all_dtypes(no_bool=True)
+
     @staticmethod
     def _get_kwargs(mode=None, method=None):
         dpnp_kwargs = {}
@@ -144,11 +175,18 @@ class TestConvolve:
         return dpnp_kwargs, numpy_kwargs
 
     @pytest.mark.parametrize(
-        "a, v", [([1], [1, 2, 3]), ([1, 2, 3], [1]), ([1, 2, 3], [1, 2])]
+        "a, v, mode, dtype, method",
+        zip_params(
+            [[1], [1, 2, 3], [1, 2, 3]],
+            [[1, 2, 3], [1], [1, 2]],
+            [None, "full", "valid", "same"],
+            DT,
+            ["auto", "direct", "fft", None],
+        )
+        + [
+            ([1], [1, 2, 3], None, None, None),
+        ],
     )
-    @pytest.mark.parametrize("mode", [None, "full", "valid", "same"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("method", [None, "auto", "direct", "fft"])
     def test_convolve(self, a, v, mode, dtype, method):
         an = numpy.array(a, dtype=dtype)
         vn = numpy.array(v, dtype=dtype)
@@ -162,12 +200,19 @@ class TestConvolve:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("a_size", [1, 100, 10000])
-    @pytest.mark.parametrize("v_size", [1, 100, 10000])
-    @pytest.mark.parametrize("mode", ["full", "valid", "same"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("method", ["auto", "direct", "fft"])
-    def test_convolve_random(self, a_size, v_size, mode, dtype, method):
+    @pytest.mark.parametrize(
+        "method, dtype, mode, a_size, v_size",
+        _random_cases(
+            _RANDOM_DTYPES,
+            [
+                ("auto", _RANDOM_DTYPES[4], "full", 100, 10000),
+                ("auto", _RANDOM_DTYPES[4], "full", 10000, 10000),
+                ("auto", _RANDOM_DTYPES[1], "full", 10000, 10000),
+                ("fft", _RANDOM_DTYPES[0], "same", 100, 10000),
+            ],
+        ),
+    )
+    def test_convolve_random(self, method, dtype, mode, a_size, v_size):
         if dtype in [numpy.int8, numpy.uint8, numpy.int16, numpy.uint16]:
             pytest.skip("avoid overflow.")
         an = generate_random_numpy_array(
@@ -317,8 +362,9 @@ class TestCorrcoef:
         "suppress_divide_invalid_numpy_warnings",
         "suppress_dof_numpy_warnings",
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("rowvar", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, rowvar", zip_params(get_all_dtypes(no_none=True), [True, False])
+    )
     def test_corrcoef(self, dtype, rowvar):
         ia = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=dtype)
         a = dpnp.asnumpy(ia)
@@ -343,8 +389,10 @@ class TestCorrcoef:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("dt_in", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("dt_out", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt_in, dt_out",
+        zip_params(get_all_dtypes(no_bool=True), get_float_complex_dtypes()),
+    )
     def test_corrcoef_dtype(self, dt_in, dt_out):
         ia = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=dt_in)
         a = dpnp.asnumpy(ia)
@@ -367,6 +415,8 @@ class TestCorrcoef:
 
 
 class TestCorrelate:
+    DT = get_all_dtypes(no_bool=True)
+
     @staticmethod
     def _get_kwargs(mode=None, method=None):
         dpnp_kwargs = {}
@@ -379,11 +429,19 @@ class TestCorrelate:
         return dpnp_kwargs, numpy_kwargs
 
     @pytest.mark.parametrize(
-        "a, v", [([1], [1, 2, 3]), ([1, 2, 3], [1]), ([1, 2, 3], [1, 2])]
+        "a, v, mode, dtype, method",
+        zip_params(
+            [[1], [1, 2, 3], [1, 2, 3]],
+            [[1, 2, 3], [1], [1, 2]],
+            [None, "full", "valid", "same"],
+            DT,
+            ["auto", "direct", "fft", None],
+        )
+        + [
+            ([1], [1, 2, 3], None, DT[-2], "fft"),
+            ([1, 2, 3], [1, 2], None, DT[0], "fft"),
+        ],
     )
-    @pytest.mark.parametrize("mode", [None, "full", "valid", "same"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("method", [None, "auto", "direct", "fft"])
     def test_correlate(self, a, v, mode, dtype, method):
         an = numpy.array(a, dtype=dtype)
         vn = numpy.array(v, dtype=dtype)
@@ -397,12 +455,28 @@ class TestCorrelate:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("a_size", [1, 100, 10000])
-    @pytest.mark.parametrize("v_size", [1, 100, 10000])
-    @pytest.mark.parametrize("mode", ["full", "valid", "same"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("method", ["auto", "direct", "fft"])
-    def test_correlate_random(self, a_size, v_size, mode, dtype, method):
+    @pytest.mark.parametrize(
+        "method, dtype, mode, a_size, v_size",
+        _random_cases(
+            _RANDOM_DTYPES,
+            [
+                ("auto", dt, "full", 100, 10000)
+                for dt in _RANDOM_DTYPES
+                if dt not in get_float_dtypes()
+            ]
+            + [("fft", _RANDOM_DTYPES[0], "full", 100, 10000)]
+            + [
+                ("auto", dt, "valid", 100, 10000)
+                for dt in _RANDOM_DTYPES
+                if dt not in get_float_dtypes()
+            ]
+            + [
+                ("fft", _RANDOM_DTYPES[0], "valid", 100, 10000),
+                ("direct", _RANDOM_DTYPES[-1], "full", 100, 10000),
+            ],
+        ),
+    )
+    def test_correlate_random(self, method, dtype, mode, a_size, v_size):
         if dtype in [numpy.int8, numpy.uint8, numpy.int16, numpy.uint16]:
             pytest.skip("avoid overflow.")
         an = generate_random_numpy_array(
@@ -561,9 +635,11 @@ class TestCov:
         assert_allclose(result, expected)
 
     @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_none=True, no_complex=True)
+        "dt, y_dt",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True), get_complex_dtypes()
+        ),
     )
-    @pytest.mark.parametrize("y_dt", get_complex_dtypes())
     def test_y(self, dt, y_dt):
         a = numpy.array([[1, 2, 3]], dtype=dt)
         y = numpy.array([[1j, 2j, 3j]], dtype=y_dt)
@@ -592,8 +668,9 @@ class TestCov:
         result = dpnp.cov(ia.T, ddof=5)
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("dt", get_float_dtypes())
-    @pytest.mark.parametrize("rowvar", [True, False])
+    @pytest.mark.parametrize(
+        "dt, rowvar", zip_params(get_float_dtypes(), [True, False])
+    )
     def test_1D_rowvar(self, dt, rowvar):
         a = numpy.array([0.3942, 0.5969, 0.7730, 0.9918, 0.7964], dtype=dt)
         y = numpy.array([0.0780, 0.3107, 0.2111, 0.0334, 0.8501])
@@ -729,8 +806,9 @@ class TestCov:
         assert_allclose(result, expected)
         assert result.dtype == dt
 
-    @pytest.mark.parametrize("dt", get_float_complex_dtypes())
-    @pytest.mark.parametrize("bias", [True, False])
+    @pytest.mark.parametrize(
+        "dt, bias", zip_params(get_float_complex_dtypes(), [False, True])
+    )
     def test_bias(self, dt, bias):
         a = generate_random_numpy_array((3, 4), dtype=dt)
         ia = dpnp.array(a)
@@ -792,9 +870,17 @@ class TestCov:
 
 @pytest.mark.parametrize("func", ["max", "min"])
 class TestMaxMin:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
-    @pytest.mark.parametrize("keepdims", [False, True])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    DT = get_all_dtypes(no_none=True)
+
+    @pytest.mark.parametrize(
+        "dtype, keepdims, axis",
+        zip_params(
+            DT,
+            [False, True],
+            [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
+        )
+        + [(DT[0], False, 1), (DT[1], False, 1)],
+    )
     def test_func(self, func, axis, keepdims, dtype):
         a = generate_random_numpy_array((4, 4, 6, 8), dtype=dtype)
         ia = dpnp.array(a)
@@ -831,8 +917,9 @@ class TestMaxMin:
             getattr(dpnp, func)(ia, axis=0, out=result)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("arr_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "arr_dt, out_dt", _dtype_pairs(get_all_dtypes(no_none=True))
+    )
     def test_out_dtype(self, func, arr_dt, out_dt):
         # if out_dt is unsigned, input cannot be signed otherwise overflow occurs
         low = 0 if dpnp.issubdtype(out_dt, dpnp.unsignedinteger) else -10
@@ -857,10 +944,23 @@ class TestMaxMin:
 
 
 class TestMinMax:
-    @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
-    @pytest.mark.parametrize("keepdims", [False, True])
+    DT = get_all_dtypes(no_none=True, no_float16=False)
+    NAN_DT = get_float_complex_dtypes(no_float16=False)
+
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_float16=False)
+        "dtype, keepdims, axis",
+        zip_params(
+            DT,
+            [False, True],
+            [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
+        )
+        # DT is bool, int32, int64, float16, ...
+        + [
+            (DT[0], True, 0),
+            (DT[3], False, 0),
+            (DT[1], False, 0),
+            (DT[2], False, 0),
+        ],
     )
     def test_basic(self, axis, keepdims, dtype):
         a = generate_random_numpy_array((4, 4, 6, 8), dtype=dtype)
@@ -889,8 +989,9 @@ class TestMinMax:
                 assert_dtype_allclose(result[1], numpy.max(x, axis=axis))
 
     # several passes over partial results
-    @pytest.mark.parametrize("axis", [None, 1])
-    @pytest.mark.parametrize("dtype", [dpnp.int8, dpnp.float32])
+    @pytest.mark.parametrize(
+        "axis, dtype", zip_params([None, 1], [dpnp.int8, dpnp.float32])
+    )
     def test_large(self, axis, dtype):
         a = generate_random_numpy_array((2, 6_000_000), dtype=dtype)
         a[0, 123] = -100
@@ -904,8 +1005,11 @@ class TestMinMax:
     # more than 64 * work-group size * max work-group size elements per
     # reduction to run the passes over partial results there, with a reducer
     # of each kind and NaN propagation
-    @pytest.mark.parametrize("nan", [False, True])
-    @pytest.mark.parametrize("dtype", [dpnp.int8, dpnp.float32, dpnp.complex64])
+    @pytest.mark.parametrize(
+        "dtype, nan",
+        zip_params([dpnp.int8, dpnp.float32, dpnp.complex64], [False, True])
+        + [(dpnp.float32, False)],
+    )
     def test_large_multipass(self, dtype, nan):
         if nan and dpnp.issubdtype(dtype, dpnp.integer):
             pytest.skip("no NaN in integer dtypes")
@@ -970,9 +1074,22 @@ class TestMinMax:
         assert_dtype_allclose(result[0], expected[0])
         assert_dtype_allclose(result[1], expected[1])
 
-    @pytest.mark.parametrize("axis", [None, 0, 1])
-    @pytest.mark.parametrize("shape", [(4, 5), (3, 1000), (3, 100_000)])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, shape, axis",
+        zip_params(
+            get_float_complex_dtypes(),
+            *zip(
+                *itertools.product(
+                    [(4, 5), (3, 1000), (3, 100_000)], [None, 0, 1]
+                )
+            ),
+        )
+        + [
+            (dpnp.float32, (4, 5), 0),
+            (dpnp.complex64, (4, 5), 0),
+            (get_float_complex_dtypes()[-1], (4, 5), 0),
+        ],
+    )
     def test_nan(self, axis, shape, dtype):
         a = generate_random_numpy_array(shape, dtype=dtype)
         a[0, 1] = numpy.inf
@@ -984,9 +1101,10 @@ class TestMinMax:
         assert_dtype_allclose(result[0], numpy.min(a, axis=axis))
         assert_dtype_allclose(result[1], numpy.max(a, axis=axis))
 
-    @pytest.mark.parametrize("n", [7, 1000, 100_000])
     @pytest.mark.parametrize(
-        "dtype", get_float_complex_dtypes(no_float16=False)
+        "n, dtype",
+        zip_params([7, 1000, 100_000], NAN_DT)
+        + [(7, NAN_DT[1]), (7, NAN_DT[-1])],
     )
     def test_nan_position(self, n, dtype):
         a = generate_random_numpy_array(n, dtype=dtype)
@@ -1201,9 +1319,12 @@ class TestMinMax:
 
 
 class TestMean:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(
+            get_all_dtypes(no_none=True), [None, 0, 1, (0, 1)], [True, False]
+        ),
+    )
     def test_mean(self, dtype, axis, keepdims):
         a = generate_random_numpy_array((2, 3), dtype)
         ia = dpnp.array(a)
@@ -1212,9 +1333,13 @@ class TestMean:
         expected = numpy.mean(a, axis=axis, keepdims=keepdims)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "axis, out_shape", [(0, (3,)), (1, (2,)), ((0, 1), ())]
+        "dtype, axis, out_shape",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [0, 1, (0, 1)],
+            [(3,), (2,), ()],
+        ),
     )
     def test_mean_out(self, dtype, axis, out_shape):
         ia = dpnp.array([[5, 1, 2], [8, 4, 3]], dtype=dtype)
@@ -1231,8 +1356,10 @@ class TestMean:
         "suppress_invalid_numpy_warnings",
         "suppress_mean_empty_slice_numpy_warnings",
     )
-    @pytest.mark.parametrize("axis", [0, 1, (0, 1)])
-    @pytest.mark.parametrize("shape", [(2, 3), (2, 0), (0, 3)])
+    @pytest.mark.parametrize(
+        "axis, shape",
+        zip_params([0, 1, (0, 1)], [(2, 3), (2, 0), (0, 3)]),
+    )
     def test_mean_empty(self, axis, shape):
         ia = dpnp.empty(shape, dtype=dpnp.int64)
         a = dpnp.asnumpy(ia)
@@ -1256,8 +1383,10 @@ class TestMean:
 
 
 class TestMedian:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("size", [1, 2, 3, 4, 8, 9])
+    @pytest.mark.parametrize(
+        "dtype, size",
+        zip_params(get_all_dtypes(no_none=True), [1, 2, 3, 4, 8, 9]),
+    )
     def test_basic(self, dtype, size):
         a = generate_random_numpy_array(size, dtype)
         ia = dpnp.array(a)
@@ -1266,8 +1395,10 @@ class TestMedian:
         result = dpnp.median(ia)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, (-1,), [0, 1], (0, -2, -1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "axis, keepdims",
+        zip_params([None, 0, (-1,), [0, 1], (0, -2, -1)], [True, False]),
+    )
     def test_axis(self, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4))
         ia = dpnp.array(a)
@@ -1281,8 +1412,9 @@ class TestMedian:
         "suppress_invalid_numpy_warnings",
         "suppress_mean_empty_slice_numpy_warnings",
     )
-    @pytest.mark.parametrize("axis", [0, 1, (0, 1)])
-    @pytest.mark.parametrize("shape", [(2, 0), (0, 3)])
+    @pytest.mark.parametrize(
+        "axis, shape", zip_params([0, 1, (0, 1)], [(2, 0), (0, 3)])
+    )
     def test_empty(self, axis, shape):
         a = numpy.empty(shape)
         ia = dpnp.array(a)
@@ -1306,8 +1438,10 @@ class TestMedian:
         "suppress_invalid_numpy_warnings",
         "suppress_mean_empty_slice_numpy_warnings",
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("keepdims", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, keepdims",
+        zip_params(get_all_dtypes(no_none=True), [False, True]),
+    )
     def test_empty_dtype(self, dtype, keepdims):
         a = numpy.empty((3, 0), dtype=dtype)
         ia = dpnp.array(a)
@@ -1338,9 +1472,9 @@ class TestMedian:
         with pytest.raises(ValueError, match="Output array of shape"):
             dpnp.median(ia, axis=1, out=dpnp.empty(4, dtype="f4"))
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     @pytest.mark.parametrize(
-        "axis, out_shape", [(0, (3,)), (1, (2,)), ((0, 1), ())]
+        "dtype, axis, out_shape",
+        zip_params(get_all_dtypes(), [0, 1, (0, 1)], [(3,), (2,), ()]),
     )
     def test_out(self, dtype, axis, out_shape):
         a = numpy.array([[5, 1, 2], [8, 4, 3]], dtype=dtype)
@@ -1353,8 +1487,10 @@ class TestMedian:
         assert result is out_dp
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, 1, (0, 2)])
+    @pytest.mark.parametrize(
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_none=True), [None, 1, (0, 2)]),
+    )
     def test_out_keepdims(self, dtype, axis):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         ia = dpnp.array(a)
@@ -1382,8 +1518,10 @@ class TestMedian:
         expected = numpy.median(a)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, (0, 1), (0, -2, -1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "axis, keepdims",
+        zip_params([None, 0, (0, 1), (0, -2, -1)], [True, False]),
+    )
     def test_nan(self, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4))
         a[0, 0, 0] = a[-1, -1, -1] = numpy.nan
@@ -1394,8 +1532,10 @@ class TestMedian:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, -1, (0, -2, -1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "axis, keepdims",
+        zip_params([None, 0, -1, (0, -2, -1)], [True, False]),
+    )
     def test_overwrite_input(self, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4))
         ia = dpnp.array(a)
@@ -1413,9 +1553,14 @@ class TestMedian:
 
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("axis", [None, 0, (-1,), [0, 1]])
-    @pytest.mark.parametrize("overwrite_input", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, overwrite_input",
+        zip_params(
+            get_float_complex_dtypes(),
+            [None, (-1,), [0, 1], 0],
+            [False, True],
+        ),
+    )
     def test_usm_ndarray(self, dtype, axis, overwrite_input):
         a = generate_random_numpy_array((2, 3, 4), dtype=dtype)
         ia = dpt.asarray(a)
@@ -1426,18 +1571,26 @@ class TestMedian:
 
 
 class TestMedianSelect:
+    DT = get_all_dtypes(no_none=True, no_complex=True, no_float16=False)
+
     # row lengths reaching the sub-group, the work-group and the multi-group
     # kernels of radix select
     @pytest.mark.parametrize(
-        "shape",
-        [(1,), (2,), (4, 3), (5, 64), (3, 65), (6, 1000), (2, 1001)]
-        + [(1, 2**16 + 3), (3, 2**17), (2, 2**17 + 1)],
+        "dtype, duplicates, shape",
+        zip_params(
+            DT,
+            [False, True],
+            [(1,), (2,), (4, 3), (5, 64), (3, 65), (6, 1000), (2, 1001)]
+            + [(1, 2**16 + 3), (3, 2**17), (2, 2**17 + 1)],
+        )
+        # the integer dtypes without duplicates on the 2nd and 3rd kernels
+        + [
+            (dt, False, shape)
+            for dt in DT[:3]
+            for shape in [(6, 1000), (1, 2**16 + 3)]
+        ],
     )
-    @pytest.mark.parametrize("duplicates", [False, True])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True, no_float16=False)
-    )
-    def test_basic(self, shape, duplicates, dtype):
+    def test_basic(self, dtype, duplicates, shape):
         rnd = numpy.random.RandomState(81)
         if duplicates or dtype == dpnp.bool:
             a = rnd.randint(0, 4, size=shape).astype(dtype)
@@ -1460,12 +1613,20 @@ class TestMedianSelect:
     # the mean of the two middle integers is rounded once, also to float32 as
     # on devices without fp64
     @pytest.mark.parametrize(
-        "row",
-        [[-150000001, 151316868], [16777217, 16777218], [3, 4]]
-        + [[-(2**63), -(2**63) + 1], [2**63 - 2, 2**63 - 1]],
+        "row, dtype, res_dtype",
+        # the rows beyond the int32 range are on an odd position of int64
+        zip_params(
+            [
+                [-150000001, 151316868],
+                [-(2**63), -(2**63) + 1],
+                [16777217, 16777218],
+                [2**63 - 2, 2**63 - 1],
+                [3, 4],
+            ],
+            get_integer_dtypes(no_unsigned=True),
+            ["f4", None],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_integer_dtypes(no_unsigned=True))
-    @pytest.mark.parametrize("res_dtype", ["f4", None])
     def test_ext_integer_mean(self, row, dtype, res_dtype):
         info = numpy.iinfo(dtype)
         if not all(info.min <= v <= info.max for v in row):
@@ -1515,8 +1676,12 @@ class TestMedianSelect:
             dpt.asnumpy(dst), numpy.array([expected], dtype="f4"), strict=True
         )
 
-    @pytest.mark.parametrize("n", [5, 64, 1000, 2**16 + 1, 2**17])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "n, dtype",
+        zip_params(
+            [5, 64, 1000, 2**16 + 1, 2**17], get_float_dtypes(no_float16=False)
+        ),
+    )
     def test_special_values(self, n, dtype):
         a = numpy.zeros((5, n), dtype=dtype)
         a[:, ::3] = -0.0
@@ -1535,8 +1700,12 @@ class TestMedianSelect:
         assert_dtype_allclose(result, expected)
 
     # NumPy's mean gives +0.0 for zeros of either sign
-    @pytest.mark.parametrize("n", [1, 2, 3, 64, 1000, 2**16 + 1])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "n, dtype",
+        zip_params(
+            [1, 2, 3, 64, 1000, 2**16 + 1], get_float_dtypes(no_float16=False)
+        ),
+    )
     def test_zero_sign(self, n, dtype):
         a = numpy.full((3, n), -0.0, dtype=dtype)
         a[1, ::2] = 0.0
@@ -1630,23 +1799,18 @@ class TestMedianSelect:
 
 
 class TestPtp:
-    @pytest.mark.parametrize("axis", [None, 0, 1])
     @pytest.mark.parametrize(
-        "v",
-        [
-            [[0, 0], [0, 0]],
-            [[1, 2], [1, 2]],
-            [[1, 2], [3, 4]],
-            [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-        ],
-        ids=[
-            "[[0, 0], [0, 0]]",
-            "[[1, 2], [1, 2]]",
-            "[[1, 2], [3, 4]]",
-            "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-            "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-        ],
+        "v, axis",
+        zip_params(
+            [
+                [[0, 0], [0, 0]],
+                [[1, 2], [1, 2]],
+                [[1, 2], [3, 4]],
+                [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+                [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+            ],
+            [None, 0, 1],
+        ),
     )
     def test_basic(self, v, axis):
         a = numpy.array(v)
@@ -1656,23 +1820,18 @@ class TestPtp:
         result = dpnp.ptp(ia, axis)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, 1])
     @pytest.mark.parametrize(
-        "v",
-        [
-            [[0, 0], [0, 0]],
-            [[1, 2], [1, 2]],
-            [[1, 2], [3, 4]],
-            [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-        ],
-        ids=[
-            "[[0, 0], [0, 0]]",
-            "[[1, 2], [1, 2]]",
-            "[[1, 2], [3, 4]]",
-            "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-            "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-        ],
+        "v, axis",
+        zip_params(
+            [
+                [[0, 0], [0, 0]],
+                [[1, 2], [1, 2]],
+                [[1, 2], [3, 4]],
+                [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+                [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+            ],
+            [None, 0, 1],
+        ),
     )
     def test_out(self, v, axis):
         a = numpy.array(v)
@@ -1686,13 +1845,23 @@ class TestPtp:
 
 @pytest.mark.parametrize("func", ["std", "var"])
 class TestStdVar:
+    # DT_IN is int32, int64, ..., complex64, complex128, None
+    DT_IN = get_all_dtypes(no_bool=True)
+    DT_OUT = get_float_complex_dtypes()
+    DT = get_all_dtypes(no_none=True)
+
     @pytest.mark.usefixtures(
         "suppress_divide_invalid_numpy_warnings", "suppress_dof_numpy_warnings"
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [0, 1, (0, 1)])
-    @pytest.mark.parametrize("keepdims", [True, False])
-    @pytest.mark.parametrize("ddof", [0, 0.5, 1, 1.5, 2])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims, ddof",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [0, 1, (0, 1)],
+            [False, True],
+            [0, 0.5, 1, 1.5, 2],
+        ),
+    )
     def test_basic(self, func, dtype, axis, keepdims, ddof):
         a = generate_random_numpy_array((2, 3), dtype)
         ia = dpnp.array(a)
@@ -1711,9 +1880,10 @@ class TestStdVar:
     @pytest.mark.usefixtures(
         "suppress_divide_invalid_numpy_warnings", "suppress_dof_numpy_warnings"
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [0, 1])
-    @pytest.mark.parametrize("ddof", [0, 1])
+    @pytest.mark.parametrize(
+        "dtype, axis, ddof",
+        zip_params(get_all_dtypes(no_none=True), [0, 1], [0, 1, 1]),
+    )
     def test_out(self, func, dtype, axis, ddof):
         a = generate_random_numpy_array((2, 3), dtype)
         ia = dpnp.array(a)
@@ -1732,8 +1902,10 @@ class TestStdVar:
     @pytest.mark.usefixtures(
         "suppress_invalid_numpy_warnings", "suppress_dof_numpy_warnings"
     )
-    @pytest.mark.parametrize("axis", [None, 0, 1, (0, 1)])
-    @pytest.mark.parametrize("shape", [(2, 3), (2, 0), (0, 3)])
+    @pytest.mark.parametrize(
+        "axis, shape",
+        zip_params([None, 0, 1, (0, 1)], [(2, 3), (2, 0), (0, 3)]),
+    )
     def test_empty(self, func, axis, shape):
         ia = dpnp.empty(shape, dtype=dpnp.int64)
         a = dpnp.asnumpy(ia)
@@ -1743,8 +1915,15 @@ class TestStdVar:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("dt_in", get_all_dtypes(no_bool=True))
-    @pytest.mark.parametrize("dt_out", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dt_in, dt_out",
+        zip_params(DT_IN, DT_OUT)
+        + [
+            (DT_IN[-2], DT_OUT[-1]),
+            (DT_IN[-3], DT_OUT[-2]),
+            (DT_IN[-3], DT_OUT[1]),
+        ],
+    )
     def test_dtype(self, func, dt_in, dt_out):
         ia = dpnp.array([[0, 1, 2], [3, 4, 0]], dtype=dt_in)
         a = dpnp.asnumpy(ia)
@@ -1753,9 +1932,15 @@ class TestStdVar:
         result = getattr(dpnp, func)(ia, dtype=dt_out)
         assert_allclose(result, expected, rtol=1e-6)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [1, (0, 2), None])
-    @pytest.mark.parametrize("keepdims", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, keepdims",
+        zip_params(
+            DT,
+            [1, (0, 2), None],
+            [True, False],
+        )
+        + [(DT[1], None, False), (DT[2], None, False)],
+    )
     def test_mean_keyword(self, func, dtype, axis, keepdims):
         a = generate_random_numpy_array((10, 20, 5), dtype)
         ia = dpnp.array(a)

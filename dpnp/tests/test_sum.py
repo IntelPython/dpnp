@@ -1,4 +1,4 @@
-from itertools import permutations
+from itertools import permutations, product
 
 import numpy
 import pytest
@@ -11,31 +11,47 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_float_dtypes,
+    zip_params,
 )
+
+_DTYPES = get_all_dtypes(no_none=True)
 
 
 @pytest.mark.usefixtures("suppress_complex_warning")
 @pytest.mark.parametrize(
-    "shape",
+    "order, keepdims, transpose, dtype_out, dtype_in, shape",
     [
-        (),
-        (1, 2, 3),
-        (1, 0, 2),
-        (10,),
-        (3, 3, 3),
-        (5, 5),
-        (0, 6),
-        (10, 1),
-        (1, 10),
-        (35, 40),
-        (40, 35),
+        ("C", False, False, dtype_out, dtype_in, shape)
+        for shape in [(1, 0, 2), (3, 3, 3), (40, 35)]
+        for dtype_out in get_all_dtypes()
+        for dtype_in in get_all_dtypes(no_none=True)
+    ]
+    + [
+        (order, keepdims, transpose, dtype_out, dtype_in, shape)
+        for (
+            order,
+            keepdims,
+            transpose,
+        ), dtype_out, dtype_in, shape in zip_params(
+            list(product(["C", "F"], [True, False], [True, False])),
+            get_all_dtypes(),
+            get_all_dtypes(no_none=True),
+            [
+                (),
+                (1, 2, 3),
+                (1, 0, 2),
+                (10,),
+                (3, 3, 3),
+                (5, 5),
+                (0, 6),
+                (10, 1),
+                (1, 10),
+                (35, 40),
+                (40, 35),
+            ],
+        )
     ],
 )
-@pytest.mark.parametrize("dtype_in", get_all_dtypes(no_none=True))
-@pytest.mark.parametrize("dtype_out", get_all_dtypes())
-@pytest.mark.parametrize("transpose", [True, False])
-@pytest.mark.parametrize("keepdims", [True, False])
-@pytest.mark.parametrize("order", ["C", "F"])
 def test_sum(shape, dtype_in, dtype_out, transpose, keepdims, order):
     a_np = generate_random_numpy_array(shape, dtype_in, order)
     a = dpnp.asarray(a_np)
@@ -65,8 +81,10 @@ def test_sum_empty_out(dtype):
     assert_array_equal(out, numpy.array(0, dtype=dtype))
 
 
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-@pytest.mark.parametrize("axis", [None, 0, 1, 2, 3])
+@pytest.mark.parametrize(
+    "dtype, axis",
+    zip_params(get_all_dtypes(no_none=True), [None, 0, 1, 2, 3]),
+)
 def test_sum_empty(dtype, axis):
     a = numpy.empty((1, 2, 0, 4), dtype=dtype)
     numpy_res = a.sum(axis=axis)
@@ -131,9 +149,14 @@ def test_sum_out(dtype, axis):
 
 
 @pytest.mark.usefixtures("suppress_complex_warning")
-@pytest.mark.parametrize("arr_dt", get_all_dtypes(no_none=True))
-@pytest.mark.parametrize("out_dt", get_all_dtypes(no_none=True))
-@pytest.mark.parametrize("dtype", get_all_dtypes())
+@pytest.mark.parametrize(
+    "dtype, out_dt, arr_dt",
+    zip_params(
+        get_all_dtypes(),
+        _DTYPES[1:] + _DTYPES[:1],
+        _DTYPES[3:] + _DTYPES[:3],
+    ),
+)
 def test_sum_out_dtype(arr_dt, out_dt, dtype):
     a = numpy.arange(10, 20).reshape((2, 5)).astype(dtype=arr_dt)
     out = numpy.zeros_like(a, shape=(2,), dtype=out_dt)

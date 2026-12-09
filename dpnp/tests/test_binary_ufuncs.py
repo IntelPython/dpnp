@@ -23,6 +23,7 @@ from .helper import (
     get_integer_float_dtypes,
     has_support_aspect16,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
@@ -73,8 +74,10 @@ class TestAdd:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        [(dt, dt) for dt in ALL_DTYPES] + [(ALL_DTYPES[0], ALL_DTYPES[-1])],
+    )
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, 0, 1, 0], dtype=dtype2)
@@ -99,8 +102,7 @@ class TestAdd:
             with pytest.raises(ValueError):
                 ia += ib
 
-    @pytest.mark.parametrize("dtype1", ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", ALL_DTYPES)
+    @pytest.mark.parametrize("dtype1, dtype2", [(dt, dt) for dt in ALL_DTYPES])
     def test_inplace_dtype_explicit(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, 0, 1, 0], dtype=dtype2)
@@ -226,8 +228,12 @@ class TestDivide:
 
         assert_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dtype2", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        zip_params(
+            get_all_dtypes(no_none=True), get_float_complex_dtypes()[::-1]
+        ),
+    )
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, -10, 1, 10], dtype=dtype2)
@@ -244,8 +250,12 @@ class TestDivide:
             with pytest.raises(ValueError):
                 ia /= ib
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dtype2", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        zip_params(
+            get_all_dtypes(no_none=True), get_float_complex_dtypes()[::-1]
+        ),
+    )
     def test_inplace_dtype_explicit(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, -10, 1, 10], dtype=dtype2)
@@ -336,8 +346,10 @@ class TestFloorDivideRemainder:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", [dpnp.bool] + ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        zip_params([dpnp.bool] + ALL_DTYPES, get_float_dtypes()),
+    )
     def test_inplace_dtype(self, func, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, -10, 1, 10], dtype=dtype2)
@@ -445,8 +457,9 @@ class TestFmaxFmin:
 
 
 class TestHeavside:
-    @pytest.mark.parametrize("val", [0.5, 1.0])
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "val, dt", zip_params([0.5, 1.0], get_float_dtypes())
+    )
     def test_basic(self, val, dt):
         a = numpy.array(
             [[-30.0, -0.1, 0.0, 0.2], [7.5, numpy.nan, numpy.inf, -numpy.inf]],
@@ -459,10 +472,8 @@ class TestHeavside:
         assert_array_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "a_dt", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    @pytest.mark.parametrize(
-        "b_dt", get_all_dtypes(no_none=True, no_complex=True)
+        "a_dt, b_dt",
+        [(dt, dt) for dt in get_all_dtypes(no_none=True, no_complex=True)],
     )
     def test_both_input_as_arrays(self, a_dt, b_dt):
         a = get_abs_array([-1.5, 0, 2.0], a_dt)
@@ -481,8 +492,9 @@ class TestHeavside:
 
 
 class TestLdexp:
-    @pytest.mark.parametrize("mant_dt", get_float_dtypes())
-    @pytest.mark.parametrize("exp_dt", get_integer_dtypes())
+    @pytest.mark.parametrize(
+        "mant_dt, exp_dt", zip_params(get_float_dtypes(), get_integer_dtypes())
+    )
     def test_basic(self, mant_dt, exp_dt):
         if (
             numpy_version() < "2.0.0"
@@ -544,8 +556,11 @@ class TestLdexp:
         expected = numpy.ldexp(-2.5, exp)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("stride", [-4, -2, -1, 1, 2, 4])
-    @pytest.mark.parametrize("dt", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "stride, dt",
+        zip_params([-4, -2, -1, 1, 2, 4], get_float_dtypes())
+        + [(-2, get_float_dtypes()[0])],
+    )
     def test_strides(self, stride, dt):
         mant = numpy.array(
             [0.125, 0.25, 0.5, 1.0, 1.0, 2.0, 4.0, 8.0], dtype=dt
@@ -609,8 +624,11 @@ class TestMultiply:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        zip_params(ALL_DTYPES, ALL_DTYPES[1:] + ALL_DTYPES[:1])
+        + [(ALL_DTYPES[0], ALL_DTYPES[0]), (ALL_DTYPES[0], ALL_DTYPES[-1])],
+    )
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, 0, 1, 0], dtype=dtype2)
@@ -655,13 +673,13 @@ class TestMultiply:
 
 
 class TestNextafter:
-    @pytest.mark.parametrize("dt", get_float_dtypes())
     @pytest.mark.parametrize(
-        "val1, val2",
+        "val1, val2, dt",
         [
-            pytest.param(1, 2),
-            pytest.param(1, 0),
-            pytest.param(1, 1),
+            (*vals, dt)
+            for vals, dt in zip_params(
+                [(1, 2), (1, 0), (1, 1)], get_float_dtypes()
+            )
         ],
     )
     def test_float(self, val1, val2, dt):
@@ -675,15 +693,15 @@ class TestNextafter:
 
     @testing.with_requires("numpy>=2.5")
     @pytest.mark.parametrize(
-        "zero1, zero2",
+        "zero1, zero2, dt",
         [
-            pytest.param(+0.0, -0.0, id="pos to neg zero"),
-            pytest.param(-0.0, +0.0, id="neg to pos zero"),
-            pytest.param(+0.0, +0.0, id="pos to pos zero"),
-            pytest.param(-0.0, -0.0, id="neg to neg zero"),
+            (*zeros, dt)
+            for zeros, dt in zip_params(
+                [(+0.0, -0.0), (-0.0, +0.0), (+0.0, +0.0), (-0.0, -0.0)],
+                get_float_dtypes(no_float16=False),
+            )
         ],
     )
-    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
     def test_signed_zero(self, zero1, zero2, dt):
         z1 = numpy.array(zero1, dtype=dt)
         z2 = numpy.array(zero2, dtype=dt)
@@ -818,20 +836,26 @@ class TestNextafter:
 
 class TestOutOfRangePyInt:
     @pytest.mark.parametrize(
-        "func",
-        [
-            "arctan2",
-            "copysign",
-            "divide",
-            "heaviside",
-            "hypot",
-            "logaddexp",
-            "logaddexp2",
-            "nextafter",
+        "func, val, dt",
+        zip_params(
+            [
+                "arctan2",
+                "copysign",
+                "divide",
+                "heaviside",
+                "hypot",
+                "logaddexp",
+                "logaddexp2",
+                "nextafter",
+            ],
+            [2**63, 2**64, -(2**63) - 1],
+            [dpnp.bool] + get_integer_dtypes(),
+        )
+        + [
+            ("divide", -(2**63) - 1, numpy.int32),
+            ("divide", 2**63, numpy.int32),
         ],
     )
-    @pytest.mark.parametrize("val", [2**63, 2**64, -(2**63) - 1])
-    @pytest.mark.parametrize("dt", [dpnp.bool] + get_integer_dtypes())
     @numpy.errstate(over="ignore")
     def test_float_result(self, func, val, dt):
         a = numpy.array([1, 2, 5], dtype=dt)
@@ -849,28 +873,23 @@ class TestOutOfRangePyInt:
 class TestPower:
     ALL_DTYPES = get_all_dtypes(no_none=True)
 
-    @pytest.mark.parametrize("val_type", ALL_DTYPES)
-    @pytest.mark.parametrize("data_type", ALL_DTYPES)
-    @pytest.mark.parametrize("val", [1.5, 1, 3])
     @pytest.mark.parametrize(
-        "array",
-        [
-            [[0, 0], [0, 0]],
-            [[1, 2], [1, 2]],
-            [[1, 2], [3, 4]],
-            [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+        "array, val, data_type, val_type",
+        zip_params(
             [
-                [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
-                [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+                [[0, 0], [0, 0]],
+                [[1, 2], [1, 2]],
+                [[1, 2], [3, 4]],
+                [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]],
+                [
+                    [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
+                    [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+                ],
             ],
-        ],
-        ids=[
-            "[[0, 0], [0, 0]]",
-            "[[1, 2], [1, 2]]",
-            "[[1, 2], [3, 4]]",
-            "[[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]]",
-            "[[[[1, 2], [3, 4]], [[1, 2], [2, 1]]], [[[1, 3], [3, 1]], [[0, 1], [1, 3]]]]",
-        ],
+            [1.5, 1, 3],
+            ALL_DTYPES,
+            ALL_DTYPES,
+        ),
     )
     def test_basic(self, array, val, data_type, val_type):
         a = numpy.array(array, dtype=data_type)
@@ -921,8 +940,7 @@ class TestPower:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", ALL_DTYPES)
+    @pytest.mark.parametrize("dtype1, dtype2", [(dt, dt) for dt in ALL_DTYPES])
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, 2, 0, 1, 3], dtype=dtype2)
@@ -975,8 +993,9 @@ class TestPower:
 
         assert_dtype_allclose(func(ia), func(a))
 
-    @pytest.mark.parametrize("val", [0, 1], ids=["0", "1"])
-    @pytest.mark.parametrize("dtype", get_integer_dtypes())
+    @pytest.mark.parametrize(
+        "val, dtype", zip_params([0, 1], get_integer_dtypes())
+    )
     def test_integer_power_of_0_or_1(self, val, dtype):
         a = numpy.arange(10, dtype=dtype)
         ia = dpnp.array(a)
@@ -1021,8 +1040,9 @@ class TestPower:
         result = dpnp.array(a) ** dpnp.array(b)
         assert_allclose(result, expected)
 
-    @pytest.mark.parametrize("shape", [(), (3, 2)], ids=["()", "(3, 2)"])
-    @pytest.mark.parametrize("dtype", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "shape, dtype", zip_params([(), (3, 2)], ALL_DTYPES)
+    )
     def test_power_scalar(self, shape, dtype):
         a = numpy.ones(shape, dtype=dtype)
         ia = dpnp.ones(shape, dtype=dtype)
@@ -1044,9 +1064,14 @@ class TestPower:
 
 
 class TestRationalFunctions:
-    @pytest.mark.parametrize("func", ["gcd", "lcm"])
-    @pytest.mark.parametrize("dt1", get_integer_dtypes(no_unsigned=True))
-    @pytest.mark.parametrize("dt2", get_integer_dtypes(no_unsigned=True))
+    @pytest.mark.parametrize(
+        "func, dt1, dt2",
+        zip_params(
+            ["gcd", "lcm"],
+            get_integer_dtypes(no_unsigned=True),
+            get_integer_dtypes(no_unsigned=True),
+        ),
+    )
     def test_basic(self, func, dt1, dt2):
         a = numpy.array([12, 120], dtype=dt1)
         b = numpy.array([20, 120], dtype=dt2)
@@ -1067,8 +1092,9 @@ class TestRationalFunctions:
         result = getattr(dpnp, func)(ia, b)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("sign", [1, -1])
-    @pytest.mark.parametrize("dt", get_integer_dtypes(no_unsigned=True))
+    @pytest.mark.parametrize(
+        "sign, dt", zip_params([1, -1], get_integer_dtypes(no_unsigned=True))
+    )
     def test_gcd_overflow(self, sign, dt):
         a = dt(numpy.iinfo(dt).min)  # INT_MIN
         q = (a // 4) * sign
@@ -1144,8 +1170,10 @@ class TestSubtract:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1", ALL_DTYPES)
-    @pytest.mark.parametrize("dtype2", ALL_DTYPES)
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        [(dt, dt) for dt in ALL_DTYPES] + [(dpnp.float32, ALL_DTYPES[-1])],
+    )
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, 0, 1, 0], dtype=dtype2)

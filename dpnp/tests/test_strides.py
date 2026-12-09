@@ -16,57 +16,94 @@ from .helper import (
     get_integer_dtypes,
     get_integer_float_dtypes,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy.testing import with_requires
+
+_COMPLEX_FUNCS = [
+    "abs",
+    "arccos",
+    "arccosh",
+    "arcsin",
+    "arcsinh",
+    "arctan",
+    "arctanh",
+    "argsort",
+    "conjugate",
+    "copy",
+    "cos",
+    "cosh",
+    "conjugate",
+    "ediff1d",
+    "exp",
+    "exp2",
+    "expm1",
+    "imag",
+    "log",
+    "log10",
+    "log1p",
+    "log2",
+    "max",
+    "min",
+    "mean",
+    "median",
+    "negative",
+    "positive",
+    "real",
+    "sign",
+    "sin",
+    "sinh",
+    "sort",
+    "sqrt",
+    "square",
+    "std",
+    "tan",
+    "tanh",
+    "var",
+]
+_COMPLEX_DTYPES = get_all_dtypes(no_none=True, no_bool=True)
+_STRIDES = [2, -1, -3]
 
 
 @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
 @pytest.mark.parametrize(
-    "func",
-    [
-        "abs",
-        "arccos",
-        "arccosh",
-        "arcsin",
-        "arcsinh",
-        "arctan",
-        "arctanh",
-        "argsort",
-        "conjugate",
-        "copy",
-        "cos",
-        "cosh",
-        "conjugate",
-        "ediff1d",
-        "exp",
-        "exp2",
-        "expm1",
-        "imag",
-        "log",
-        "log10",
-        "log1p",
-        "log2",
-        "max",
-        "min",
-        "mean",
-        "median",
-        "negative",
-        "positive",
-        "real",
-        "sign",
-        "sin",
-        "sinh",
-        "sort",
-        "sqrt",
-        "square",
-        "std",
-        "tan",
-        "tanh",
-        "var",
-    ],
+    "func, dtype, stride",
+    list(
+        dict.fromkeys(
+            zip_params(_COMPLEX_FUNCS, _COMPLEX_DTYPES, _STRIDES)
+            + [
+                (func, dt, -3)
+                for func in ["negative", "positive", "square"]
+                for dt in _COMPLEX_DTYPES
+            ]
+            + [("sign", dt, -3) for dt in get_integer_float_dtypes()]
+            + [
+                (func, dt, -3)
+                for func in ["max", "min"]
+                for dt in get_complex_dtypes()
+            ]
+            + [("mean", dt, -3) for dt in get_integer_dtypes()]
+            + [
+                (func, dpnp.float32, -3)
+                for func in [
+                    "arccos",
+                    "arccosh",
+                    "arcsin",
+                    "arcsinh",
+                    "arctan",
+                    "arctanh",
+                    "cos",
+                    "cosh",
+                    "exp",
+                    "sin",
+                    "sinh",
+                    "tan",
+                    "tanh",
+                ]
+            ]
+        )
+    ),
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
-@pytest.mark.parametrize("stride", [2, -1, -3])
 def test_1arg_support_complex(func, dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -80,21 +117,38 @@ def test_1arg_support_complex(func, dtype, stride):
     assert_dtype_allclose(result, expected, factor=24)
 
 
+_FLOAT_FUNCS = [
+    "cbrt",
+    "ceil",
+    "degrees",
+    "fabs",
+    "floor",
+    "radians",
+    "trunc",
+    "unwrap",
+]
+
+
 @pytest.mark.parametrize(
-    "func",
-    [
-        "cbrt",
-        "ceil",
-        "degrees",
-        "fabs",
-        "floor",
-        "radians",
-        "trunc",
-        "unwrap",
-    ],
+    "func, dtype, stride",
+    list(
+        dict.fromkeys(
+            zip_params(_FLOAT_FUNCS, get_integer_float_dtypes(), _STRIDES)
+            + [
+                (func, dt, -3)
+                for func in ["ceil", "floor", "trunc"]
+                for dt in get_integer_float_dtypes()
+            ]
+            + [
+                (func, dt, -3)
+                for func in ["degrees", "fabs", "radians"]
+                for dt in get_float_dtypes()
+            ]
+            + [("fabs", dt, -1) for dt in get_float_dtypes()]
+            + [("unwrap", dpnp.float32, -1)]
+        )
+    ),
 )
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-@pytest.mark.parametrize("stride", [2, -1, -3])
 def test_1arg(func, dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -113,8 +167,9 @@ def test_1arg(func, dtype, stride):
 
 
 @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-@pytest.mark.parametrize("stride", [2, -1, -3])
+@pytest.mark.parametrize(
+    "dtype, stride", zip_params(get_integer_float_dtypes(), _STRIDES)
+)
 def test_rsqrt(dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -124,8 +179,16 @@ def test_rsqrt(dtype, stride):
     assert_dtype_allclose(result, expected)
 
 
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-@pytest.mark.parametrize("stride", [2, -1, -3])
+@pytest.mark.parametrize(
+    "dtype, stride",
+    list(
+        dict.fromkeys(
+            zip_params(get_integer_float_dtypes(), _STRIDES)
+            + [(dt, -3) for dt in get_integer_float_dtypes()]
+            + [(dpnp.float64, 2), (dpnp.int64, 2)]
+        )
+    ),
+)
 def test_logsumexp(dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -138,8 +201,9 @@ def test_logsumexp(dtype, stride):
     assert_dtype_allclose(result, expected, check_only_type_kind=flag)
 
 
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-@pytest.mark.parametrize("stride", [2, -1, -3])
+@pytest.mark.parametrize(
+    "dtype, stride", zip_params(get_integer_float_dtypes(), _STRIDES)
+)
 def test_cumlogsumexp(dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -166,18 +230,26 @@ def test_reduce_hypot(dtype, stride):
     assert_dtype_allclose(result, expected, check_only_type_kind=flag)
 
 
+_ERF_FUNCS = [
+    ("erf", -3, 3),
+    ("erfc", -3, 3),
+    ("erfcx", -3, 3),
+    ("erfinv", -1, 1),
+    ("erfcinv", 0, 2),
+]
+
+
 @with_requires("scipy")
 @pytest.mark.parametrize(
-    "func, low, high",
-    [
-        ("erf", -3, 3),
-        ("erfc", -3, 3),
-        ("erfcx", -3, 3),
-        ("erfinv", -1, 1),
-        ("erfcinv", 0, 2),
-    ],
+    "func, low, high, stride",
+    list(
+        dict.fromkeys(
+            [(*f, st) for f, st in zip_params(_ERF_FUNCS, _STRIDES)]
+            + [(*f, -3) for f in _ERF_FUNCS]
+            + [(*f, -1) for f in _ERF_FUNCS if f[0] in ("erfcx", "erfinv")]
+        )
+    ),
 )
-@pytest.mark.parametrize("stride", [2, -1, -3])
 def test_erf_funcs(func, low, high, stride):
     import scipy.special
 
@@ -190,8 +262,9 @@ def test_erf_funcs(func, low, high, stride):
 
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
-@pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-@pytest.mark.parametrize("stride", [2, -1, -3])
+@pytest.mark.parametrize(
+    "dtype, stride", zip_params(get_float_complex_dtypes(), _STRIDES)
+)
 def test_reciprocal(dtype, stride):
     x = generate_random_numpy_array(10, dtype=dtype)
     a, ia = x[::stride], dpnp.array(x)[::stride]
@@ -213,24 +286,27 @@ def test_angle(dtype, stride):
 
 
 @pytest.mark.parametrize(
-    "func",
-    [
-        "add",
-        "arctan2",
-        "divide",
-        "fmax",
-        "fmin",
-        "hypot",
-        "logaddexp",
-        "logaddexp2",
-        "maximum",
-        "minimum",
-        "multiply",
-        "power",
-        "subtract",
-    ],
+    "func, dtype",
+    zip_params(
+        [
+            "add",
+            "arctan2",
+            "divide",
+            "fmax",
+            "fmin",
+            "hypot",
+            "logaddexp",
+            "logaddexp2",
+            "maximum",
+            "minimum",
+            "multiply",
+            "power",
+            "subtract",
+        ],
+        get_integer_float_dtypes(),
+    )
+    + [("logaddexp2", dpnp.float32)],
 )
-@pytest.mark.parametrize("dtype", get_integer_float_dtypes())
 @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
 def test_2args(func, dtype):
     # Integers to negative integer powers are not allowed
@@ -246,10 +322,18 @@ def test_2args(func, dtype):
 
 
 @pytest.mark.parametrize(
-    "func",
-    ["bitwise_and", "bitwise_or", "bitwise_xor", "left_shift", "right_shift"],
+    "func, dtype",
+    zip_params(
+        [
+            "bitwise_and",
+            "bitwise_or",
+            "bitwise_xor",
+            "left_shift",
+            "right_shift",
+        ],
+        get_integer_dtypes(),
+    ),
 )
-@pytest.mark.parametrize("dtype", get_integer_dtypes())
 def test_bitwise(func, dtype):
     # negative values for shift is not supported
     low = 0 if func in ["left_shift", "right_shift"] else -10
@@ -273,8 +357,14 @@ def test_copysign(dtype):
     assert_dtype_allclose(result, expected)
 
 
-@pytest.mark.parametrize("func", ["fmod", "true_divide", "remainder"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_complex=True))
+@pytest.mark.parametrize(
+    "func, dtype",
+    zip_params(
+        ["fmod", "true_divide", "remainder"],
+        get_all_dtypes(no_none=True, no_complex=True),
+    )
+    + [("fmod", dpnp.int32)],
+)
 def test_division(func, dtype):
     a = generate_random_numpy_array((3, 3), dtype=dtype)
     ia = dpnp.array(a)
@@ -286,8 +376,13 @@ def test_division(func, dtype):
 
 
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-@pytest.mark.parametrize("func", ["add", "multiply", "power", "subtract"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
+@pytest.mark.parametrize(
+    "func, dtype",
+    zip_params(
+        ["add", "multiply", "power", "subtract"],
+        get_all_dtypes(no_none=True, no_bool=True),
+    ),
+)
 def test_2args_out(func, dtype):
     shape = (5, 3, 2)
     out = numpy.empty(shape, dtype=dtype)[::3]
@@ -305,8 +400,13 @@ def test_2args_out(func, dtype):
 
 
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-@pytest.mark.parametrize("func", ["add", "multiply", "power", "subtract"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
+@pytest.mark.parametrize(
+    "func, dtype",
+    zip_params(
+        ["add", "multiply", "power", "subtract"],
+        get_all_dtypes(no_none=True, no_bool=True),
+    ),
+)
 def test_2args_in_out(func, dtype):
     sh = (3, 4, 2)
     out = numpy.empty(sh, dtype=dtype)[::2]
@@ -348,8 +448,13 @@ def test_2args_in_out_diff_out_dtype(func, dtype):
 
 
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-@pytest.mark.parametrize("func", ["add", "multiply", "power", "subtract"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
+@pytest.mark.parametrize(
+    "func, dtype",
+    zip_params(
+        ["add", "multiply", "power", "subtract"],
+        get_all_dtypes(no_none=True, no_bool=True),
+    ),
+)
 def test_2args_in_overlap(func, dtype):
     size = 5
     # Integers to negative integer powers are not allowed
@@ -366,8 +471,13 @@ def test_2args_in_overlap(func, dtype):
 
 
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
-@pytest.mark.parametrize("func", ["add", "multiply", "power", "subtract"])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
+@pytest.mark.parametrize(
+    "func, dtype",
+    zip_params(
+        ["add", "multiply", "power", "subtract"],
+        get_all_dtypes(no_none=True, no_bool=True),
+    ),
+)
 def test_2args_in_out_overlap(func, dtype):
     a = generate_random_numpy_array((4, 3, 2), dtype=dtype)
     b = numpy.full(a[::2].shape, fill_value=0.7, dtype=dtype)

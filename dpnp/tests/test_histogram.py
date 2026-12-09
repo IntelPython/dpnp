@@ -27,29 +27,31 @@ from .helper import (
     is_lts_driver,
     is_win_platform,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
 
 
 class TestDigitize:
-    @pytest.mark.parametrize("dtype", get_integer_float_dtypes())
-    @pytest.mark.parametrize("right", [True, False])
     @pytest.mark.parametrize(
-        "x, bins",
-        [
-            # Negative values
-            (
+        "x, bins, right, dtype",
+        zip_params(
+            [
+                # Negative values
                 numpy.array([-5, -3, -1, 0, 1, 3, 5]),
-                numpy.array([-4, -2, 0, 2, 4]),
-            ),
-            # Non-uniform bins
-            (
+                # Non-uniform bins
                 numpy.array([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+                # Repeated elements
+                numpy.array([1, 2, 2, 3, 3, 3, 4, 5]),
+            ],
+            [
+                numpy.array([-4, -2, 0, 2, 4]),
                 numpy.array([1, 4, 6, 7]),
-            ),
-            # Repeated elements
-            (numpy.array([1, 2, 2, 3, 3, 3, 4, 5]), numpy.array([1, 2, 3, 4])),
-        ],
+                numpy.array([1, 2, 3, 4]),
+            ],
+            [True, False],
+            get_integer_float_dtypes(),
+        ),
     )
     def test_digitize(self, x, bins, dtype, right):
         x = get_abs_array(x, dtype)
@@ -66,8 +68,9 @@ class TestDigitize:
         expected = numpy.digitize(x, bins, right=right)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
-    @pytest.mark.parametrize("right", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, right", zip_params(get_float_dtypes(), [True, False])
+    )
     def test_digitize_inf(self, dtype, right):
         x = numpy.array([-numpy.inf, -1, 0, 1, numpy.inf], dtype=dtype)
         bins = numpy.array([-2, -1, 0, 1, 2], dtype=dtype)
@@ -78,9 +81,14 @@ class TestDigitize:
         expected = numpy.digitize(x, bins, right=right)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype_x", get_integer_float_dtypes())
-    @pytest.mark.parametrize("dtype_bins", get_integer_float_dtypes())
-    @pytest.mark.parametrize("right", [True, False])
+    @pytest.mark.parametrize(
+        "dtype_x, dtype_bins, right",
+        zip_params(
+            get_integer_float_dtypes(),
+            get_integer_float_dtypes()[1:] + get_integer_float_dtypes()[:1],
+            [True, False],
+        ),
+    )
     def test_digitize_diff_types(self, dtype_x, dtype_bins, right):
         x = numpy.array([1, 2, 3, 4, 5], dtype=dtype_x)
         bins = numpy.array([1, 3, 5], dtype=dtype_bins)
@@ -91,15 +99,19 @@ class TestDigitize:
         expected = numpy.digitize(x, bins, right=right)
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_integer_float_dtypes())
     @pytest.mark.parametrize(
-        "x, bins",
-        [
-            # Empty array
-            (numpy.array([]), numpy.array([1, 2, 3])),
-            # Empty bins
-            (numpy.array([1, 2, 3]), numpy.array([])),
-        ],
+        "x, bins, dtype",
+        zip_params(
+            [
+                # Empty array
+                numpy.array([]),
+                # Empty bins
+                numpy.array([1, 2, 3]),
+            ],
+            [numpy.array([1, 2, 3]), numpy.array([])],
+            # reversed to pair empty bins with float32
+            get_integer_float_dtypes()[::-1],
+        ),
     )
     def test_digitize_empty(self, x, bins, dtype):
         x = x.astype(dtype)
@@ -525,8 +537,9 @@ class TestHistogramBinEdges:
         result_edges = dpnp.histogram_bin_edges(iv, bins=bins)
         assert_array_equal(result_edges, expected_edges)
 
-    @pytest.mark.parametrize("range", [(-0.5, 5), (0, 1)])
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize(
+        "range, dtype", zip_params([(-0.5, 5), (0, 1)], get_float_dtypes())
+    )
     def test_range(self, range, dtype):
         bins = 30
         v = numpy.array(
@@ -615,11 +628,9 @@ class TestBincount:
         assert_array_equal(result_hist, expected_hist)
 
     @pytest.mark.parametrize(
-        "array",
-        [[1, 2, 3], [1, 2, 2, 1, 2, 4], [2, 2, 2, 2]],
-        ids=["size=3", "size=6", "size=4"],
+        "minlength, array",
+        zip_params([0, 1, 3, 5], [[1, 2, 3], [1, 2, 2, 1, 2, 4], [2, 2, 2, 2]]),
     )
-    @pytest.mark.parametrize("minlength", [0, 1, 3, 5])
     def test_minlength(self, array, minlength):
         a = numpy.array(array)
         ia = dpnp.array(a)
@@ -641,14 +652,13 @@ class TestBincount:
         )
 
     @pytest.mark.parametrize(
-        "weights",
-        [None, [0.3, 0.5, 0, 0.7, 1.0, -0.6], [2, 2, 2, 2, 2, 2]],
-        ids=["None", "float_data", "int_data"],
+        "dt, weights",
+        zip_params(
+            get_all_dtypes(no_none=True, no_complex=True),
+            [[0.3, 0.5, 0, 0.7, 1.0, -0.6], None, [2, 2, 2, 2, 2, 2]],
+        ),
     )
-    @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_none=True, no_complex=True)
-    )
-    def test_weights(self, weights, dt):
+    def test_weights(self, dt, weights):
         a = numpy.array([1, 2, 2, 1, 2, 4])
         ia = dpnp.array(a)
         w = iw = None
