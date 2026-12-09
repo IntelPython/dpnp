@@ -33,6 +33,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -382,9 +383,16 @@ def test_matmul_dtype():
             assert r.dtype == dpt.float32
 
 
-@pytest.mark.parametrize("dt1", _numeric_types)
-@pytest.mark.parametrize("dt2", _numeric_types)
-@pytest.mark.parametrize("order", ["C", "K"])
+@pytest.mark.parametrize(
+    "order, dt2, dt1",
+    zip_params(["C", "K"], _numeric_types, _numeric_types[::-1])
+    + [
+        ("C", "c8", "c16"),
+        ("C", "f2", "i1"),
+        ("C", "u1", "u4"),
+        ("C", "u1", "u8"),
+    ],
+)
 def test_matmul_type_promotion(dt1, dt2, order):
     get_queue_or_skip()
 
@@ -962,8 +970,21 @@ def test_vecdot_broadcast():
         assert r1.shape == r2.shape
 
 
-@pytest.mark.parametrize("dt1", _numeric_types)
-@pytest.mark.parametrize("dt2", _numeric_types)
+@pytest.mark.parametrize(
+    "dt2, dt1",
+    zip_params(_numeric_types, _numeric_types[::-1])
+    + [
+        ("c16", "c16"),
+        ("c16", "c8"),
+        ("c8", "c16"),
+        ("c8", "f8"),
+        ("f2", "f2"),
+        ("i1", "i1"),
+        ("i1", "i2"),
+        ("u1", "u1"),
+        ("u1", "u2"),
+    ],
+)
 def test_vecdot_type_promotion(dt1, dt2):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt1, q)

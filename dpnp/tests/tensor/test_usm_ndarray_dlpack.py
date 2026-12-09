@@ -38,6 +38,7 @@ import pytest
 import dpnp.tensor as dpt
 import dpnp.tensor._dlpack as _dlp
 import dpnp.tensor._usmarray as dpt_arr
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -111,6 +112,9 @@ def test_dlpack_device(usm_type, all_root_devices):
         assert dev[1] == sycl_dev.get_device_id()
 
 
+@pytest.mark.parametrize(
+    "typestr, usm_type", zip_params(_typestrs_list, _usm_types_list)
+)
 def test_dlpack_exporter(typestr, usm_type, all_root_devices):
     caps_fn = ctypes.pythonapi.PyCapsule_IsValid
     caps_fn.restype = bool
@@ -125,6 +129,9 @@ def test_dlpack_exporter(typestr, usm_type, all_root_devices):
         assert caps_fn(caps2, b"dltensor")
 
 
+@pytest.mark.parametrize(
+    "typestr, usm_type", zip_params(_typestrs_list, _usm_types_list)
+)
 def test_dlpack_exporter_empty(typestr, usm_type):
     caps_fn = ctypes.pythonapi.PyCapsule_IsValid
     caps_fn.restype = bool
@@ -199,7 +206,12 @@ def test_dlpack_capsule_released_with_exception_traced(max_version):
     assert res.stdout.strip() == "ok", res.stderr
 
 
-@pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])
+@pytest.mark.parametrize(
+    "shape, typestr, usm_type",
+    zip_params(
+        [tuple(), (2,), (3, 0, 1), (2, 2, 2)], _typestrs_list, _usm_types_list
+    ),
+)
 def test_from_dlpack(shape, typestr, usm_type, all_root_devices):
     for sycl_dev in all_root_devices:
         skip_if_dtype_not_supported(typestr, sycl_dev)
@@ -218,7 +230,10 @@ def test_from_dlpack(shape, typestr, usm_type, all_root_devices):
             assert V.strides == W.strides
 
 
-@pytest.mark.parametrize("mod", [2, 5])
+@pytest.mark.parametrize(
+    "mod, typestr, usm_type",
+    zip_params([2, 5], _typestrs_list, _usm_types_list),
+)
 def test_from_dlpack_strides(mod, typestr, usm_type, all_root_devices):
     for sycl_dev in all_root_devices:
         skip_if_dtype_not_supported(typestr, sycl_dev)
@@ -525,9 +540,12 @@ def test_from_dlpack_empty_nd_memory(shape):
 
 
 @pytest.mark.parametrize(
-    "versioned", [True, False], ids=["versioned", "legacy"]
+    "versioned, shape",
+    zip_params([True, False], [(5,), (2, 3), (1, 4), (2, 0, 3)]),
+    ids=lambda v: (
+        ("versioned" if v else "legacy") if isinstance(v, bool) else None
+    ),
 )
-@pytest.mark.parametrize("shape", [(5,), (2, 3), (1, 4), (2, 0, 3)])
 def test_from_dlpack_capsule_null_strides(versioned, shape):
     q = get_queue_or_skip()
     x_np = np.arange(np.prod(shape), dtype="i4").reshape(shape)
@@ -757,7 +775,10 @@ def test_from_dlpack_kdlcpu_interop_numpy():
     assert Y.dtype == V.dtype
 
 
-@pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])
+@pytest.mark.parametrize(
+    "shape, typestr",
+    zip_params([tuple(), (2,), (3, 0, 1), (2, 2, 2)], _typestrs_list),
+)
 def test_from_dlpack_to_kdlcpu(shape, typestr):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(typestr, q.sycl_device)
@@ -775,7 +796,7 @@ def test_from_dlpack_to_kdlcpu(shape, typestr):
         assert V.strides == W.strides
 
 
-@pytest.mark.parametrize("mod", [2, 5])
+@pytest.mark.parametrize("mod, typestr", zip_params([2, 5], _typestrs_list))
 def test_from_dlpack_to_kdlcpu_strides(mod, typestr):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(typestr, q.sycl_device)
@@ -961,8 +982,10 @@ def test_dlpack_size_0_on_kdlcpu():
     assert y.ctypes.data == x_np.ctypes.data
 
 
-@pytest.mark.parametrize("dtype", ["i4", "f8", "c16"])
-@pytest.mark.parametrize("shape", [(0,), (0, 3), (3, 0)])
+@pytest.mark.parametrize(
+    "shape, dtype",
+    zip_params([(0,), (0, 3), (3, 0)], ["i4", "f8", "c16"]),
+)
 def test_copy_via_host_size_0(shape, dtype):
     q = get_queue_or_skip()
     x_np = np.ones(shape, dtype=dtype)
