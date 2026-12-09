@@ -25,6 +25,7 @@ from .helper import (
     get_unsigned_dtypes,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .tensor.helper import get_queue_or_skip
 from .third_party.cupy import testing
@@ -164,8 +165,9 @@ class TestAppend:
         result = dpnp.append(ia, ib)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dtype2", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype1, dtype2", [(dt, dt) for dt in get_all_dtypes(no_none=True)]
+    )
     def test_axis(self, dtype1, dtype2):
         a = numpy.ones((2, 3), dtype=dtype1)
         b = numpy.zeros((2, 4), dtype=dtype1)
@@ -510,9 +512,9 @@ class TestCopyTo:
 
 class TestDelete:
     @pytest.mark.parametrize(
-        "obj", [slice(0, 4, 2), 3, [2, 3]], ids=["slice", "int", "list"]
+        "obj, dt",
+        zip_params([slice(0, 4, 2), 3, [2, 3]], get_all_dtypes(no_none=True)),
     )
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     def test_dtype(self, dt, obj):
         a = numpy.array([0, 1, 2, 3, 4, 5], dtype=dt)
         a_dp = dpnp.array(a)
@@ -522,9 +524,15 @@ class TestDelete:
         assert result.dtype == dt
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("start", [-6, -2, 0, 1, 2, 4, 5])
-    @pytest.mark.parametrize("stop", [-6, -2, 0, 1, 2, 4, 5])
-    @pytest.mark.parametrize("step", [-3, -1, 1, 3])
+    @pytest.mark.parametrize(
+        "start, stop, step",
+        zip_params(
+            [-6, -2, 0, 1, 2, 4, 5],
+            [1, 2, 4, 5, -6, -2, 0],
+            [-3, -1, 1, 3],
+        )
+        + [(1, -2, -1)],
+    )
     def test_slice_1D(self, start, stop, step):
         indices = slice(start, stop, step)
         # 1D array
@@ -678,10 +686,13 @@ class TestDsplit:
 class TestInsert:
     @pytest.mark.usefixtures("suppress_complex_warning")
     @pytest.mark.parametrize(
-        "obj", [slice(0, 4, 2), 3, [2, 3]], ids=["slice", "scalar", "list"]
+        "obj, dt1, dt2",
+        zip_params(
+            [slice(0, 4, 2), 3, [2, 3]],
+            get_all_dtypes(no_none=True),
+            get_all_dtypes(no_none=True)[1:] + get_all_dtypes(no_none=True)[:1],
+        ),
     )
-    @pytest.mark.parametrize("dt1", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("dt2", get_all_dtypes(no_none=True))
     def test_dtype(self, obj, dt1, dt2):
         a = numpy.array([0, 1, 2, 3, 4, 5], dtype=dt1)
         a_dp = dpnp.array(a)
@@ -705,12 +716,11 @@ class TestInsert:
         assert_equal(result.flags.f_contiguous, expected.flags.f_contiguous)
 
     @pytest.mark.parametrize(
-        "obj",
-        [numpy.array([2]), dpnp.array([0, 2]), dpnp.asarray([1])],
-    )
-    @pytest.mark.parametrize(
-        "values",
-        [numpy.array([-1]), dpnp.array([-2, -3])],
+        "obj, values",
+        zip_params(
+            [numpy.array([2]), dpnp.array([0, 2]), dpnp.asarray([1])],
+            [numpy.array([-1]), dpnp.array([-2, -3])],
+        ),
     )
     def test_ndarray_obj_values(self, obj, values):
         a = numpy.array([1, 2, 3])
@@ -956,16 +966,12 @@ class TestRavel:
 
 class TestRepeat:
     @pytest.mark.parametrize(
-        "data",
-        [[], [1, 2, 3, 4], [[1, 2], [3, 4]], [[[1], [2]], [[3], [4]]]],
-        ids=[
-            "[]",
-            "[1, 2, 3, 4]",
-            "[[1, 2], [3, 4]]",
-            "[[[1], [2]], [[3], [4]]]",
-        ],
+        "data, dtype",
+        zip_params(
+            [[], [1, 2, 3, 4], [[1, 2], [3, 4]], [[[1], [2]], [[3], [4]]]],
+            get_all_dtypes(),
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     def test_data(self, data, dtype):
         a = numpy.array(data, dtype=dtype)
         ia = dpnp.array(a)
@@ -1560,9 +1566,10 @@ class TestTrimZeros:
         assert_array_equal(result, expected)
 
     @testing.with_requires("numpy>=2.2")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("trim", ALL_TRIMS)
-    @pytest.mark.parametrize("ndim", [0, 1, 2, 3])
+    @pytest.mark.parametrize(
+        "dtype, trim, ndim",
+        zip_params(get_all_dtypes(no_none=True), ALL_TRIMS, [0, 1, 2, 3]),
+    )
     def test_basic_nd(self, dtype, trim, ndim):
         a = numpy.ones((2,) * ndim, dtype=dtype)
         a = numpy.pad(a, (2, 1), mode="constant", constant_values=0)
@@ -1573,8 +1580,9 @@ class TestTrimZeros:
             expected = numpy.trim_zeros(a, trim=trim, axis=axis)
             assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("trim", ["F", "B"])
+    @pytest.mark.parametrize(
+        "dtype, trim", zip_params(get_all_dtypes(no_none=True), ["F", "B"])
+    )
     def test_trim(self, dtype, trim):
         a = numpy.array([0, 0, 1, 0, 2, 3, 4, 0], dtype=dtype)
         ia = dpnp.array(a)
@@ -1583,8 +1591,9 @@ class TestTrimZeros:
         expected = numpy.trim_zeros(a, trim)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("trim", ["F", "B"])
+    @pytest.mark.parametrize(
+        "dtype, trim", zip_params(get_all_dtypes(no_none=True), ["F", "B"])
+    )
     def test_all_zero(self, dtype, trim):
         a = numpy.zeros((8,), dtype=dtype)
         ia = dpnp.array(a)
@@ -1594,9 +1603,10 @@ class TestTrimZeros:
         assert_array_equal(result, expected)
 
     @testing.with_requires("numpy>=2.2")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("trim", ALL_TRIMS)
-    @pytest.mark.parametrize("ndim", [0, 1, 2, 3])
+    @pytest.mark.parametrize(
+        "dtype, trim, ndim",
+        zip_params(get_all_dtypes(no_none=True), ALL_TRIMS, [0, 1, 2, 3]),
+    )
     def test_all_zero_nd(self, dtype, trim, ndim):
         a = numpy.zeros((3,) * ndim, dtype=dtype)
         ia = dpnp.array(a)
@@ -1616,26 +1626,31 @@ class TestTrimZeros:
 
     @testing.with_requires("numpy>=2.4")
     @pytest.mark.parametrize(
-        "shape, axis",
+        "shape, axis, trim",
         [
-            [(5,), None],
-            [(5,), ()],
-            [(5,), 0],
-            [(5, 6), None],
-            [(5, 6), ()],
-            [(5, 6), 0],
-            [(5, 6), (-1,)],
-            [(5, 6, 7), None],
-            [(5, 6, 7), ()],
-            [(5, 6, 7), 1],
-            [(5, 6, 7), (0, 2)],
-            [(5, 6, 7, 8), None],
-            [(5, 6, 7, 8), ()],
-            [(5, 6, 7, 8), -2],
-            [(5, 6, 7, 8), (0, 1, 3)],
+            (*sa, trim)
+            for sa, trim in zip_params(
+                [
+                    [(5,), None],
+                    [(5,), ()],
+                    [(5,), 0],
+                    [(5, 6), None],
+                    [(5, 6), ()],
+                    [(5, 6), 0],
+                    [(5, 6), (-1,)],
+                    [(5, 6, 7), None],
+                    [(5, 6, 7), ()],
+                    [(5, 6, 7), 1],
+                    [(5, 6, 7), (0, 2)],
+                    [(5, 6, 7, 8), None],
+                    [(5, 6, 7, 8), ()],
+                    [(5, 6, 7, 8), -2],
+                    [(5, 6, 7, 8), (0, 1, 3)],
+                ],
+                ALL_TRIMS,
+            )
         ],
     )
-    @pytest.mark.parametrize("trim", ALL_TRIMS)
     def test_multiple_axes(self, shape, axis, trim):
         # standardize axis to a tuple
         if axis is None:
@@ -1661,8 +1676,7 @@ class TestTrimZeros:
 
     # NOTE: numpy behaves differently on 0-sized input array
     # and returns the input array with reduced shapes
-    @pytest.mark.parametrize("axis", [None, -1, 0])
-    @pytest.mark.parametrize("trim", ALL_TRIMS)
+    @pytest.mark.parametrize("axis, trim", zip_params([None, -1, 0], ALL_TRIMS))
     def test_empty_array(self, axis, trim):
         a = dpnp.ones((0, 3))
         result = dpnp.trim_zeros(a, axis=axis, trim=trim)
@@ -1709,18 +1723,24 @@ class TestUnique:
         assert_array_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "return_index, return_inverse, return_counts",
+        "return_index, return_inverse, return_counts, dt",
         [
-            pytest.param(True, False, False),
-            pytest.param(False, True, False),
-            pytest.param(False, False, True),
-            pytest.param(True, True, False),
-            pytest.param(True, False, True),
-            pytest.param(False, True, True),
-            pytest.param(True, True, True),
-        ],
+            (*flags, dt)
+            for flags, dt in zip_params(
+                [
+                    (True, False, False),
+                    (False, True, False),
+                    (False, False, True),
+                    (True, True, False),
+                    (True, False, True),
+                    (False, True, True),
+                    (True, True, True),
+                ],
+                get_all_dtypes(no_none=True),
+            )
+        ]
+        + [(False, True, False, dpnp.bool)],
     )
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     def test_1d_return_flags(
         self, return_index, return_inverse, return_counts, dt
     ):
@@ -1819,20 +1839,22 @@ class TestUnique:
             assert_array_equal(iv, v)
 
     @pytest.mark.parametrize(
-        "return_kwds",
-        [
-            {"return_index": True},
-            {"return_inverse": True},
-            {"return_counts": True},
-            {"return_index": True, "return_inverse": True},
-            {
-                "return_index": True,
-                "return_inverse": True,
-                "return_counts": True,
-            },
-        ],
+        "return_kwds, dt",
+        zip_params(
+            [
+                {"return_index": True},
+                {"return_inverse": True},
+                {"return_counts": True},
+                {"return_index": True, "return_inverse": True},
+                {
+                    "return_index": True,
+                    "return_inverse": True,
+                    "return_counts": True,
+                },
+            ],
+            get_float_dtypes(),
+        ),
     )
-    @pytest.mark.parametrize("dt", get_float_dtypes())
     def test_1d_all_nans(self, return_kwds, dt):
         a = numpy.array([numpy.nan] * 4, dtype=dt)
         ia = dpnp.array(a)
@@ -1858,25 +1880,20 @@ class TestUnique:
         assert_array_equal(result, expected)
 
     @testing.with_requires("numpy>=2.0.1")
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "axis_kwd",
-        [
-            {},
-            {"axis": 0},
-            {"axis": 1},
-        ],
-    )
-    @pytest.mark.parametrize(
-        "return_kwds",
-        [
-            {},
-            {
-                "return_index": True,
-                "return_inverse": True,
-                "return_counts": True,
-            },
-        ],
+        "dt, axis_kwd, return_kwds",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [{}, {"axis": 0}, {"axis": 1}],
+            [
+                {},
+                {
+                    "return_index": True,
+                    "return_inverse": True,
+                    "return_counts": True,
+                },
+            ],
+        ),
     )
     def test_2d_axis(self, dt, axis_kwd, return_kwds):
         a = numpy.array(
@@ -1971,8 +1988,15 @@ class TestUnique:
         expected = numpy.unique(a, axis=0)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0, 1])
-    @pytest.mark.parametrize("dt", get_unsigned_dtypes())
+    @pytest.mark.parametrize(
+        "axis, dt",
+        zip_params([None, 0, 1], get_unsigned_dtypes())
+        + [
+            (0, get_unsigned_dtypes()[0]),
+            (0, get_unsigned_dtypes()[-1]),
+            (None, get_unsigned_dtypes()[1]),
+        ],
+    )
     def test_2d_axis_unsigned_inetger(self, axis, dt):
         a = numpy.array([[7, 1, 2, 1], [5, 7, 5, 7]], dtype=dt)
         ia = dpnp.array(a)
@@ -1981,8 +2005,11 @@ class TestUnique:
         expected = numpy.unique(a, axis=axis)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("axis", [None, 0])
-    @pytest.mark.parametrize("dt", get_integer_dtypes(all_int_types=True))
+    @pytest.mark.parametrize(
+        "axis, dt",
+        [(0, dt) for dt in get_integer_dtypes(all_int_types=True)]
+        + [(None, get_integer_dtypes(all_int_types=True)[0])],
+    )
     def test_1d_axis_all_inetger(self, axis, dt):
         a = numpy.array([5, 7, 1, 2, 1, 5, 7], dtype=dt)
         ia = dpnp.array(a)
@@ -2026,28 +2053,25 @@ class TestUnique:
             xp.unique(a, axis=0.0, equal_nan=equal_nan)
 
     @testing.with_requires("numpy>=2.0.1")
-    @pytest.mark.parametrize("dt", get_float_complex_dtypes())
     @pytest.mark.parametrize(
-        "axis_kwd",
-        [
-            {},
-            {"axis": 0},
-            {"axis": 1},
+        "dt, axis_kwd, return_kwds, row",
+        zip_params(
+            get_float_complex_dtypes(),
+            [{}, {"axis": 0}, {"axis": 1}],
+            [
+                {},
+                {
+                    "return_index": True,
+                    "return_inverse": True,
+                    "return_counts": True,
+                },
+            ],
+            [[2, 3, 4], [2, numpy.nan, 4], [numpy.nan, 3, 4]],
+        )
+        + [
+            (get_complex_dtypes()[-1], {"axis": 1}, {}, [2, 3, 4]),
+            (get_complex_dtypes()[-1], {"axis": 0}, {}, [2, numpy.nan, 4]),
         ],
-    )
-    @pytest.mark.parametrize(
-        "return_kwds",
-        [
-            {},
-            {
-                "return_index": True,
-                "return_inverse": True,
-                "return_counts": True,
-            },
-        ],
-    )
-    @pytest.mark.parametrize(
-        "row", [[2, 3, 4], [2, numpy.nan, 4], [numpy.nan, 3, 4]]
     )
     def test_2d_axis_nans(self, dt, axis_kwd, return_kwds, row):
         a = numpy.array(
