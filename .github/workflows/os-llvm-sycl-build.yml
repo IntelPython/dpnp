@@ -179,7 +179,7 @@ jobs:
           # Build dpctl from source with the same nightly so both
           # share one SYCL runtime.
           #
-          # Install non-editable so scikit-build runs CMake's install step and
+          # Install non-editable so scikit-build-core runs CMake's install step and
           # produces a proper package layout (include/, resources/cmake with the
           # config) that dpnp's find_package(Dpctl) needs. --no-deps avoids
           # pulling intel-sycl-rt from PyPI, which would reintroduce the
