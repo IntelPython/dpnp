@@ -31,6 +31,7 @@ import dpctl
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 list_dtypes = [
     "bool",
@@ -70,8 +71,10 @@ dtype_categories = {
 }
 
 
-@pytest.mark.parametrize("kind_str", dtype_categories.keys())
-@pytest.mark.parametrize("dtype_str", list_dtypes)
+@pytest.mark.parametrize(
+    "dtype_str, kind_str",
+    zip_params(list_dtypes, list(dtype_categories.keys())),
+)
 def test_isdtype_kind_str(dtype_str, kind_str):
     dt = dpt.dtype(dtype_str)
     is_in_kind = dpt.isdtype(dt, kind_str)

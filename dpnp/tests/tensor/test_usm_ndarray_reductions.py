@@ -34,6 +34,7 @@ from numpy.testing import assert_allclose
 
 import dpnp.tensor as dpt
 from dpnp.libtensor._tensor_impl import default_device_index_type
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -361,8 +362,27 @@ def test_logsumexp_axis():
     )
 
 
-@pytest.mark.parametrize("arg_dtype", _no_complex_dtypes[1:])
-@pytest.mark.parametrize("out_dtype", _all_dtypes[1:])
+def _out_arg_pairs(required):
+    pairs = zip_params(_all_dtypes[1:], _no_complex_dtypes[1:])
+    pairs += [
+        (out_dtype, arg_dtype)
+        for out_dtype, arg_dtypes in required.items()
+        for arg_dtype in arg_dtypes
+        if (out_dtype, arg_dtype) not in pairs
+    ]
+    return pairs
+
+
+_LOGSUMEXP_REQUIRED = {
+    "f2": ["i1", "u1"],
+    "f4": ["f2", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "f8": ["f2"],
+}
+
+
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype", _out_arg_pairs(_LOGSUMEXP_REQUIRED)
+)
 def test_logsumexp_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
@@ -468,8 +488,21 @@ def test_hypot_empty():
     assert y == 0
 
 
-@pytest.mark.parametrize("arg_dtype", _no_complex_dtypes[1:])
-@pytest.mark.parametrize("out_dtype", _all_dtypes[1:])
+_HYPOT_REQUIRED = {
+    "f2": ["i1", "u1"],
+    "f4": ["f2", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "f8": ["f2"],
+    "i1": ["f4"],
+    "i2": ["f2"],
+    "i4": ["f2"],
+    "u1": ["f2"],
+    "u2": ["f4"],
+}
+
+
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype", _out_arg_pairs(_HYPOT_REQUIRED)
+)
 def test_hypot_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)

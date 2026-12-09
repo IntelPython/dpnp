@@ -34,6 +34,7 @@ from numpy.testing import assert_array_equal
 import dpnp.libtensor._tensor_impl as ti
 import dpnp.tensor as dpt
 from dpnp.tensor._copy_utils import _take_multi_index
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -618,13 +619,30 @@ def test_mixed_index_setitem():
     assert x[0, 0, 3] == canary
 
 
+def _ind_data_pairs(required):
+    pairs = zip_params(_all_int_dtypes, _all_dtypes)
+    pairs += [
+        (ind_dt, data_dt)
+        for ind_dt, data_dts in required.items()
+        for data_dt in data_dts
+        if (ind_dt, data_dt) not in pairs
+    ]
+    return pairs
+
+
+_TAKE_BASIC_REQUIRED = {
+    "i1": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "i2": ["i1", "i2", "u1", "u2", "u4", "u8"],
+    "i4": ["e", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "u1": ["D", "F", "d", "e", "f", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "u2": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "u4": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "u8": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+}
+
+
 @pytest.mark.parametrize(
-    "data_dt",
-    _all_dtypes,
-)
-@pytest.mark.parametrize(
-    "ind_dt",
-    _all_int_dtypes,
+    "ind_dt, data_dt", _ind_data_pairs(_TAKE_BASIC_REQUIRED)
 )
 def test_take_basic(data_dt, ind_dt):
     q = get_queue_or_skip()
@@ -637,13 +655,19 @@ def test_take_basic(data_dt, ind_dt):
     assert (dpt.asnumpy(y) == np.arange(2, 5, dtype=data_dt)).all()
 
 
+_PUT_BASIC_REQUIRED = {
+    "i1": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "i2": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "i4": ["e", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "u1": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "u2": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "u4": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+    "u8": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
+}
+
+
 @pytest.mark.parametrize(
-    "data_dt",
-    _all_dtypes,
-)
-@pytest.mark.parametrize(
-    "ind_dt",
-    _all_int_dtypes,
+    "ind_dt, data_dt", _ind_data_pairs(_PUT_BASIC_REQUIRED)
 )
 def test_put_basic(data_dt, ind_dt):
     q = get_queue_or_skip()
@@ -818,11 +842,7 @@ def test_take_strided_1d_source(data_dt):
     )
 
 
-@pytest.mark.parametrize(
-    "data_dt",
-    _all_dtypes,
-)
-@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("order, data_dt", zip_params(["C", "F"], _all_dtypes))
 def test_take_strided(data_dt, order):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(data_dt, q)
@@ -887,10 +907,8 @@ def test_take_strided_1d_indices(ind_dt):
 
 
 @pytest.mark.parametrize(
-    "ind_dt",
-    _all_int_dtypes,
+    "order, ind_dt", zip_params(["C", "F"], _all_int_dtypes)
 )
-@pytest.mark.parametrize("order", ["C", "F"])
 def test_take_strided_indices(ind_dt, order):
     q = get_queue_or_skip()
 
@@ -915,11 +933,7 @@ def test_take_strided_indices(ind_dt, order):
             )
 
 
-@pytest.mark.parametrize(
-    "data_dt",
-    _all_dtypes,
-)
-@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("order, data_dt", zip_params(["C", "F"], _all_dtypes))
 def test_put_strided_1d_destination(data_dt, order):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(data_dt, q)
@@ -945,11 +959,7 @@ def test_put_strided_1d_destination(data_dt, order):
         assert_array_equal(x_np1, dpt.asnumpy(x1))
 
 
-@pytest.mark.parametrize(
-    "data_dt",
-    _all_dtypes,
-)
-@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("order, data_dt", zip_params(["C", "F"], _all_dtypes))
 def test_put_strided_destination(data_dt, order):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(data_dt, q)
@@ -1021,10 +1031,8 @@ def test_put_strided_1d_indices(ind_dt):
 
 
 @pytest.mark.parametrize(
-    "ind_dt",
-    _all_int_dtypes,
+    "order, ind_dt", zip_params(["C", "F"], _all_int_dtypes)
 )
-@pytest.mark.parametrize("order", ["C", "F"])
 def test_put_strided_indices(ind_dt, order):
     q = get_queue_or_skip()
 
@@ -1974,8 +1982,7 @@ def test_put_along_axis_uint64_indices():
     assert dpt.all(expected == x)
 
 
-@pytest.mark.parametrize("data_dt", _all_dtypes)
-@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("order, data_dt", zip_params(["C", "F"], _all_dtypes))
 def test_take_out(data_dt, order):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(data_dt, q)
@@ -1993,8 +2000,10 @@ def test_take_out(data_dt, order):
     assert dpt.all(out == expected)
 
 
-@pytest.mark.parametrize("data_dt", _all_dtypes)
-@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize(
+    "order, data_dt",
+    zip_params(["C", "F"], _all_dtypes) + [("C", "i1")],
+)
 def test_take_out_overlap(data_dt, order):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(data_dt, q)

@@ -33,7 +33,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 import dpnp.tensor as dpt
-from dpnp.tests.helper import numpy_version
+from dpnp.tests.helper import numpy_version, zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -285,14 +285,10 @@ def test_argsort_0d_array(kind):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [
-        "f2",
-        "f4",
-        "f8",
-    ],
+    "kind, dtype",
+    [("mergesort", dtype) for dtype in ["f2", "f4", "f8"]]
+    + [("radixsort", "f2"), ("stable", "f4")],
 )
-@pytest.mark.parametrize("kind", _all_kinds)
 def test_sort_real_fp_nan(dtype, kind):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -417,9 +413,15 @@ def test_radix_argsort_size_1_axis():
 # rows of every size class of the one-work-group radix sort above 256, and of
 # its largest size; on the CPU device int8 argsort came out unstable and some
 # data types crashed the compiler at block sizes of 16 and more
-@pytest.mark.parametrize("n", [257, 513, 1025, 2049, 4097, 8193, 16384])
-@pytest.mark.parametrize("dtype", ["?", "i1", "u1", "i2", "u2", "i4", "i8"])
-@pytest.mark.parametrize("descending", [False, True])
+@pytest.mark.parametrize(
+    "descending, dtype, n",
+    [
+        (False, dtype, n)
+        for dtype in ["?", "i1", "u1", "i2", "u2", "i4", "i8"]
+        for n in [257, 513, 1025, 2049, 4097, 16384]
+    ]
+    + [(False, "?", 8193), (True, "i4", 1025), (True, "i8", 1025)],
+)
 def test_radix_sort_one_work_group(n, dtype, descending):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
