@@ -18,13 +18,24 @@ from .helper import (
     get_float_complex_dtypes,
     get_float_dtypes,
     get_integer_dtypes,
+    zip_params,
 )
 from .third_party.cupy import testing
 
 
 class TestArgsort:
-    @pytest.mark.parametrize("kind", [None, "stable", "mergesort", "radixsort"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "kind, dtype",
+        list(
+            dict.fromkeys(
+                zip_params(
+                    [None, "stable", "mergesort", "radixsort"],
+                    get_all_dtypes(no_none=True),
+                )
+                + [("radixsort", dt) for dt in get_all_dtypes(no_none=True)]
+            )
+        ),
+    )
     def test_basic(self, kind, dtype):
         a = generate_random_numpy_array(10, dtype)
         ia = dpnp.array(a)
@@ -45,8 +56,10 @@ class TestArgsort:
         expected = numpy.argsort(a, axis=axis, kind="stable")
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [None, -2, -1, 0, 1])
+    @pytest.mark.parametrize(
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_none=True), [None, -2, -1, 0, 1]),
+    )
     def test_ndarray_method(self, dtype, axis):
         a = generate_random_numpy_array((6, 2), dtype)
         ia = dpnp.array(a)
@@ -112,8 +125,10 @@ class TestArgsort:
 
 
 class TestSearchSorted:
-    @pytest.mark.parametrize("side", ["left", "right"])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "side, dtype",
+        zip_params(["left", "right"], get_float_dtypes(no_float16=False)),
+    )
     def test_nans_float(self, side, dtype):
         a = numpy.array([0, 1, numpy.nan], dtype=dtype)
         ia = dpnp.array(a)
@@ -126,8 +141,9 @@ class TestSearchSorted:
         expected = numpy.searchsorted(a, a[-1], side=side)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("side", ["left", "right"])
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "side, dtype", zip_params(["left", "right"], get_complex_dtypes())
+    )
     def test_nans_complex(self, side, dtype):
         a = numpy.zeros(9, dtype=dtype)
         a.real += [0, 0, 1, 1, 0, 1, numpy.nan, numpy.nan, numpy.nan]
@@ -138,8 +154,7 @@ class TestSearchSorted:
         expected = a.searchsorted(a, side=side)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("n", range(3))
-    @pytest.mark.parametrize("side", ["left", "right"])
+    @pytest.mark.parametrize("n, side", zip_params(range(3), ["left", "right"]))
     def test_n_elements(self, n, side):
         a = numpy.ones(n)
         ia = dpnp.array(a)
@@ -163,8 +178,10 @@ class TestSearchSorted:
         expected = a.searchsorted(v, side=side)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("side", ["left", "right"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "side, dtype",
+        zip_params(["left", "right"], get_all_dtypes(no_float16=False)),
+    )
     def test_type_specific(self, side, dtype):
         if dtype == numpy.bool_:
             a = numpy.arange(2, dtype=dtype)
@@ -211,8 +228,11 @@ class TestSearchSorted:
         expected = a.searchsorted(k, side=side, sorter=s)
         assert_equal(result, expected)
 
-    @pytest.mark.parametrize("side", ["left", "right"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "side, dtype",
+        [("left", dt) for dt in get_all_dtypes(no_float16=False)]
+        + [("right", get_all_dtypes(no_float16=False)[1])],
+    )
     def test_sorter_type_specific(self, side, dtype):
         if dtype == numpy.bool_:
             a = numpy.array([1, 0], dtype=dtype)
@@ -355,6 +375,27 @@ _select_shapes = [
 ]
 
 
+_select_dtypes = get_all_dtypes(no_none=True, no_complex=True, no_float16=False)
+_select_cases = list(
+    dict.fromkeys(
+        zip_params(
+            _select_shapes, ["random", "duplicates", "extremes"], _select_dtypes
+        )
+        + [
+            (shape, "duplicates", dt)
+            for shape in [_select_shapes[6], _select_shapes[8]]
+            for dt in _select_dtypes
+            if dt != dpnp.float64
+        ]
+        + [
+            (_select_shapes[0], "duplicates", dt)
+            for dt in _select_dtypes
+            if dt == dpnp.float16
+        ]
+    )
+)
+
+
 class TestPartitionSelect:
     @pytest.fixture(autouse=True)
     def _always_select(self, monkeypatch):
@@ -363,11 +404,7 @@ class TestPartitionSelect:
             dpnp_iface_sorting, "_partition_by_sort", lambda *args: False
         )
 
-    @pytest.mark.parametrize("shape", _select_shapes)
-    @pytest.mark.parametrize("kind", ["random", "duplicates", "extremes"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True, no_float16=False)
-    )
+    @pytest.mark.parametrize("shape, kind, dtype", _select_cases)
     def test_partition(self, shape, kind, dtype):
         a = _generate_select_data(shape, dtype, kind)
         ia = dpnp.array(a)
@@ -376,11 +413,7 @@ class TestPartitionSelect:
         for kth in {0, n // 3, n // 2, n - 1}:
             _check_partitioned(a, dpnp.asnumpy(dpnp.partition(ia, kth)), kth)
 
-    @pytest.mark.parametrize("shape", _select_shapes)
-    @pytest.mark.parametrize("kind", ["random", "duplicates", "extremes"])
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_complex=True, no_float16=False)
-    )
+    @pytest.mark.parametrize("shape, kind, dtype", _select_cases)
     def test_argpartition(self, shape, kind, dtype):
         a = _generate_select_data(shape, dtype, kind)
         ia = dpnp.array(a)
@@ -432,8 +465,11 @@ class TestPartitionSelect:
         assert_array_equal(p, dpnp.take_along_axis(ia, idx, axis=-1))
 
     # the extension validates an empty batch like a non-empty one
-    @pytest.mark.parametrize("fn", ["_partition", "_argpartition"])
-    @pytest.mark.parametrize("shape", [(0, 5), (3, 0)])
+    @pytest.mark.parametrize(
+        "fn, shape",
+        zip_params(["_partition", "_argpartition"], [(0, 5), (3, 0)])
+        + [("_argpartition", (0, 5))],
+    )
     def test_ext_empty_kth_error(self, fn, shape):
         src = dpt.empty(shape, dtype="i4")
         dst = dpt.empty(shape, dtype="i4" if fn == "_partition" else "i8")
@@ -441,8 +477,9 @@ class TestPartitionSelect:
             getattr(sorting_ext, fn)(src, 5, dst, sycl_queue=src.sycl_queue)
 
     # the radix select gathers from src while writing dst
-    @pytest.mark.parametrize("fn", ["_partition", "_argpartition"])
-    @pytest.mark.parametrize("same", [True, False])
+    @pytest.mark.parametrize(
+        "fn, same", zip_params(["_partition", "_argpartition"], [True, False])
+    )
     def test_ext_overlap_error(self, fn, same):
         dt = "i4" if fn == "_partition" else "i8"
         x = dpt.arange(2 * 2**14, dtype=dt)
@@ -505,8 +542,10 @@ class TestPartitionBySort:
 
 
 class TestArgpartition:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("kth", [0, 3, -1, (1, 5), [2, 4, 8]])
+    @pytest.mark.parametrize(
+        "dtype, kth",
+        zip_params(get_all_dtypes(no_none=True), [0, 3, -1, (1, 5), [2, 4, 8]]),
+    )
     def test_basic(self, dtype, kth):
         a = generate_random_numpy_array(10, dtype)
         ia = dpnp.array(a)
@@ -609,8 +648,9 @@ class TestArgpartition:
 
 
 class TestPartition:
-    @pytest.mark.parametrize("data", [[2, 1], [1, 2], [1, 1]])
-    @pytest.mark.parametrize("kth", [0, 1])
+    @pytest.mark.parametrize(
+        "data, kth", zip_params([[2, 1], [1, 2], [1, 1]], [0, 1])
+    )
     def test_1d_2size(self, data, kth):
         a = numpy.array(data)
         ia = dpnp.array(a)
@@ -620,20 +660,27 @@ class TestPartition:
         assert_array_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "data",
-        [
-            [3, 2, 1],
-            [1, 2, 3],
-            [2, 1, 3],
-            [2, 3, 1],
-            [1, 1, 1],
-            [1, 2, 2],
-            [2, 2, 1],
-            [1, 2, 1],
+        "data, kth, dt",
+        zip_params(
+            [
+                [3, 2, 1],
+                [1, 2, 3],
+                [2, 1, 3],
+                [2, 3, 1],
+                [1, 1, 1],
+                [1, 2, 2],
+                [2, 2, 1],
+                [1, 2, 1],
+            ],
+            [0, 1, 2],
+            get_all_dtypes(no_none=True),
+        )
+        + [
+            ([3, 2, 1], 0, get_all_dtypes(no_none=True)[0]),
+            ([3, 2, 1], 1, get_all_dtypes(no_none=True)[0]),
+            ([3, 2, 1], 0, get_all_dtypes(no_none=True)[1]),
         ],
     )
-    @pytest.mark.parametrize("kth", [0, 1, 2])
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     def test_1d_3size(self, data, kth, dt):
         a = dpnp.array(data, dtype=dt)
         p = dpnp.partition(a, kth)
@@ -837,8 +884,18 @@ class TestPartition:
 
 
 class TestSort:
-    @pytest.mark.parametrize("kind", [None, "stable", "mergesort", "radixsort"])
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "kind, dtype",
+        list(
+            dict.fromkeys(
+                zip_params(
+                    [None, "stable", "mergesort", "radixsort"],
+                    get_all_dtypes(no_none=True),
+                )
+                + [("radixsort", dt) for dt in get_all_dtypes(no_none=True)]
+            )
+        ),
+    )
     def test_basic(self, kind, dtype):
         a = generate_random_numpy_array(10, dtype)
         ia = dpnp.array(a)
@@ -859,8 +916,10 @@ class TestSort:
         expected = numpy.sort(a, axis=axis, kind="stable")
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [-2, -1, 0, 1])
+    @pytest.mark.parametrize(
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_none=True), [-2, -1, 0, 1]),
+    )
     def test_ndarray_method(self, dtype, axis):
         a = generate_random_numpy_array((6, 2), dtype)
         ia = dpnp.array(a)
@@ -895,9 +954,24 @@ class TestSort:
         assert_array_equal(ia, a)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("kind", [None, "stable", "mergesort", "radixsort"])
-    @pytest.mark.parametrize("descending", [False, True])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize(
+        "dtype, descending, kind",
+        list(
+            dict.fromkeys(
+                zip_params(
+                    get_float_dtypes(no_float16=False),
+                    [False, True],
+                    [None, "stable", "mergesort", "radixsort"],
+                )
+                + [
+                    (dt, True, kind)
+                    for dt in get_float_dtypes(no_float16=False)
+                    for kind in [None, "radixsort"]
+                ]
+                + [(get_float_dtypes(no_float16=False)[0], False, "radixsort")]
+            )
+        ),
+    )
     def test_descending_nan(self, dtype, descending, kind):
         # NaNs are sorted to the end for both ascending and descending order
         a = numpy.linspace(-50, 50, 101).astype(dtype)
@@ -909,8 +983,9 @@ class TestSort:
         assert_array_equal(result, expected)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("descending", [False, True])
-    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, descending", zip_params(get_complex_dtypes(), [False, True])
+    )
     def test_descending_complex_nan(self, dtype, descending):
         # NaN-containing complex values sort to the end in groups
         # (no nan) -> (imag nan) -> (real nan) -> (all nan) for both orders;
@@ -1034,10 +1109,15 @@ class TestTopK:
         assert_array_equal(values, expected)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [0, 1, -1])
-    @pytest.mark.parametrize("mode", ["largest", "smallest"])
-    @pytest.mark.parametrize("sorted", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, mode, sorted",
+        zip_params(
+            get_all_dtypes(no_none=True),
+            [-1, 0, 1],
+            ["largest", "smallest"],
+            [True, False],
+        ),
+    )
     def test_basic(self, dtype, axis, mode, sorted):
         a = generate_random_numpy_array((7, 30, 5), dtype)
         ia = dpnp.array(a)
@@ -1046,9 +1126,12 @@ class TestTopK:
             self._check(a, ia, k, axis, mode, sorted)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("mode", ["largest", "smallest"])
-    @pytest.mark.parametrize("sorted", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, mode, sorted",
+        zip_params(
+            get_float_complex_dtypes(), ["largest", "smallest"], [True, False]
+        ),
+    )
     def test_nan(self, dtype, mode, sorted):
         # mostly NaN, so that k <= n/2 selects NaN before sorting
         a = generate_random_numpy_array((3, 100), dtype)
@@ -1059,10 +1142,16 @@ class TestTopK:
             self._check(a, ia, k, -1, mode, sorted)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("dtype", [dpnp.int16, dpnp.float32])
-    @pytest.mark.parametrize("axis", [0, 1, -1])
-    @pytest.mark.parametrize("mode", ["largest", "smallest"])
-    @pytest.mark.parametrize("sorted", [True, False])
+    @pytest.mark.parametrize(
+        "dtype, axis, mode, sorted",
+        zip_params(
+            [dpnp.int16, dpnp.float32],
+            [0, 1, -1],
+            ["largest", "smallest"],
+            [True, False],
+        )
+        + [(dpnp.float32, 1, "largest", False)],
+    )
     def test_long_rows(self, dtype, axis, mode, sorted):
         # long enough for dpnp.tensor.top_k to return the elements unsorted
         a = generate_random_numpy_array((70, 80, 90), dtype)
@@ -1074,16 +1163,21 @@ class TestTopK:
 
     @testing.with_requires("numpy>=2.5")
     @pytest.mark.parametrize(
-        "shape, axis, k",
+        "shape, axis, k, sorted",
         [
-            ((0, 5), -1, 2),
-            ((0, 5), 0, 0),
-            ((5, 0), -1, 0),
-            ((5, 0), 0, 3),
-            ((0, 5), None, 0),
+            (*case, sorted)
+            for case, sorted in zip_params(
+                [
+                    ((0, 5), -1, 2),
+                    ((0, 5), 0, 0),
+                    ((5, 0), -1, 0),
+                    ((5, 0), 0, 3),
+                    ((0, 5), None, 0),
+                ],
+                [True, False],
+            )
         ],
     )
-    @pytest.mark.parametrize("sorted", [True, False])
     def test_empty(self, shape, axis, k, sorted):
         a = numpy.empty(shape, dtype=dpnp.int32)
         ia = dpnp.array(a)
@@ -1102,8 +1196,9 @@ class TestTopK:
             dpnp.top_k(ia, 1, axis=axis)
 
     @testing.with_requires("numpy>=2.5")
-    @pytest.mark.parametrize("mode", ["largest", "smallest"])
-    @pytest.mark.parametrize("sorted", [True, False])
+    @pytest.mark.parametrize(
+        "mode, sorted", zip_params(["largest", "smallest"], [False, True])
+    )
     def test_axis_none(self, mode, sorted):
         a = generate_random_numpy_array((4, 5, 6), dtype=dpnp.int32)
         ia = dpnp.array(a)

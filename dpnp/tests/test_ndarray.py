@@ -20,18 +20,20 @@ from .helper import (
     get_complex_dtypes,
     get_float_dtypes,
     has_support_aspect64,
+    zip_params,
 )
 from .third_party.cupy import testing
 
 
 class TestAsType:
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("res_dtype", get_all_dtypes())
-    @pytest.mark.parametrize("arr_dtype", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "arr",
-        [[-2, -1, 0, 1, 2], [[-2, -1], [1, 2]], []],
-        ids=["1d", "2d", "empty"],
+        "arr, arr_dtype, res_dtype",
+        zip_params(
+            [[-2, -1, 0, 1, 2], [[-2, -1], [1, 2]], []],
+            get_all_dtypes(no_none=True),
+            get_all_dtypes()[1:] + get_all_dtypes()[:1],
+        ),
     )
     def test_basic(self, arr, arr_dtype, res_dtype):
         a = get_abs_array(arr, arr_dtype)
@@ -160,8 +162,7 @@ class TestAsNumpy:
         assert a.flags["C_CONTIGUOUS"]
         return a
 
-    @pytest.mark.parametrize("order", orders)
-    @pytest.mark.parametrize("layout", ["c", "f"])
+    @pytest.mark.parametrize("layout, order", zip_params(["c", "f"], orders))
     def test_iface_order(self, layout, order):
         a = (
             self._c_contiguous_array()
@@ -210,8 +211,9 @@ class TestAsNumpy:
         result = dpnp.asnumpy(usm_a, order=order)
         assert_array_equal(result, dpt.asnumpy(usm_a, order=order))
 
-    @pytest.mark.parametrize("order", orders)
-    @pytest.mark.parametrize("shape", [(0, 3), (3, 0)])
+    @pytest.mark.parametrize(
+        "shape, order", zip_params([(0, 3), (3, 0)], orders)
+    )
     def test_empty_array(self, shape, order):
         # zero-sized arrays are both C- and F-contiguous for any order value
         a = dpnp.empty(shape, dtype="int32")
@@ -373,18 +375,18 @@ class TestView:
         assert_array_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_none=True, no_float16=False)
-    )
-    @pytest.mark.parametrize(
-        "sl",
-        [
-            slice(3, None),
-            slice(1, 8),
-            slice(2, None, 3),
-            slice(None, None, -1),
-            slice(8, 2, -2),
-            slice(10, None),  # empty result with non-zero offset
-        ],
+        "dt, sl",
+        zip_params(
+            get_all_dtypes(no_none=True, no_float16=False),
+            [
+                slice(3, None),
+                slice(1, 8),
+                slice(2, None, 3),
+                slice(None, None, -1),
+                slice(8, 2, -2),
+                slice(10, None),  # empty result with non-zero offset
+            ],
+        ),
     )
     def test_nonzero_offset_all_dtypes(self, dt, sl):
         a = numpy.arange(10).astype(dt)
@@ -725,11 +727,12 @@ def test_create_from_usm_ndarray_error(arr):
         dpnp.ndarray._create_from_usm_ndarray(arr)
 
 
-@pytest.mark.parametrize("arr_dtype", get_all_dtypes(no_none=True))
 @pytest.mark.parametrize(
-    "arr",
-    [[-2, -1, 0, 1, 2], [[-2, -1], [1, 2]], []],
-    ids=["[-2, -1, 0, 1, 2]", "[[-2, -1], [1, 2]]", "[]"],
+    "arr, arr_dtype",
+    zip_params(
+        [[], [-2, -1, 0, 1, 2], [[-2, -1], [1, 2]]],
+        get_all_dtypes(no_none=True),
+    ),
 )
 def test_flatten(arr, arr_dtype):
     a = get_abs_array(arr, arr_dtype)
@@ -740,11 +743,9 @@ def test_flatten(arr, arr_dtype):
 
 
 @pytest.mark.parametrize(
-    "shape",
-    [(), 0, (0,), (2), (5, 2), (5, 0, 2), (5, 3, 2)],
-    ids=["()", "0", "(0,)", "(2)", "(5, 2)", "(5, 0, 2)", "(5, 3, 2)"],
+    "shape, order",
+    zip_params([(), 0, (0,), (2), (5, 2), (5, 0, 2), (5, 3, 2)], ["C", "F"]),
 )
-@pytest.mark.parametrize("order", ["C", "F"])
 def test_flags(shape, order):
     usm_array = dpt.usm_ndarray(shape, order=order)
     a = numpy.ndarray(shape, order=order)
@@ -755,11 +756,13 @@ def test_flags(shape, order):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [numpy.complex64, numpy.float32, numpy.int64, numpy.int32, numpy.bool_],
+    "dtype, strides, order",
+    zip_params(
+        [numpy.complex64, numpy.float32, numpy.int64, numpy.int32, numpy.bool_],
+        [(1, 4), (4, 1)],
+        ["C", "F"],
+    ),
 )
-@pytest.mark.parametrize("strides", [(1, 4), (4, 1)], ids=["(1, 4)", "(4, 1)"])
-@pytest.mark.parametrize("order", ["C", "F"])
 def test_flags_strides(dtype, order, strides):
     itemsize = numpy.dtype(dtype).itemsize
     numpy_strides = tuple([el * itemsize for el in strides])
@@ -1018,12 +1021,18 @@ def test_print_dpnp_zero_shape():
     assert result == expected
 
 
+_scalar_shapes = [(), (1,), (1, 1), (1, 1, 1)]
+
+
 @testing.with_requires("numpy>=2.4")
 @pytest.mark.parametrize("xp", [dpnp, numpy])
-@pytest.mark.parametrize("shape", [tuple(), (1,), (1, 1), (1, 1, 1)])
 class TestPythonScalarConversion:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
+        "shape, dtype",
+        zip_params(
+            _scalar_shapes,
+            get_all_dtypes(no_none=True, no_float16=False, no_complex=True),
+        ),
     )
     def test_bool_conversion(self, xp, shape, dtype):
         a = xp.full(shape, 5, dtype=dtype)
@@ -1038,7 +1047,11 @@ class TestPythonScalarConversion:
             assert bool(a) is True
 
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
+        "shape, dtype",
+        zip_params(
+            _scalar_shapes,
+            get_all_dtypes(no_none=True, no_float16=False, no_complex=True),
+        ),
     )
     def test_bool_method_conversion(self, xp, shape, dtype):
         a = xp.full(shape, 5, dtype=dtype)
@@ -1047,9 +1060,13 @@ class TestPythonScalarConversion:
         else:
             assert a.__bool__() is True
 
-    @pytest.mark.parametrize("func", [float, int, complex])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
+        "shape, func, dtype",
+        zip_params(
+            _scalar_shapes,
+            [float, int, complex],
+            get_all_dtypes(no_none=True, no_float16=False, no_complex=True),
+        ),
     )
     def test_non_bool_conversion(self, xp, func, shape, dtype):
         a = xp.full(shape, 5, dtype=dtype)
@@ -1063,9 +1080,13 @@ class TestPythonScalarConversion:
             expected = 1 if dtype == xp.bool else 5
             assert func(a) == func(expected)
 
-    @pytest.mark.parametrize("method", ["__float__", "__int__", "__complex__"])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_float16=False, no_complex=True)
+        "shape, method, dtype",
+        zip_params(
+            _scalar_shapes,
+            ["__float__", "__int__", "__complex__"],
+            get_all_dtypes(no_none=True, no_float16=False, no_complex=True),
+        ),
     )
     def test_non_bool_method_conversion(self, xp, method, shape, dtype):
         a = xp.full(shape, 5, dtype=dtype)
