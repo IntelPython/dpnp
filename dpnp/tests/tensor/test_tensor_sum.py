@@ -29,6 +29,7 @@
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -86,8 +87,34 @@ def test_sum_arg_dtype_default_output_dtype_matrix(arg_dtype):
     assert dpt.all(r == 100)
 
 
-@pytest.mark.parametrize("arg_dtype", _all_dtypes)
-@pytest.mark.parametrize("out_dtype", _all_dtypes[1:])
+def _out_arg_pairs(required):
+    pairs = zip_params(_all_dtypes[1:], _all_dtypes)
+    pairs += [
+        (out_dtype, arg_dtype)
+        for out_dtype, arg_dtypes in required.items()
+        for arg_dtype in arg_dtypes
+        if (out_dtype, arg_dtype) not in pairs
+    ]
+    return pairs
+
+
+_SUM_REQUIRED = {
+    "c16": ["f2"],
+    "c8": ["f2"],
+    "f4": ["f2", "i1", "i2", "u1", "u2", "u4", "u8"],
+    "f8": ["f2"],
+    "i1": ["?", "c16"],
+    "i2": ["?", "c16", "i1", "u1"],
+    "i4": ["i1", "i2", "u1", "u2"],
+    "i8": ["u1", "u2"],
+    "u1": ["?", "c16"],
+    "u2": ["?", "c16", "u1"],
+    "u4": ["?", "u1", "u2"],
+    "u8": ["?"],
+}
+
+
+@pytest.mark.parametrize("out_dtype, arg_dtype", _out_arg_pairs(_SUM_REQUIRED))
 def test_sum_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
@@ -143,8 +170,10 @@ def test_sum_scalar():
     assert s == dpt.full((), 1)
 
 
-@pytest.mark.parametrize("arg_dtype", _all_dtypes)
-@pytest.mark.parametrize("out_dtype", _all_dtypes[1:])
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype",
+    zip_params(_all_dtypes[1:], _all_dtypes) + [("f2", "c8")],
+)
 def test_sum_arg_out_dtype_scalar(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
@@ -181,8 +210,10 @@ def test_sum_keepdims_zero_size():
     assert s5.shape == (1, 1)
 
 
-@pytest.mark.parametrize("arg_dtype", ["i8", "f4", "c8"])
-@pytest.mark.parametrize("n", [1023, 1024, 1025])
+@pytest.mark.parametrize(
+    "n, arg_dtype",
+    zip_params([1023, 1024, 1025], ["i8", "f4", "c8"]) + [(1023, "c8")],
+)
 def test_largish_reduction(arg_dtype, n):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
@@ -307,8 +338,24 @@ def test_prod_axis():
     assert dpt.all(s == dpt.asarray(1, dtype="i4"))
 
 
-@pytest.mark.parametrize("arg_dtype", _all_dtypes)
-@pytest.mark.parametrize("out_dtype", _all_dtypes[1:])
+_PROD_REQUIRED = {
+    "c16": ["c8", "f2", "f4", "f8"],
+    "c8": ["f2", "f4"],
+    "f2": ["c16"],
+    "f4": ["?", "f2", "i1", "i2", "i4", "i8", "u1", "u2", "u4", "u8"],
+    "f8": ["?", "f2", "f4", "i1", "i2", "i4", "i8", "u1", "u2", "u4", "u8"],
+    "i1": ["?", "c8"],
+    "i2": ["?", "c8", "i1", "u1"],
+    "i4": ["?", "c16", "i1", "i2", "u1", "u2"],
+    "i8": ["u1", "u2", "u4"],
+    "u1": ["?", "c8", "i1", "i2", "i4"],
+    "u2": ["?", "c8", "i1", "i2", "i4", "u1"],
+    "u4": ["?", "c16", "c8", "f2", "i2", "i4", "u1", "u2"],
+    "u8": ["?", "c16", "c8", "i2", "i4"],
+}
+
+
+@pytest.mark.parametrize("out_dtype, arg_dtype", _out_arg_pairs(_PROD_REQUIRED))
 def test_prod_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)

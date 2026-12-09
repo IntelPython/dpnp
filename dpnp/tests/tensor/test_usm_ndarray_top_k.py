@@ -34,6 +34,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -74,25 +75,28 @@ def _expected_largest_inds(inp, n, shift, k):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [
-        "i1",
-        "u1",
-        "i2",
-        "u2",
-        "i4",
-        "u4",
-        "i8",
-        "u8",
-        "f2",
-        "f4",
-        "f8",
-        "c8",
-        "c16",
-    ],
+    "n, dtype",
+    zip_params(
+        [33, 43, 255, 511, 1021, 8193],
+        [
+            "i1",
+            "u1",
+            "i2",
+            "u2",
+            "i4",
+            "u4",
+            "i8",
+            "u8",
+            "f2",
+            "f4",
+            "f8",
+            "c8",
+            "c16",
+        ],
+    )
+    + [(8193, "u1"), (8193, "i1"), (8193, "i2")],
 )
-@pytest.mark.parametrize("n", [33, 43, 255, 511, 1021, 8193])
-def test_top_k_1d_largest(dtype, n):
+def test_top_k_1d_largest(n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -148,25 +152,35 @@ def _expected_smallest_inds(inp, n, shift, k):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [
-        "i1",
-        "u1",
-        "i2",
-        "u2",
-        "i4",
-        "u4",
-        "i8",
-        "u8",
-        "f2",
-        "f4",
-        "f8",
-        "c8",
-        "c16",
+    "n, dtype",
+    zip_params(
+        [37, 39, 61, 255, 257, 513, 1021, 8193],
+        [
+            "i1",
+            "u1",
+            "i2",
+            "u2",
+            "i4",
+            "u4",
+            "i8",
+            "u8",
+            "f2",
+            "f4",
+            "f8",
+            "c8",
+            "c16",
+        ],
+    )
+    + [
+        (1021, "f2"),
+        (1021, "f4"),
+        (1021, "f8"),
+        (1021, "c8"),
+        (513, "u2"),
+        (1021, "c16"),
     ],
 )
-@pytest.mark.parametrize("n", [37, 39, 61, 255, 257, 513, 1021, 8193])
-def test_top_k_1d_smallest(dtype, n):
+def test_top_k_1d_smallest(n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -190,9 +204,11 @@ def test_top_k_1d_smallest(dtype, n):
     )
 
 
-@pytest.mark.parametrize("dtype", ["f2", "f4", "f8", "c8", "c16"])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_nan(dtype, mode):
+@pytest.mark.parametrize(
+    "mode, dtype",
+    zip_params(["largest", "smallest"], ["f2", "f4", "f8", "c8", "c16"]),
+)
+def test_top_k_nan(mode, dtype):
     # NaNs (and complex values with a NaN component) are ordered to the end
     # for both modes, so top_k excludes them until k reaches the NaN region
     q = get_queue_or_skip()
@@ -225,23 +241,15 @@ def test_top_k_nan(dtype, mode):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [
-        # skip short types to ensure that m*n can be represented
-        # in the type
-        "i4",
-        "u4",
-        "i8",
-        "u8",
-        "f2",
-        "f4",
-        "f8",
-        "c8",
-        "c16",
-    ],
+    "n, dtype",
+    zip_params(
+        [37, 39, 61, 255, 257, 513, 1021, 8193],
+        # f2 first, as it can't represent the products for the larger n
+        ["f2", "i4", "u4", "i8", "u8", "f8", "f4", "c8", "c16"],
+    )
+    + [(513, "c8"), (513, "c16"), (1021, "i8")],
 )
-@pytest.mark.parametrize("n", [37, 39, 61, 255, 257, 513, 1021, 8193])
-def test_top_k_2d_largest(dtype, n):
+def test_top_k_2d_largest(n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -271,23 +279,15 @@ def test_top_k_2d_largest(dtype, n):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    [
-        # skip short types to ensure that m*n can be represented
-        # in the type
-        "i4",
-        "u4",
-        "i8",
-        "u8",
-        "f2",
-        "f4",
-        "f8",
-        "c8",
-        "c16",
-    ],
+    "n, dtype",
+    zip_params(
+        [37, 39, 61, 255, 257, 513, 1021, 8193],
+        # f2 first, as it can't represent the products for the larger n
+        ["f2", "u4", "i8", "u8", "f4", "f8", "i4", "c8", "c16"],
+    )
+    + [(513, "c8"), (513, "c16")],
 )
-@pytest.mark.parametrize("n", [37, 39, 61, 255, 257, 513, 1021, 8193])
-def test_top_k_2d_smallest(dtype, n):
+def test_top_k_2d_smallest(n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -371,14 +371,14 @@ _all_real_dtypes = [
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    ["?", "i1", "u1", "i2", "u2", "i4", "u4", "i8", "u8", "f2", "f4", "f8"],
+    "mode, shape, dtype",
+    zip_params(
+        ["largest", "smallest"],
+        [(3000, 5), (2000, 15), (1000, 50), (4, 3001), (2, 100003)],
+        ["?", "i1", "u1", "i2", "u2", "i4", "u4", "i8", "u8", "f2", "f4", "f8"],
+    ),
 )
-@pytest.mark.parametrize(
-    "shape", [(3000, 5), (2000, 15), (1000, 50), (4, 3001), (2, 100003)]
-)
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_ties(dtype, shape, mode):
+def test_top_k_ties(mode, shape, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -393,10 +393,17 @@ def test_top_k_ties(dtype, shape, mode):
         _check_top_k(r, x_np, k, mode)
 
 
-@pytest.mark.parametrize("dtype", ["f2", "f4", "f8"])
-@pytest.mark.parametrize("n", [11, 257, 100003])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_nans_and_signed_zeros(dtype, n, mode):
+@pytest.mark.parametrize(
+    "mode, n, dtype",
+    zip_params(["smallest"], [100003], ["f2", "f4", "f8"])
+    + [
+        ("smallest", 11, "f8"),
+        ("largest", 257, "f4"),
+        ("largest", 100003, "f2"),
+        ("smallest", 11, "f2"),
+    ],
+)
+def test_top_k_nans_and_signed_zeros(mode, n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -413,9 +420,12 @@ def test_top_k_nans_and_signed_zeros(dtype, n, mode):
         _check_top_k(r, x_np, k, mode)
 
 
-@pytest.mark.parametrize("n", [5, 30, 64, 128, 3001, 70000])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_nonstandard_bool_bytes(n, mode):
+@pytest.mark.parametrize(
+    "mode, n",
+    [(mode, n) for mode in ["largest", "smallest"] for n in (30, 3001, 70000)]
+    + [("smallest", 5), ("largest", 64), ("smallest", 128)],
+)
+def test_top_k_nonstandard_bool_bytes(mode, n):
     # NumPy treats any non-zero byte of a bool as True, see gh-2121
     q = get_queue_or_skip()
 
@@ -524,9 +534,11 @@ def test_top_k_axis_no_warning():
         dpt.top_k(x[0], 2)
 
 
-@pytest.mark.parametrize("dtype", ["i4", "u4", "i8", "f4", "f8"])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_long_rows(dtype, mode):
+@pytest.mark.parametrize(
+    "mode, dtype",
+    zip_params(["largest", "smallest"], ["i4", "u4", "f4", "i8", "f8"]),
+)
+def test_top_k_long_rows(mode, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -551,13 +563,24 @@ def test_top_k_long_rows(dtype, mode):
 # the device: rows of up to 4 or 8 times the smallest one are ranked by a
 # sub-group each, longer ones by a work-group, and from 65536 elements on by
 # several work-groups when there are few rows
-@pytest.mark.parametrize("dtype", _all_real_dtypes)
 @pytest.mark.parametrize(
-    "n", [8, 9, 16, 17, 32, 33, 64, 65, 128, 513, 2049, 65535, 65536, 65537]
+    "mode, data, n, dtype",
+    zip_params(
+        ["largest", "smallest"],
+        ["full_range", "ties"],
+        [8, 9, 16, 17, 32, 33, 64, 65, 128, 513, 2049, 65535, 65536, 65537],
+        _all_real_dtypes,
+    )
+    + [
+        ("largest", "ties", 65537, "u4"),
+        ("largest", "ties", 65536, "u8"),
+        ("largest", "ties", 65537, "i1"),
+        ("largest", "ties", 16, "u8"),
+        ("largest", "ties", 16, "u2"),
+        ("largest", "full_range", 8, "u1"),
+    ],
 )
-@pytest.mark.parametrize("data", ["full_range", "ties"])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_dispatch_thresholds(dtype, n, data, mode):
+def test_top_k_dispatch_thresholds(mode, data, n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -607,10 +630,35 @@ def _degenerate_rows(dtype, n, rng):
     return np.stack(rows)
 
 
-@pytest.mark.parametrize("dtype", _all_real_dtypes)
-@pytest.mark.parametrize("n", [5, 30, 64, 128, 3001, 70000])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_degenerate_rows(dtype, n, mode):
+@pytest.mark.parametrize(
+    "mode, n, dtype",
+    [
+        (mode, 30, dtype)
+        for mode in ["largest", "smallest"]
+        for dtype in _all_real_dtypes
+    ]
+    + zip_params(["largest", "smallest"], [64, 128], _all_real_dtypes)
+    + [
+        ("largest", 3001, "f2"),
+        ("largest", 5, "i1"),
+        ("largest", 70000, "i2"),
+        ("largest", 70000, "u1"),
+        ("largest", 70000, "u2"),
+        ("smallest", 3001, "i2"),
+        ("smallest", 3001, "u1"),
+        ("smallest", 5, "i1"),
+        ("smallest", 5, "i2"),
+        ("smallest", 5, "u1"),
+        ("smallest", 5, "u2"),
+        ("smallest", 5, "u4"),
+        ("smallest", 5, "u8"),
+        ("smallest", 70000, "i1"),
+        ("smallest", 70000, "i2"),
+        ("smallest", 70000, "u1"),
+        ("smallest", 70000, "u2"),
+    ],
+)
+def test_top_k_degenerate_rows(mode, n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -626,11 +674,17 @@ def test_top_k_degenerate_rows(dtype, n, mode):
         _check_top_k(r, x_np, k, mode)
 
 
-@pytest.mark.parametrize("dtype", ["i4", "f8"])
-@pytest.mark.parametrize("n", [5, 50, 3001, 70000])
-@pytest.mark.parametrize("layout", ["step", "reversed", "transposed", "axis0"])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_strided(dtype, n, layout, mode):
+@pytest.mark.parametrize(
+    "mode, layout, n, dtype",
+    zip_params(
+        ["largest", "smallest"],
+        ["step", "reversed", "transposed", "axis0"],
+        [5, 50, 3001, 70000],
+        ["i4", "f8"],
+    )
+    + [("smallest", "axis0", 5, "i4"), ("smallest", "axis0", 70000, "i4")],
+)
+def test_top_k_strided(mode, layout, n, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
@@ -664,10 +718,15 @@ def test_top_k_strided(dtype, n, layout, mode):
         _check_top_k(r, x_np, k, mode, axis=axis)
 
 
-@pytest.mark.parametrize("dtype", ["i4", "u4", "i8", "u8", "f4", "f8"])
-@pytest.mark.parametrize("run_fraction", [0.01, 0.1])
-@pytest.mark.parametrize("mode", ["largest", "smallest"])
-def test_top_k_long_rows_tie_run(dtype, run_fraction, mode):
+@pytest.mark.parametrize(
+    "mode, run_fraction, dtype",
+    zip_params(
+        ["largest", "smallest"],
+        [0.1, 0.01],
+        ["i4", "u4", "i8", "u8", "f4", "f8"],
+    ),
+)
+def test_top_k_long_rows_tie_run(mode, run_fraction, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 

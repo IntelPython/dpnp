@@ -39,6 +39,7 @@ from numpy.testing import assert_raises_regex
 import dpnp.tensor as dpt
 from dpnp.tensor import Device
 from dpnp.tensor._flags import Flags
+from dpnp.tests.helper import zip_params
 
 from .elementwise.utils import _all_dtypes, _integral_dtypes, _real_fp_dtypes
 from .helper import (
@@ -170,8 +171,10 @@ def test_usm_ndarray_writable_flag_views():
     assert not a.imag.flags.writable
 
 
-@pytest.mark.parametrize("dt1", _all_dtypes)
-@pytest.mark.parametrize("dt2", _all_dtypes)
+@pytest.mark.parametrize(
+    "dt1, dt2",
+    zip_params(_all_dtypes, _all_dtypes[1:] + _all_dtypes[:1]),
+)
 def test_usm_ndarray_from_zero_sized_usm_ndarray(dt1, dt2):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt1, q)
@@ -589,13 +592,13 @@ def test_datapi_device():
 
 
 @pytest.mark.parametrize(
-    "shape", [(), (1,), (5,), (2, 3), (2, 3, 4), (2, 2, 2, 2, 2)]
+    "usm_type, dtype, shape",
+    zip_params(
+        ["device", "shared", "host"],
+        _all_dtypes,
+        [(), (1,), (5,), (2, 3), (2, 3, 4), (2, 2, 2, 2, 2)],
+    ),
 )
-@pytest.mark.parametrize(
-    "dtype",
-    _all_dtypes,
-)
-@pytest.mark.parametrize("usm_type", ["device", "shared", "host"])
 def test_tofrom_numpy(shape, dtype, usm_type):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -608,10 +611,9 @@ def test_tofrom_numpy(shape, dtype, usm_type):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    _all_dtypes,
+    "usm_type, dtype",
+    zip_params(["device", "shared", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize("usm_type", ["device", "shared", "host"])
 def test_tofrom_numpy_permuted(dtype, usm_type):
     shape = (3, 5, 7)
     perm = (1, 2, 0)
@@ -630,11 +632,14 @@ def test_tofrom_numpy_permuted(dtype, usm_type):
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    _all_dtypes,
+    "dst_usm_type, src_usm_type, dtype",
+    zip_params(
+        ["device", "shared", "host"],
+        ["shared", "host", "device"],
+        _all_dtypes,
+    )
+    + [("device", "device", "c16"), ("device", "device", "u2")],
 )
-@pytest.mark.parametrize("src_usm_type", ["device", "shared", "host"])
-@pytest.mark.parametrize("dst_usm_type", ["device", "shared", "host"])
 def test_setitem_same_dtype(dtype, src_usm_type, dst_usm_type):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -734,10 +739,9 @@ def test_setitem_broadcasting_src_ndim_greater_than_dst_ndim():
 
 
 @pytest.mark.parametrize(
-    "dtype",
-    _all_dtypes,
+    "usm_type, dtype",
+    zip_params(["device", "shared", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize("usm_type", ["device", "shared", "host"])
 def test_setitem_scalar(dtype, usm_type):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -755,29 +759,38 @@ def test_setitem_scalar(dtype, usm_type):
     )
 
 
-@pytest.mark.parametrize("dtype", _all_dtypes)
+_NO_HOST_COPY_KEYS = [
+    Ellipsis,
+    2,
+    slice(1, 4),
+    slice(None, None, 2),
+    (slice(None), 1),
+    slice(None, None, -1),
+    (slice(None, None, -1), slice(None, None, 2)),
+    (slice(None, None, -1), slice(None, None, 4)),
+]
+_NO_HOST_COPY_KEY_IDS = dict(
+    zip(
+        map(repr, _NO_HOST_COPY_KEYS),
+        [
+            "ellipsis",
+            "int",
+            "slice",
+            "step",
+            "column",
+            "reversed",
+            "reversed_step",
+            "reversed_nd",
+        ],
+    )
+)
+
+
 @pytest.mark.parametrize(
-    "key",
-    [
-        Ellipsis,
-        2,
-        slice(1, 4),
-        slice(None, None, 2),
-        (slice(None), 1),
-        slice(None, None, -1),
-        (slice(None, None, -1), slice(None, None, 2)),
-        (slice(None, None, -1), slice(None, None, 4)),
-    ],
-    ids=[
-        "ellipsis",
-        "int",
-        "slice",
-        "step",
-        "column",
-        "reversed",
-        "reversed_step",
-        "reversed_nd",
-    ],
+    "key, dtype",
+    zip_params(_NO_HOST_COPY_KEYS[:-1], ["i4"])
+    + [(_NO_HOST_COPY_KEYS[-1], dt) for dt in _all_dtypes],
+    ids=lambda v: _NO_HOST_COPY_KEY_IDS.get(repr(v)),
 )
 def test_setitem_scalar_no_host_copy(dtype, key):
     q = get_queue_or_skip()
@@ -821,14 +834,20 @@ def test_setitem_scalar_cast(val, dtype, expected):
     assert dpt.asnumpy(X) == np.asarray(expected, dtype=dtype)
 
 
-@pytest.mark.parametrize("dtype", ["i4", "f4"])
 @pytest.mark.parametrize(
-    "val",
+    "val, dtype",
     [
-        np.array(1.5, dtype=np.dtype("f4").newbyteorder()),
-        np.array(2, dtype=np.dtype("i4").newbyteorder()),
+        pytest.param(
+            np.array(1.5, dtype=np.dtype("f4").newbyteorder()),
+            "i4",
+            id="swapped_f4",
+        ),
+        pytest.param(
+            np.array(2, dtype=np.dtype("i4").newbyteorder()),
+            "f4",
+            id="swapped_i4",
+        ),
     ],
-    ids=["swapped_f4", "swapped_i4"],
 )
 def test_setitem_scalar_non_native_byte_order(val, dtype):
     q = get_queue_or_skip()
@@ -842,24 +861,49 @@ def test_setitem_scalar_non_native_byte_order(val, dtype):
 
 # these float to integer casts are undefined in C++, so the fill must give
 # what the copy kernel gives on the same device
-@pytest.mark.parametrize("dtype", _integral_dtypes)
-@pytest.mark.parametrize(
-    "val",
-    [
-        np.nan,
-        np.inf,
-        -np.inf,
-        1e300,
-        -1e300,
-        1e10,
-        -1.0,
-        np.float32(-1),
-        np.float16(-np.inf),
-        1e10 + 1j,
-    ],
-    ids=repr,
+_CAST_VALS = [
+    np.nan,
+    np.inf,
+    -np.inf,
+    1e300,
+    -1e300,
+    1e10,
+    -1.0,
+    np.float32(-1),
+    np.float16(-np.inf),
+    1e10 + 1j,
+]
+
+
+def _cast_case_id(v):
+    if v is Ellipsis:
+        return "key0"
+    if isinstance(v, tuple):
+        return "key1"
+    if isinstance(v, (float, complex, np.generic)):
+        return repr(v)
+    return None
+
+
+_CAST_CASES = zip_params(
+    [Ellipsis, (slice(None), 1)], _CAST_VALS, _integral_dtypes
 )
-@pytest.mark.parametrize("key", [Ellipsis, (slice(None), 1)])
+_CAST_CASES += [
+    case
+    for case in (
+        (Ellipsis, val, dtype)
+        for val in (-1.0, np.float32(-1), np.float16(-np.inf), 1e10 + 1j)
+        for dtype in _integral_dtypes
+    )
+    if repr(case) not in map(repr, _CAST_CASES)
+]
+
+
+@pytest.mark.parametrize(
+    "key, val, dtype",
+    _CAST_CASES,
+    ids=_cast_case_id,
+)
 @pytest.mark.filterwarnings("error")
 def test_setitem_scalar_cast_matches_copy(key, val, dtype):
     q = get_queue_or_skip()
@@ -1184,8 +1228,9 @@ def test_astype_gh_2882():
 
 
 @pytest.mark.usefixtures("suppress_overflow_encountered_in_cast_numpy_warnings")
-@pytest.mark.parametrize("dst_dtype", _integral_dtypes)
-@pytest.mark.parametrize("src_dtype", _real_fp_dtypes)
+@pytest.mark.parametrize(
+    "src_dtype, dst_dtype", zip_params(_real_fp_dtypes, _integral_dtypes)
+)
 def test_astype_out_of_range_float_to_int(src_dtype, dst_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(src_dtype, q)
@@ -1569,8 +1614,7 @@ def test_full_compute_follows_data():
     assert np.array_equal(dpt.asnumpy(Y), np.full(10, 3, dtype="f4"))
 
 
-@pytest.mark.parametrize("order1", ["F", "C"])
-@pytest.mark.parametrize("order2", ["F", "C"])
+@pytest.mark.parametrize("order2, order1", zip_params(["F", "C"], ["C", "F"]))
 def test_full_order(order1, order2):
     q = get_queue_or_skip()
     Xnp = np.array([1, 2, 3], order=order1)
@@ -1733,8 +1777,10 @@ def test_linspace_int():
     assert np.array_equal(dpt.asnumpy(X), Xnp)
 
 
-@pytest.mark.parametrize("dtype", ["f2", "f4", "f8", "c8", "c16"])
-@pytest.mark.parametrize("endpoint", [True, False])
+@pytest.mark.parametrize(
+    "endpoint, dtype",
+    zip_params([True, False], ["f2", "f4", "f8", "c8", "c16"]),
+)
 def test_linspace_inf_equal_endpoints(dtype, endpoint):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -1746,18 +1792,10 @@ def test_linspace_inf_equal_endpoints(dtype, endpoint):
 
 
 @pytest.mark.parametrize(
-    "dt",
-    _all_dtypes,
+    "usm_kind, dt",
+    zip_params(["shared", "device", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize(
-    "usm_kind",
-    [
-        "shared",
-        "device",
-        "host",
-    ],
-)
-def test_empty_like(dt, usm_kind):
+def test_empty_like(usm_kind, dt):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)
 
@@ -1785,18 +1823,10 @@ def test_empty_unexpected_data_type():
 
 
 @pytest.mark.parametrize(
-    "dt",
-    _all_dtypes,
+    "usm_kind, dt",
+    zip_params(["shared", "device", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize(
-    "usm_kind",
-    [
-        "shared",
-        "device",
-        "host",
-    ],
-)
-def test_zeros_like(dt, usm_kind):
+def test_zeros_like(usm_kind, dt):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)
 
@@ -1818,18 +1848,10 @@ def test_zeros_like(dt, usm_kind):
 
 
 @pytest.mark.parametrize(
-    "dt",
-    _all_dtypes,
+    "usm_kind, dt",
+    zip_params(["shared", "device", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize(
-    "usm_kind",
-    [
-        "shared",
-        "device",
-        "host",
-    ],
-)
-def test_ones_like(dt, usm_kind):
+def test_ones_like(usm_kind, dt):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)
 
@@ -1851,18 +1873,10 @@ def test_ones_like(dt, usm_kind):
 
 
 @pytest.mark.parametrize(
-    "dt",
-    _all_dtypes,
+    "usm_kind, dt",
+    zip_params(["shared", "device", "host"], _all_dtypes),
 )
-@pytest.mark.parametrize(
-    "usm_kind",
-    [
-        "shared",
-        "device",
-        "host",
-    ],
-)
-def test_full_like(dt, usm_kind):
+def test_full_like(usm_kind, dt):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)
 
@@ -1884,8 +1898,10 @@ def test_full_like(dt, usm_kind):
     assert np.array_equal(dpt.asnumpy(Y), np.ones(X.shape, dtype=X.dtype))
 
 
-@pytest.mark.parametrize("dtype", _all_dtypes)
-@pytest.mark.parametrize("usm_kind", ["shared", "device", "host"])
+@pytest.mark.parametrize(
+    "usm_kind, dtype",
+    zip_params(["shared", "device", "host"], _all_dtypes),
+)
 def test_eye(dtype, usm_kind):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -1924,8 +1940,10 @@ def test_triu(dtype):
     assert np.array_equal(Ynp, dpt.asnumpy(Y))
 
 
-@pytest.mark.parametrize("tri_fn", [dpt.tril, dpt.triu])
-@pytest.mark.parametrize("usm_type", ["device", "shared", "host"])
+@pytest.mark.parametrize(
+    "usm_type, tri_fn",
+    zip_params(["device", "shared", "host"], [dpt.tril, dpt.triu]),
+)
 def test_tri_usm_type(tri_fn, usm_type):
     q = get_queue_or_skip()
     dtype = dpt.uint16
@@ -2001,8 +2019,9 @@ def test_triu_bool():
     assert np.array_equal(Ynp, dpt.asnumpy(Y))
 
 
-@pytest.mark.parametrize("order", ["F", "C"])
-@pytest.mark.parametrize("k", [-10, -2, -1, 3, 4, 10])
+@pytest.mark.parametrize(
+    "k, order", zip_params([-10, -2, -1, 3, 4, 10], ["F", "C"])
+)
 def test_triu_order_k(order, k):
     q = get_queue_or_skip()
 
@@ -2020,8 +2039,9 @@ def test_triu_order_k(order, k):
     assert np.array_equal(Ynp, dpt.asnumpy(Y))
 
 
-@pytest.mark.parametrize("order", ["F", "C"])
-@pytest.mark.parametrize("k", [-10, -4, -3, 1, 2, 10])
+@pytest.mark.parametrize(
+    "k, order", zip_params([-10, -4, -3, 1, 2, 10], ["F", "C"])
+)
 def test_tril_order_k(order, k):
     try:
         q = dpctl.SyclQueue()

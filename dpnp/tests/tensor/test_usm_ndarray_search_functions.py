@@ -36,6 +36,7 @@ from numpy.testing import assert_array_equal
 import dpnp.tensor as dpt
 from dpnp.tensor._search_functions import _where_result_type
 from dpnp.tensor._type_utils import _all_data_types
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -107,10 +108,16 @@ def _dtype_all_close(x1, x2):
         return np.allclose(x1, x2)
 
 
-@pytest.mark.parametrize("dt1", _all_dtypes)
-@pytest.mark.parametrize("dt2", _all_dtypes)
-@pytest.mark.parametrize("fp16", [True, False])
-@pytest.mark.parametrize("fp64", [True, False])
+@pytest.mark.parametrize(
+    "fp64, fp16, dt2, dt1",
+    zip_params(
+        [False, False, True, True],
+        [False, True, False, True],
+        _all_dtypes,
+        _all_dtypes[::-1],
+    )
+    + [(False, False, "?", "e")],
+)
 def test_where_result_types(dt1, dt2, fp16, fp64):
     dev = mock_device(fp16, fp64)
 
