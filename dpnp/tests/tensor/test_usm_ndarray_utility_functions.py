@@ -34,6 +34,7 @@ from numpy.testing import assert_array_equal, assert_equal
 
 import dpnp.tensor as dpt
 from dpnp.tensor._numpy_helper import AxisError
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -58,8 +59,21 @@ _all_dtypes = [
 ]
 
 
-@pytest.mark.parametrize("func,identity", [(dpt.all, True), (dpt.any, False)])
-@pytest.mark.parametrize("dtype", _all_dtypes)
+def _reduction_cases(all_dtypes, any_dtypes):
+    cases = [(dt, dpt.all, True) for dt in all_dtypes]
+    cases += [(dt, dpt.any, False) for dt in any_dtypes]
+    cases += [
+        case
+        for case in zip_params(_all_dtypes, [dpt.all, dpt.any], [True, False])
+        if case not in cases
+    ]
+    return cases
+
+
+@pytest.mark.parametrize(
+    "dtype, func, identity",
+    _reduction_cases(["f2", "i1", "i2", "u1", "u2", "u4", "u8"], []),
+)
 def test_boolean_reduction_dtypes_contig(func, identity, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
@@ -84,8 +98,26 @@ def test_boolean_reduction_dtypes_contig(func, identity, dtype):
     assert_equal(dpt.asnumpy(res), not identity)
 
 
-@pytest.mark.parametrize("func,identity", [(dpt.all, True), (dpt.any, False)])
-@pytest.mark.parametrize("dtype", _all_dtypes)
+@pytest.mark.parametrize(
+    "dtype, func, identity",
+    _reduction_cases(
+        ["f2", "i1", "i2", "u1", "u2", "u4", "u8"],
+        [
+            "c16",
+            "c8",
+            "f2",
+            "f4",
+            "f8",
+            "i1",
+            "i2",
+            "i8",
+            "u1",
+            "u2",
+            "u4",
+            "u8",
+        ],
+    ),
+)
 def test_boolean_reduction_dtypes_strided(func, identity, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)

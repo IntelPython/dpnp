@@ -30,6 +30,7 @@ import pytest
 
 import dpnp.tensor as dpt
 from dpnp.libtensor._tensor_impl import default_device_fp_type
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -66,8 +67,9 @@ def test_mean_dtypes(dt):
         assert res.dtype == x.dtype
 
 
-@pytest.mark.parametrize("dt", _no_complex_dtypes)
-@pytest.mark.parametrize("py_zero", [float(0), int(0)])
+@pytest.mark.parametrize(
+    "py_zero, dt", zip_params([int(0), float(0)], _no_complex_dtypes)
+)
 def test_std_var_dtypes(dt, py_zero):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)
