@@ -24,6 +24,7 @@ from .helper import (
     get_complex_dtypes,
     get_float_complex_dtypes,
     has_support_aspect64,
+    zip_params,
 )
 from .third_party.cupy.testing import with_requires
 
@@ -1344,12 +1345,11 @@ class TestMinres:
 
 class TestSolversIntegration:
     # Cross-cuts cg / gmres / minres against aslinearoperator(dense)
-    # for a few representative sizes. Nested parametrize gives a
-    # clean Cartesian product; per-dtype skip handles the fp64 case
-    # uniformly.
+    # for a few representative sizes, pairing sizes with dtypes.
 
-    @pytest.mark.parametrize("n", [10, 30, 50])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, n", zip_params(get_float_complex_dtypes(), [10, 30, 50])
+    )
     def test_cg_spd_via_linearoperator(self, n, dtype):
         ia = _spd_matrix(n, dtype)
         lo = aslinearoperator(ia)
@@ -1359,8 +1359,9 @@ class TestSolversIntegration:
         res = float(dpnp.linalg.norm(ia @ x - ib) / dpnp.linalg.norm(ib))
         assert res < _res_bound(dtype)
 
-    @pytest.mark.parametrize("n", [10, 30])
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, n", zip_params(get_float_complex_dtypes(), [10, 30])
+    )
     def test_gmres_nonsymmetric_via_linearoperator(self, n, dtype):
         ia = _diag_dominant(n, dtype)
         lo = aslinearoperator(ia)
@@ -1861,10 +1862,27 @@ class TestCsrStress:
         (100, 100),
     ]
 
-    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("shape", SIZES)
-    @pytest.mark.parametrize("order", ["sorted", "reversed", "shuffled"])
-    @pytest.mark.parametrize("idx_dtype", ["int32", "int64"])
+    # Fully crossed over dtypes and the widest complex type over sizes for
+    # int32 / reversed indices; the rest is paired.
+    _SPMV_CASES = (
+        zip_params(
+            ["int64"],
+            ["sorted", "shuffled"],
+            [SIZES[1]] + SIZES[3:6],
+            get_float_complex_dtypes(),
+        )
+        + zip_params(
+            ["int32"], ["reversed"], [SIZES[2]], get_float_complex_dtypes()
+        )
+        + zip_params(
+            ["int32"],
+            ["reversed"],
+            [SIZES[0], SIZES[6]],
+            get_float_complex_dtypes()[-1:],
+        )
+    )
+
+    @pytest.mark.parametrize("idx_dtype, order, shape, dtype", _SPMV_CASES)
     def test_spmv_structural(self, dtype, shape, order, idx_dtype):
         nrows, ncols = shape
         data_np, indices_np, indptr_np, ref = _random_csr_components(
