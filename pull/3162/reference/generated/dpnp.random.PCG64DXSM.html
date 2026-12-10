@@ -1188,7 +1188,7 @@ the same algorithm.</p>
 a call producing <code class="docutils literal notranslate"><span class="pre">n</span></code> values draws as many values as its rejection
 samplers need from its own stream, the <code class="docutils literal notranslate"><span class="pre">w</span></code>-th of which starts
 <code class="docutils literal notranslate"><span class="pre">w</span> <span class="pre">*</span> <span class="pre">2**64</span></code> steps ahead, and the call advances the state by
-<code class="docutils literal notranslate"><span class="pre">ceil(n</span> <span class="pre">/</span> <span class="pre">8)</span> <span class="pre">*</span> <span class="pre">2**64</span></code> steps, but keeps the 32-bit half NumPy buffers.
+<code class="docutils literal notranslate"><span class="pre">ceil(n</span> <span class="pre">/</span> <span class="pre">32)</span> <span class="pre">*</span> <span class="pre">2**64</span></code> steps, but keeps the 32-bit half NumPy buffers.
 The streams of <a class="reference internal" href="dpnp.random.PCG64DXSM.jumped.html#dpnp.random.PCG64DXSM.jumped" title="dpnp.random.PCG64DXSM.jumped"><code class="xref py py-meth docutils literal notranslate"><span class="pre">jumped()</span></code></a> do not reach these. The values therefore
 depend on the output size, and are not the same as NumPy's. For a given
 state, output size and data type, the raw bits and the uniform floats

@@ -1197,6 +1197,7 @@
     <span class="n">_as_int64</span><span class="p">,</span>
     <span class="n">_check_arrays</span><span class="p">,</span>
     <span class="n">_check_constraint</span><span class="p">,</span>
+    <span class="n">_host_or_nan</span><span class="p">,</span>
     <span class="n">_int64</span><span class="p">,</span>
     <span class="n">_is_array</span><span class="p">,</span>
     <span class="n">_is_scalar_path</span><span class="p">,</span>
@@ -1546,14 +1547,17 @@
                 <span class="ne">DeprecationWarning</span><span class="p">,</span>
                 <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="c1"># NumPy computes int(high) + 1, which a narrower high at its largest</span>
+        <span class="c1"># value would wrap in its own type</span>
         <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">high</span><span class="p">):</span>
-            <span class="c1"># NumPy computes int(high) + 1, which a 32-bit high at its</span>
-            <span class="c1"># largest value would wrap in its own type</span>
             <span class="k">if</span> <span class="n">high</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">uint64</span><span class="p">:</span>
                 <span class="n">high</span> <span class="o">=</span> <span class="n">high</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dpnp</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
             <span class="n">high</span> <span class="o">=</span> <span class="n">high</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="k">elif</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">high</span><span class="p">):</span>
-            <span class="n">high</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">high</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="n">high</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">high</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">high</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">uint64</span><span class="p">:</span>
+                <span class="n">high</span> <span class="o">=</span> <span class="n">high</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">high</span> <span class="o">=</span> <span class="n">high</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">high</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">high</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">_int64</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">)</span>
@@ -1716,6 +1720,9 @@
 
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">usm_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># before alpha is copied to the host</span>
+            <span class="n">usm_type</span> <span class="o">=</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">alpha</span><span class="p">):</span>
             <span class="c1"># the Generator copies alpha to the host anyway</span>
             <span class="n">alpha</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
@@ -1910,6 +1917,9 @@
 
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pvals</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">usm_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># before a device n is replaced with int(n)</span>
+            <span class="n">usm_type</span> <span class="o">=</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pvals</span><span class="p">)</span>
         <span class="n">t</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">or</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
             <span class="c1"># as NumPy, which takes int(n) of a 0-d array</span>
@@ -1939,7 +1949,7 @@
             <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
                 <span class="n">shape</span><span class="p">,</span>
                 <span class="n">dtype</span><span class="o">=</span><span class="n">_int64</span><span class="p">,</span>
-                <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span> <span class="ow">or</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="n">pvals</span><span class="p">),</span>
+                <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
                 <span class="n">sycl_queue</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_sycl_queue</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="o">.</span><span class="n">multinomial</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pvals</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">)</span></div>
@@ -2010,7 +2020,11 @@
         <span class="n">_check_constraint</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">,</span> <span class="n">scalar</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">_check_constraint</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="n">_CONS_BOUNDED_0_1</span><span class="p">,</span> <span class="n">scalar</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
-            <span class="n">ri</span><span class="o">.</span><span class="n">_negative_binomial</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_negative_binomial</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">v</span><span class="p">)),</span>
         <span class="p">)</span></div>
 
 
