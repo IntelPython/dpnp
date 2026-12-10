@@ -3059,17 +3059,24 @@ class Generator:
                 prob = (
                     min(max(pj / remaining, 0.0), 1.0) if remaining > 0 else 0
                 )
+                # 1 - prob in float64, as binomial takes it from the host
+                q = (
+                    min(max((remaining - pj) / remaining, 0.0), 1.0)
+                    if remaining > 0
+                    else 1.0
+                )
             else:
                 prob = dpnp.where(
                     remaining > 0, dpnp.clip(pj / remaining, 0, 1), 0
                 )
+                q = numpy.nan
             x = self._discrete_sample(
                 ri._binomial,
                 (),
                 batch,
                 usm_type,
-                kernel_params=(dn, prob),
-                param_types=(_int64, None),
+                kernel_params=(dn, prob, q),
+                param_types=(_int64, None, None),
             )
             res[..., j] = x
             dn = dn - x
