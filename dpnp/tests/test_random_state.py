@@ -13,6 +13,7 @@ from numpy.testing import (
 )
 
 import dpnp
+import dpnp.tensor as dpt
 from dpnp.exceptions import ExecutionPlacementError
 from dpnp.random import RandomState
 
@@ -880,6 +881,15 @@ class TestLegacy:
     def test_hypergeometric_limit(self):
         # unlike NumPy's legacy checks, the ones of Generator apply
         assert_raises(ValueError, RandomState().hypergeometric, 10**9, 1, 1)
+
+    @pytest.mark.parametrize("module", ["generator", "random_state"])
+    def test_multinomial_usm_ndarray_pvals(self, module):
+        pvals = dpt.asarray([0.5, 0.5])
+        if module == "generator":
+            res = dpnp.random.default_rng(0).multinomial(10, pvals, size=4)
+        else:
+            res = RandomState(0).multinomial(10, pvals, size=4)
+        assert (res.sum(axis=-1) == 10).all()
 
     def test_multinomial_empty(self):
         res = RandomState(0).multinomial(5, [], size=3)

@@ -3099,6 +3099,9 @@ class Generator:
         on_host = not dpnp.is_supported_array_type(pvals)
         if on_host:
             pvals = numpy.asarray(pvals, dtype=numpy.float64)
+        else:
+            # a usm_ndarray has no sum method for the checks
+            pvals = dpnp.asarray(pvals)
         if pvals.ndim == 0 or pvals.shape[-1] == 0:
             raise ValueError(
                 "pvals must have at least 1 dimension and the last dimension "
