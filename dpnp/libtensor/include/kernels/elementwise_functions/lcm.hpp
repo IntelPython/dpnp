@@ -50,7 +50,9 @@ struct LcmFunctor
         if (in1 == 0 || in2 == 0)
             return 0;
 
-        // Unsigned, at least unsigned int wide: the product wraps as in NumPy
+        // Unsigned, at least unsigned int wide: the product wraps as in NumPy.
+        // IGC miscompiles the signed forms on Intel GPUs at -O2+:
+        // https://jira.devtools.intel.com/browse/GSD-14629
         using uT =
             std::common_type_t<std::make_unsigned_t<argT1>, unsigned int>;
         const uT q =
