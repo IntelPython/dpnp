@@ -1,5 +1,3 @@
-import pytest
-
 import dpnp as cupy
 
 
