@@ -2256,6 +2256,20 @@ class TestMultivariate:
         expected = numpy.tile(nonzero, (3, 1)).astype(numpy.float32)
         assert_array_equal(dpnp.asnumpy(res), expected)
 
+    def test_dirichlet_float32_tiny_alpha(self):
+        # E / alpha overflows, and bounding it split every row in half
+        alpha = [1e-40, 1e-40]
+        res = default_rng(0).dirichlet(alpha, size=10**4, dtype=dpnp.float32)
+        res = dpnp.asnumpy(res)
+        assert (res.max(axis=1) == 1).all()
+        assert abs(res[:, 0].mean() - 0.5) < 0.05
+
+    def test_dirichlet_float32_one_nonzero_alpha(self):
+        # a zero gamma variate gave a NaN row, here once in 2**24
+        alpha = [1e-8, 0.0]
+        res = default_rng(1).dirichlet(alpha, size=2**24, dtype=dpnp.float32)
+        assert bool((res[:, 0] == 1).all() & (res[:, 1] == 0).all())
+
     @pytest.mark.parametrize(
         "alpha", [[0.0], [0.0, 0.0], [0.05, 0.0], [0.0, 0.0, 0.05], [0.0, 2.0]]
     )
