@@ -1025,7 +1025,9 @@ class Generator:
         -----------
         `dtype` and `usm_type` are not in NumPy's signature. In single
         precision, positive `mean` and `scale` on the host below the smallest
-        normal ``float32`` value are raised to it.
+        normal ``float32`` value are raised to it. Unlike NumPy, a `mean`
+        close to the largest value of `dtype` gives inf only for samples
+        above that value, where NumPy's intermediates overflow.
 
         Examples
         --------
@@ -1649,7 +1651,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,
+        the samples are inside [`left`, `right`] also where NumPy's products
+        with ``right - left`` overflow or underflow.
 
         Examples
         --------
@@ -2102,7 +2106,9 @@ class Generator:
         `dtype` and `usm_type` are not in NumPy's signature. In single
         precision, positive `a` and `b` on the host below the smallest normal
         ``float32`` value are raised to it, so when both are, 0 and 1 are
-        equally likely.
+        equally likely. Unlike NumPy, `a` and `b` close to the largest value
+        of `dtype` give samples near ``a / (a + b)``, where NumPy's sum of the
+        gamma draws overflows.
 
         Examples
         --------
