@@ -947,6 +947,18 @@ class TestLegacy:
             res = RandomState(0).multinomial(10, pvals, size=4)
         assert (res.sum(axis=-1) == 10).all()
 
+    @pytest.mark.skipif(not has_support_aspect64(), reason="no fp64")
+    def test_multinomial_float32_pvals_on_device(self):
+        # above 1 only in float64, where NumPy sums
+        half = numpy.float32(0.5)
+        pvals = numpy.array(
+            [half, numpy.nextafter(half, 1), 0], dtype=numpy.float32
+        )
+        _assert_same_error(
+            lambda: numpy.random.RandomState(0).multinomial(5, pvals),
+            lambda: RandomState(0).multinomial(5, dpnp.asarray(pvals)),
+        )
+
     def test_multinomial_empty(self):
         res = RandomState(0).multinomial(5, [], size=3)
         exp = numpy.random.RandomState(0).multinomial(5, [], size=3)
