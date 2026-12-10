@@ -42,8 +42,9 @@ integer_dtypes = [
 ]
 
 # the number of output elements each work-item of a kernel produces, with
-# Philox4x3210 and PCG64DXSM, and with MRG32k3a
+# Philox4x3210, PCG64DXSM and MRG32k3a
 ITEMS_PER_WORK_ITEM = 8
+PCG_ITEMS_PER_WORK_ITEM = 32
 MRG_ITEMS_PER_WORK_ITEM = 128
 
 MASK32 = 0xFFFFFFFF
@@ -507,12 +508,12 @@ class TestPCG64DXSM:
         state = bg.state
 
         n_wi = 5
-        res = rng.integers(0, 1000, size=n_wi * ITEMS_PER_WORK_ITEM)
-        exp = numpy.empty(n_wi * ITEMS_PER_WORK_ITEM, dtype=numpy.int64)
+        res = rng.integers(0, 1000, size=n_wi * PCG_ITEMS_PER_WORK_ITEM)
+        exp = numpy.empty(n_wi * PCG_ITEMS_PER_WORK_ITEM, dtype=numpy.int64)
         for w in range(n_wi):
             ref.state = state
             ref_rng = numpy.random.Generator(ref.advance(w << 64))
-            exp[w::n_wi] = ref_rng.integers(0, 1000, ITEMS_PER_WORK_ITEM)
+            exp[w::n_wi] = ref_rng.integers(0, 1000, PCG_ITEMS_PER_WORK_ITEM)
         assert_array_equal(res, exp)
 
         ref.state = state
