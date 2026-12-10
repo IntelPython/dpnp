@@ -380,14 +380,17 @@ class RandomState:
                 DeprecationWarning,
                 stacklevel=stacklevel,
             )
+        # NumPy computes int(high) + 1, which a narrower high at its largest
+        # value would wrap in its own type
         if dpnp.is_supported_array_type(high):
-            # NumPy computes int(high) + 1, which a 32-bit high at its
-            # largest value would wrap in its own type
             if high.dtype != dpnp.uint64:
                 high = high.astype(dpnp.int64, copy=False)
             high = high + 1
         elif _is_array(high):
-            high = numpy.array(high) + 1
+            high = numpy.array(high)
+            if high.dtype != numpy.uint64:
+                high = high.astype(numpy.int64)
+            high = high + 1
         else:
             high = int(high) + 1
         return self.randint(low, high, size, _int64, usm_type=usm_type)
