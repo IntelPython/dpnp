@@ -818,6 +818,25 @@ class TestLegacy:
             lambda: getattr(RandomState(0), name)(dpnp.asarray(x)),
         )
 
+    @pytest.mark.parametrize(
+        "name, args",
+        [
+            ("uniform", ("x", 2.0)),
+            ("uniform", (0.0, "x")),
+            ("triangular", ("x", 1.0, 2.0)),
+            ("choice", (1, None, True, "x")),
+        ],
+    )
+    def test_complex_device_checked_param(self, name, args):
+        # the parameters checked on the device as arrays
+        x = numpy.array([1 + 0j], dtype=numpy.complex64)
+        np_args = [x if a == "x" else a for a in args]
+        dp_args = [dpnp.asarray(x) if a == "x" else a for a in args]
+        _assert_same_error(
+            lambda: getattr(numpy.random.RandomState(0), name)(*np_args),
+            lambda: getattr(RandomState(0), name)(*dp_args),
+        )
+
     @pytest.mark.parametrize("xp", [numpy, dpnp])
     def test_multinomial_0d_n(self, xp):
         # as NumPy, a 0-d array is an integer n

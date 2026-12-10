@@ -278,7 +278,10 @@ def _check_arrays(params, device, dtype=None):
 
     def _to_device(p, h):
         if h is None:
-            return dpnp.asarray(p)
+            p = dpnp.asarray(p)
+            if dtype is not None and numpy.dtype(dtype).kind == "f":
+                _check_not_complex(p)
+            return p
         if (
             h.dtype == numpy.float64
             and not queues[0].sycl_device.has_aspect_fp64
@@ -3601,6 +3604,9 @@ class Generator:
         if p is not None:
             if dpnp.is_supported_array_type(p):
                 p_dev = dpnp.asarray(p)
+                if self._check_device:
+                    # NumPy converts p to float64 before its other checks
+                    _check_not_complex(p_dev)
             else:
                 atol = numpy.sqrt(numpy.finfo(numpy.float64).eps)
                 if isinstance(p, numpy.ndarray) and numpy.issubdtype(
