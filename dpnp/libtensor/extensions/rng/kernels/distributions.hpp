@@ -375,10 +375,14 @@ T triangular(BitGenT &bg, const T left, const T mode, const T right)
     const T rightratio = (right - mode) / base;
 
     const T U = bg.template next_uniform<T>();
-    if (U <= ratio) {
-        return left + base * sycl::sqrt(U * ratio);
-    }
-    return right - base * sycl::sqrt((T(1) - U) * rightratio);
+    const T result = (U <= ratio)
+                         ? left + base * sycl::sqrt(U * ratio)
+                         : right - base * sycl::sqrt((T(1) - U) * rightratio);
+    // an infinite base gives NaN here, as NumPy's products do, except for
+    // an infinite left with a finite right above mode, where they give
+    // -inf and the ratio here is inf / inf
+    constexpr T inf = std::numeric_limits<T>::infinity();
+    return (left == -inf && mode < right && right < inf) ? left : result;
 }
 
 // Best and Fisher's algorithm, with the fallbacks of NumPy's

@@ -641,6 +641,25 @@ class TestFloatMethods:
 
     @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
+        "left, mode, right",
+        [
+            (-numpy.inf, 0.0, 1.0),
+            (-numpy.inf, -numpy.inf, 1.0),
+            (0.0, 1.0, numpy.inf),
+            (-numpy.inf, 0.0, numpy.inf),
+        ],
+    )
+    def test_triangular_inf(self, left, mode, right, dtype):
+        # NumPy's products give -inf for an infinite left, where scaling by
+        # right - left gave NaN
+        res = default_rng(0).triangular(left, mode, right, 100, dtype=dtype)
+        expected = numpy.random.default_rng(0).triangular(
+            left, mode, right, 100
+        )
+        assert_array_equal(dpnp.asnumpy(res), expected.astype(dtype))
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize(
         "name, params, lo, hi",
         [
             ("pareto", (1e-3,), 0, numpy.inf),
