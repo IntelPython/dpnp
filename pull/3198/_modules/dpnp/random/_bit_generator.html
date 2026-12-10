@@ -14,7 +14,7 @@
     <link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>dpnp.random._bit_generator - Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</title>
+        <title>dpnp.random._bit_generator - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -172,7 +172,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -1735,7 +1735,7 @@
 <span class="sd">    a call producing ``n`` values draws as many values as its rejection</span>
 <span class="sd">    samplers need from its own stream, the ``w``-th of which starts</span>
 <span class="sd">    ``w * 2**64`` steps ahead, and the call advances the state by</span>
-<span class="sd">    ``ceil(n / 8) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.</span>
+<span class="sd">    ``ceil(n / 32) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.</span>
 <span class="sd">    The streams of :meth:`jumped` do not reach these. The values therefore</span>
 <span class="sd">    depend on the output size, and are not the same as NumPy's. For a given</span>
 <span class="sd">    state, output size and data type, the raw bits and the uniform floats</span>
@@ -1787,10 +1787,17 @@
 
     <span class="nd">@state</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="c1"># the state of a subclass carries its own name, as in NumPy, whose</span>
+        <span class="c1"># setter takes only its own</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"state must be a dict"</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bit_generator"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="n">name</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"state must be for a </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> RNG"</span><span class="p">)</span>
         <span class="c1"># NumPy's setter raises NumPy's errors, whose text depends on the</span>
         <span class="c1"># platform and on the Python and Cython versions</span>
         <span class="n">ref</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">PCG64DXSM</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">ref</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="n">ref</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">bit_generator</span><span class="o">=</span><span class="s2">"PCG64DXSM"</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">state</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span>
         <span class="c1"># NumPy takes any nonzero has_uint32 as true</span>
@@ -2103,7 +2110,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=9ddb784c"></script>
+</div><script src="../../../_static/documentation_options.js?v=5652e881"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

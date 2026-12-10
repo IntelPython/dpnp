@@ -15,7 +15,7 @@
     <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="dpnp.random.default_rng" href="generated/dpnp.random.default_rng.html"><link rel="prev" title="dpnp.broadcast_shapes" href="generated/dpnp.broadcast_shapes.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Random sampling (dpnp.random) - Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</title>
+        <title>Random sampling (dpnp.random) - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -173,7 +173,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</div></a>
+      <a href="../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -194,7 +194,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -1214,13 +1214,19 @@ functions are <code class="docutils literal notranslate"><span class="pre">int64
 discrete distributions, and <a class="reference internal" href="generated/dpnp.random.RandomState.tomaxint.html#dpnp.random.RandomState.tomaxint" title="dpnp.random.RandomState.tomaxint"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RandomState.tomaxint()</span></code></a> reaches the
 largest <code class="docutils literal notranslate"><span class="pre">int64</span></code>. NumPy returns a C <code class="docutils literal notranslate"><span class="pre">long</span></code> instead, which is <code class="docutils literal notranslate"><span class="pre">int32</span></code>
 on Windows.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">ngood</span></code> and <code class="docutils literal notranslate"><span class="pre">nbad</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>, also in
-<a class="reference internal" href="generated/dpnp.random.RandomState.html#dpnp.random.RandomState" title="dpnp.random.RandomState"><code class="xref py py-class docutils literal notranslate"><span class="pre">RandomState</span></code></a>, and <code class="docutils literal notranslate"><span class="pre">multivariate_hypergeometric</span></code> requires
-<code class="docutils literal notranslate"><span class="pre">sum(colors)</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code> for the <code class="docutils literal notranslate"><span class="pre">&quot;count&quot;</span></code> method too.</p></li>
+<li><p><a class="reference internal" href="generated/dpnp.random.RandomState.hypergeometric.html#dpnp.random.RandomState.hypergeometric" title="dpnp.random.RandomState.hypergeometric"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RandomState.hypergeometric()</span></code></a> requires <code class="docutils literal notranslate"><span class="pre">ngood</span></code> and <code class="docutils literal notranslate"><span class="pre">nbad</span></code> below
+<code class="docutils literal notranslate"><span class="pre">10**9</span></code>, as NumPy's <code class="docutils literal notranslate"><span class="pre">Generator</span></code> does.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">multivariate_hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">sum(colors)</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>
+for the <code class="docutils literal notranslate"><span class="pre">&quot;count&quot;</span></code> method too.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dirichlet</span></code> draws from the logarithms of gamma variates where NumPy
+breaks a stick, for <code class="docutils literal notranslate"><span class="pre">alpha</span></code> all below 0.1, so that small components are
+0 only where they underflow, while NumPy's stick rounds many more of its
+later components to 0.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choice</span></code> always returns a sample without replacement in random order,
 so its <code class="docutils literal notranslate"><span class="pre">shuffle</span></code> parameter has no effect.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">p</span></code> of <code class="docutils literal notranslate"><span class="pre">choice</span></code> and <code class="docutils literal notranslate"><span class="pre">pvals</span></code> of <code class="docutils literal notranslate"><span class="pre">multinomial</span></code> are only checked when
-they are on the host, as the other parameters are.</p></li>
+<li><p>In <a class="reference internal" href="generated/dpnp.random.Generator.html#dpnp.random.Generator" title="dpnp.random.Generator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generator</span></code></a>, <code class="docutils literal notranslate"><span class="pre">p</span></code> of <code class="docutils literal notranslate"><span class="pre">choice</span></code> and <code class="docutils literal notranslate"><span class="pre">pvals</span></code> of
+<code class="docutils literal notranslate"><span class="pre">multinomial</span></code> are only checked when they are on the host, as the other
+parameters are.</p></li>
 <li><p><a class="reference internal" href="generated/dpnp.random.Generator.shuffle.html#dpnp.random.Generator.shuffle" title="dpnp.random.Generator.shuffle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Generator.shuffle()</span></code></a> and <a class="reference internal" href="generated/dpnp.random.shuffle.html#dpnp.random.shuffle" title="dpnp.random.shuffle"><code class="xref py py-func docutils literal notranslate"><span class="pre">shuffle()</span></code></a> only accept an array on the
 device, a <a class="reference internal" href="generated/dpnp.ndarray.html#dpnp.ndarray" title="dpnp.ndarray"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpnp.ndarray</span></code></a> or <a class="reference external" href="https://intelpython.github.io/dpctl/0.21.1/api_reference/dpctl/generated/dpctl.tensor.usm_ndarray.html#dpctl.tensor.usm_ndarray"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpnp.tensor.usm_ndarray</span></code></a>, as in
 CuPy.</p></li>
@@ -1770,7 +1776,7 @@ a <a class="reference internal" href="generated/dpnp.ndarray.html#dpnp.ndarray" 
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=9ddb784c"></script>
+</div><script src="../_static/documentation_options.js?v=5652e881"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
