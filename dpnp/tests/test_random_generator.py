@@ -626,6 +626,24 @@ class TestFloatMethods:
         assert numpy.abs(numpy.sin(res - mu)).max() < 0.01
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_vonmises_large_kappa_one_turn(self, dtype):
+        # the fmod wrap rounded angles just past pi to every other value
+        # near -pi; NumPy's one turn is exact
+        res = default_rng(0).vonmises(3.14159, 1e7, size=10**4, dtype=dtype)
+        res = dpnp.asnumpy(res)
+        pi = numpy.array(numpy.pi, dtype=dtype)
+        steps = (res[res < 0] + pi) / numpy.spacing(pi)
+        assert steps.size > 1000
+        assert (steps % 2 == 1).any()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("mu", [numpy.inf, -numpy.inf])
+    def test_vonmises_large_kappa_inf_mu(self, mu, dtype):
+        # as NumPy's one turn, where the fmod wrap gives NaN
+        res = default_rng(0).vonmises(mu, 1e7, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) == mu).all()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("scale", [1e20, 1e-25])
     def test_triangular_scale(self, scale, dtype):
         # mode * right overflowed to inf, and underflowed to the endpoints
