@@ -324,6 +324,10 @@ def _uniform_range(low, high, dtype, overflow_msg, device=False):
 
     if device and any(dpnp.is_supported_array_type(p) for p in (low, high)):
         _, (flow, fhigh) = _check_arrays((low, high), True, numpy.float64)
+        # NumPy subtracts in float64, also for float32 or integer bounds
+        ft = dpnp.default_float_type(sycl_queue=flow.sycl_queue)
+        flow = flow.astype(ft, copy=False)
+        fhigh = fhigh.astype(ft, copy=False)
         rng = dpnp.subtract(fhigh, flow)
         rng_dtype = dpnp.subtract(fhigh.astype(dtype), flow.astype(dtype))
         if not (dpnp.isfinite(rng).all() and dpnp.isfinite(rng_dtype).all()):
