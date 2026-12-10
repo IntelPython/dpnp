@@ -93,6 +93,9 @@ find_package(
     PATHS ${path_to_cmake_dir}
 )
 
+# nothing links the oneDPL target: this checks that oneDPL is installed,
+# for the <oneapi/dpl/numeric> that gcd.hpp and lcm.hpp take from the
+# compiler's include path
 set(ONEDPL_PAR_BACKEND tbb)
 find_package(oneDPL REQUIRED PATHS ${path_to_cmake_dir})
 
