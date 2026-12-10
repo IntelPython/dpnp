@@ -718,7 +718,8 @@ struct held_args
  * completion means that `py_objs` are no longer in use, not that they have
  * been released.
  *
- * Expects the caller to hold the GIL.
+ * Expects the caller to hold the GIL. If the release could not be deferred,
+ * waits for `depends` and releases what it held before rethrowing.
  */
 template <std::size_t num>
 sycl::event keep_args_alive(sycl::queue &q,
@@ -726,25 +727,41 @@ sycl::event keep_args_alive(sycl::queue &q,
                             const std::vector<sycl::event> &depends = {})
 {
     using held_t = detail::held_args<num>;
+    std::unique_ptr<held_t> held;
 
-    // leaked if anything below throws, as the work in `depends` may still be
-    // using what it holds
-    held_t *held = new held_t{};
+    sycl::event marker_ev;
+    try {
+        held = std::make_unique<held_t>();
 
-    for (std::size_t i = 0; i < num; ++i) {
-        const auto &py_obj_i = py_objs[i];
-        if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
-            held->usm_owners[held->n_usm_owners] =
-                detail::ManagedMemory::extract_shared_ptr(py_obj_i);
-            ++held->n_usm_owners;
+        for (std::size_t i = 0; i < num; ++i) {
+            const auto &py_obj_i = py_objs[i];
+            if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
+                held->usm_owners[held->n_usm_owners] =
+                    detail::ManagedMemory::extract_shared_ptr(py_obj_i);
+                ++held->n_usm_owners;
+            }
+            else {
+                held->objects[held->n_objects] = py_obj_i.inc_ref();
+                ++held->n_objects;
+            }
         }
-        else {
-            held->objects[held->n_objects] = py_obj_i.inc_ref();
-            ++held->n_objects;
+
+        marker_ev = ::dpctl::utils::defer_release(q, depends, &held_t::release,
+                                                  held.get());
+    } catch (...) {
+        // the caller may drop `py_objs` once this throws, so the work using
+        // them must be done first
+        sycl::event::wait(depends);
+        if (held) {
+            held_t::release(held.release());
         }
+        throw;
     }
 
-    return ::dpctl::utils::defer_release(q, depends, &held_t::release, held);
+    // the deferred release owns what is held now
+    held.release();
+
+    return marker_ev;
 }
 
 // add to namespace for convenience
