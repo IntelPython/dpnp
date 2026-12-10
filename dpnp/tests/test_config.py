@@ -11,32 +11,41 @@ def reset_deprecated_values(monkeypatch):
     monkeypatch.setattr(dpnp.config, "_deprecated_values", {})
 
 
+_SETTINGS = [
+    "__DPNP_QUEUE_GPU__",
+    "__DPNP_OUTPUT_NUMPY__",
+    "__DPNP_OUTPUT_DPCTL_DEFAULT_SHARED__",
+    "__DPNP_ORIGIN__",
+    "__DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK__",
+]
+
+
 class TestDeprecatedSettings:
     @pytest.mark.parametrize(
-        "name, env",
+        "name, env, default",
         [
-            ("__DPNP_QUEUE_GPU__", "DPNP_QUEUE_GPU"),
-            ("__DPNP_OUTPUT_NUMPY__", "DPNP_OUTPUT_NUMPY"),
+            ("__DPNP_QUEUE_GPU__", "DPNP_QUEUE_GPU", 0),
+            ("__DPNP_OUTPUT_NUMPY__", "DPNP_OUTPUT_NUMPY", 0),
             (
                 "__DPNP_OUTPUT_DPCTL_DEFAULT_SHARED__",
                 "DPNP_OUTPUT_DPCTL_DEFAULT_SHARED",
+                0,
+            ),
+            ("__DPNP_ORIGIN__", "DPNP_ORIGIN", 0),
+            (
+                "__DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK__",
+                "DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK",
+                1,
             ),
         ],
     )
-    def test_read_warns(self, monkeypatch, name, env):
+    def test_read_warns(self, monkeypatch, name, env, default):
         monkeypatch.delenv(env, raising=False)
         with pytest.warns(DeprecationWarning, match=re.escape(name)):
             value = getattr(dpnp.config, name)
-        assert value == 0
+        assert value == default
 
-    @pytest.mark.parametrize(
-        "name",
-        [
-            "__DPNP_QUEUE_GPU__",
-            "__DPNP_OUTPUT_NUMPY__",
-            "__DPNP_OUTPUT_DPCTL_DEFAULT_SHARED__",
-        ],
-    )
+    @pytest.mark.parametrize("name", _SETTINGS)
     def test_write_warns(self, name):
         with pytest.warns(DeprecationWarning, match=re.escape(name)):
             setattr(dpnp.config, name, 1)
@@ -45,6 +54,13 @@ class TestDeprecatedSettings:
         with pytest.warns(DeprecationWarning, match=re.escape(name)):
             value = getattr(dpnp.config, name)
         assert value == 1
+
+    @pytest.mark.parametrize("name", _SETTINGS)
+    def test_monkeypatch_warns(self, name):
+        # code that still patches the setting warns rather than fails
+        with pytest.warns(DeprecationWarning, match=re.escape(name)):
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(dpnp.config, name, 0)
 
     def test_unknown_name(self):
         with pytest.raises(AttributeError, match="has no attribute"):
