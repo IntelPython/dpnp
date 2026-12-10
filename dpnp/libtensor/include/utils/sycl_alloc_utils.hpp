@@ -201,16 +201,17 @@ sycl::event async_release(sycl::queue &exec_q,
                   "async_release requires at least one object to release");
 
     using held_t = std::tuple<std::decay_t<Ts>...>;
-    auto held = std::make_unique<held_t>(std::forward<Ts>(objs)...);
+    std::unique_ptr<held_t> held;
 
     sycl::event marker_ev;
     try {
+        held = std::make_unique<held_t>(std::forward<Ts>(objs)...);
         marker_ev = ::dpctl::utils::defer_release(
             exec_q, depends, [](void *p) { delete static_cast<held_t *>(p); },
             held.get());
     } catch (...) {
-        // what is held is destroyed on unwinding, so the work using it must be
-        // done first
+        // what is held, or the caller's objects if they could not be held, is
+        // destroyed on unwinding, so the work using it must be done first
         sycl::event::wait(depends);
         throw;
     }
