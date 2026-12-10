@@ -159,9 +159,8 @@ def get_build_dlpack_version():
 
 
 # The deleters can run while an exception is in flight, e.g. when a capsule is
-# released during unwinding, so they keep it and run no profile hooks with it.
+# released during unwinding, so they keep it and run no trace hooks with it.
 @cython.linetrace(False)
-@cython.profile(False)
 cdef void _pycapsule_deleter(object dlt_capsule) noexcept:
     cdef DLManagedTensor *dlm_tensor = NULL
     if cpython.PyCapsule_IsValid(dlt_capsule, "dltensor"):
@@ -171,7 +170,6 @@ cdef void _pycapsule_deleter(object dlt_capsule) noexcept:
 
 
 @cython.linetrace(False)
-@cython.profile(False)
 cdef void _managed_tensor_deleter(
     DLManagedTensor *dlm_tensor
 ) noexcept with gil:
@@ -190,7 +188,6 @@ cdef void _managed_tensor_deleter(
 
 
 @cython.linetrace(False)
-@cython.profile(False)
 cdef void _pycapsule_versioned_deleter(object dlt_capsule) noexcept:
     cdef DLManagedTensorVersioned *dlmv_tensor = NULL
     if cpython.PyCapsule_IsValid(dlt_capsule, "dltensor_versioned"):
@@ -200,7 +197,6 @@ cdef void _pycapsule_versioned_deleter(object dlt_capsule) noexcept:
 
 
 @cython.linetrace(False)
-@cython.profile(False)
 cdef void _managed_tensor_versioned_deleter(
     DLManagedTensorVersioned *dlmv_tensor
 ) noexcept with gil:
