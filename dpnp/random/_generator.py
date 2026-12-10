@@ -3119,7 +3119,14 @@ class Generator:
             _check_constraint(
                 pvals, "pvals", _CONS_BOUNDED_0_1, False, device=True
             )
-            if xp.any(pvals[..., :-1].sum(axis=-1) > 1.0 + 1e-12):
+            # NumPy sums in float64, as the device does where it has it
+            sum_dtype = (
+                numpy.float64
+                if on_host
+                else dpnp.default_float_type(sycl_queue=pvals.sycl_queue)
+            )
+            p_sum = pvals[..., :-1].sum(axis=-1, dtype=sum_dtype)
+            if xp.any(p_sum > 1.0 + 1e-12):
                 if pvals.ndim > 1:
                     raise ValueError("sum(pvals[...,:-1]) > 1.0")
                 if (
