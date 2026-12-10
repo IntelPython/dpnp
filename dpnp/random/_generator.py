@@ -2514,7 +2514,9 @@ class Generator:
 
         self._check_queues(n, p)
         scalar = _is_scalar_path(n, p)
-        # NumPy converts both parameters before checking either
+        # NumPy converts p, then n, before checking either
+        if not dpnp.is_supported_array_type(p):
+            _as_host_float(p)
         n = _as_int64(n)
         _check_constraint(p, "p", _CONS_BOUNDED_0_1, scalar)
         _check_constraint(n, "n", _CONS_NON_NEGATIVE, scalar)
