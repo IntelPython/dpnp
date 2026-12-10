@@ -9,6 +9,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_complex_dtypes,
+    get_float_dtypes,
 )
 from .third_party.cupy.testing import installed, with_requires
 
@@ -173,3 +174,52 @@ class TestInverse:
         x = dpnp.empty(5, dtype=dt)
         with pytest.raises(ValueError):
             getattr(dpnp.scipy.special, func)(x)
+
+
+@with_requires("scipy")
+@pytest.mark.parametrize("dt", get_float_dtypes())
+# a negative step takes the SYCL kernel instead of oneMKL VM
+@pytest.mark.parametrize("step", [1, -1])
+class TestErfinv:
+    def test_near_zero_and_one(self, dt, step):
+        import scipy.special
+
+        eps = numpy.finfo(dt).epsneg
+        a = numpy.array(
+            [2e-7, -2e-7, 1e-6, 1e-4, 1 - eps, 1 - 3 * eps, eps - 1], dtype=dt
+        )
+        ia = dpnp.array(a)[::step]
+
+        result = dpnp.scipy.special.erfinv(ia)
+        expected = scipy.special.erfinv(a)[::step]
+        # relative only: an absolute tolerance would hide the small values
+        assert_allclose(result, expected, rtol=8 * numpy.finfo(dt).resolution)
+
+    def test_small(self, dt, step):
+        import scipy.special
+
+        # below the threshold of the series used near 0
+        a = numpy.array([5e-8, -5e-8, 9e-8, -9e-8], dtype=dt)
+        ia = dpnp.array(a)[::step]
+
+        result = dpnp.scipy.special.erfinv(ia)
+        expected = scipy.special.erfinv(a)[::step]
+        assert_allclose(result, expected, rtol=4 * numpy.finfo(dt).eps)
+
+
+@with_requires("scipy")
+class TestErfcinv:
+    @pytest.mark.parametrize("step", [1, -1])
+    def test_float32_subnormal(self, step):
+        import scipy.special
+
+        # the smallest float32 subnormal and odd multiples of it
+        a = numpy.array([1, 3, 5, 2**20 + 1], dtype=numpy.uint32)
+        a = a.view(numpy.float32)
+        # a negative step takes the SYCL kernel instead of oneMKL VM
+        ia = dpnp.array(a)[::step]
+
+        result = dpnp.scipy.special.erfcinv(ia)
+        expected = scipy.special.erfcinv(a)[::step]
+        tol = 8 * numpy.finfo(numpy.float32).resolution
+        assert_allclose(result, expected, rtol=tol)

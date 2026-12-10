@@ -45,6 +45,15 @@ import dpnp
 from dpnp.dpnp_utils.dpnp_utils_statistics import dpnp_median
 
 
+def _fill_nan(a, val):
+    """Return a copy of inexact array `a` with its NaNs set to `val`."""
+
+    if dpnp.issubdtype(a.dtype, dpnp.complexfloating):
+        # NaN in either part makes the whole element NaN, as in numpy.isnan
+        return dpnp.where(dpnp.isnan(a), val, a)
+    return dpnp.nan_to_num(a, nan=val, posinf=dpnp.inf, neginf=-dpnp.inf)
+
+
 def _replace_nan_no_mask(a, val):
     """
     Replace NaNs in array `a` with `val`.
@@ -78,12 +87,11 @@ def _replace_nan_no_mask(a, val):
 
     repeated = [st == 0 and sh > 1 for sh, st in zip(a.shape, a.strides)]
     if not any(repeated):
-        return dpnp.nan_to_num(a, nan=val, posinf=dpnp.inf, neginf=-dpnp.inf)
+        return _fill_nan(a, val)
 
     # a zero-stride axis repeats the same elements, keep one of them
     base = a[tuple(slice(0, 1) if r else slice(None) for r in repeated)]
-    res = dpnp.nan_to_num(base, nan=val, posinf=dpnp.inf, neginf=-dpnp.inf)
-    return dpnp.broadcast_to(res, a.shape)
+    return dpnp.broadcast_to(_fill_nan(base, val), a.shape)
 
 
 def _replace_nan(a, val):
