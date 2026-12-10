@@ -333,10 +333,14 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
                 "this cumsum requires integer type, got src_typeid=" +
                 std::to_string(src_typeid));
         }
-        std::size_t total = fn(exec_q, src_size, src_data, cumsum_data,
-                               host_task_events, depends);
+        std::size_t total;
+
         {
             py::gil_scoped_release release;
+
+            total = fn(exec_q, src_size, src_data, cumsum_data,
+                       host_task_events, depends);
+
             sycl::event::wait(host_task_events);
         }
         return total;
@@ -389,12 +393,14 @@ std::size_t py_cumsum_1d(const dpnp::tensor::usm_ndarray &src,
     dependent_events.insert(dependent_events.end(), depends.begin(),
                             depends.end());
 
-    std::size_t total =
-        strided_fn(exec_q, src_size, src_data, nd, shape_strides, cumsum_data,
-                   host_task_events, dependent_events);
+    std::size_t total;
 
     {
         py::gil_scoped_release release;
+
+        total = strided_fn(exec_q, src_size, src_data, nd, shape_strides,
+                           cumsum_data, host_task_events, dependent_events);
+
         sycl::event::wait(host_task_events);
 
         // ensure USM deleter is called with GIL released

@@ -185,8 +185,16 @@ std::pair<sycl::event, sycl::event>
         return {sycl::event(), sycl::event()};
     }
 
-    sycl::event comp_ev = fn(exec_q, n_iters, n_values, kth, src.get_data(),
-                             dst.get_data(), depends);
+    sycl::event comp_ev;
+    try {
+        comp_ev = fn(exec_q, n_iters, n_values, kth, src.get_data(),
+                     dst.get_data(), depends);
+    } catch (...) {
+        // kernels submitted before the throw may still use `src` and `dst`
+        py::gil_scoped_release release;
+        exec_q.wait();
+        throw;
+    }
     sycl::event ht_ev =
         dpnp::utils::keep_args_alive(exec_q, {src, dst}, {comp_ev});
 
