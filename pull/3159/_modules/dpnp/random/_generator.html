@@ -1304,6 +1304,21 @@
     <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_host_or_nan</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    `fn` of the host parameter `value`, computed in float64, which a kernel</span>
+<span class="sd">    takes instead of computing it in its own precision, or NaN for a</span>
+<span class="sd">    parameter on the device, from which the kernel computes it.</span>
+
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span>
+    <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">fn</span><span class="p">(</span><span class="n">_as_host_float</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">res</span> <span class="k">if</span> <span class="n">res</span><span class="o">.</span><span class="n">ndim</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_arrays</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    `params` as arrays of `dtype` to check, with the module to check them</span>
@@ -1531,9 +1546,9 @@
 <span class="sd">    In single precision, the parameters are rounded to ``float32``, so one</span>
 <span class="sd">    above its range is inf, and one below its smallest normal value can be</span>
 <span class="sd">    0. The samples can then be NaN, inf or 0 where NumPy's are finite. The</span>
-<span class="sd">    positive host parameters of ``beta``, ``f`` and ``wald`` are raised to</span>
-<span class="sd">    the smallest normal value instead, and the `df` of ``standard_t`` to</span>
-<span class="sd">    twice it.</span>
+<span class="sd">    positive host parameters of ``beta``, ``f``, ``noncentral_f`` and</span>
+<span class="sd">    ``wald`` are raised to the smallest normal value instead, and the `df`</span>
+<span class="sd">    of ``standard_t`` to twice it.</span>
 
 <span class="sd">    """</span>
 
@@ -2346,7 +2361,9 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
 <span class="sd">        precision, positive `mean` and `scale` on the host below the smallest</span>
-<span class="sd">        normal ``float32`` value are raised to it.</span>
+<span class="sd">        normal ``float32`` value are raised to it. Unlike NumPy, a `mean`</span>
+<span class="sd">        close to the largest value of `dtype` gives inf only for samples</span>
+<span class="sd">        above that value, where NumPy's intermediates overflow.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -3000,7 +3017,9 @@
 
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
-<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature.</span>
+<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
+<span class="sd">        the samples are inside [`left`, `right`] also where NumPy's products</span>
+<span class="sd">        with ``right - left`` overflow or underflow.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -3079,8 +3098,8 @@
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
-<span class="sd">        the samples are in [-pi, pi] also for `kappa` above ``1e6`` and `mu`</span>
-<span class="sd">        outside [-3 pi, 3 pi].</span>
+<span class="sd">        the samples are in [-pi, pi] also for `kappa` above ``1e6`` and a</span>
+<span class="sd">        finite `mu` outside [-3 pi, 3 pi].</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -3531,9 +3550,18 @@
 
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
-<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature.</span>
+<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
+<span class="sd">        precision, positive `dfnum` and `dfden` on the host below the</span>
+<span class="sd">        smallest normal ``float32`` value are raised to it.</span>
 
 <span class="sd">        """</span>
+        <span class="n">kernel_params</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="s2">"noncentral_f"</span><span class="p">)</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
+            <span class="n">kernel_params</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">dfnum</span><span class="p">),</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">dfden</span><span class="p">),</span>
+                <span class="n">nonc</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
             <span class="n">ri</span><span class="o">.</span><span class="n">_noncentral_f</span><span class="p">,</span>
             <span class="s2">"noncentral_f"</span><span class="p">,</span>
@@ -3543,6 +3571,7 @@
             <span class="p">(</span><span class="n">dfnum</span><span class="p">,</span> <span class="s2">"dfnum"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
             <span class="p">(</span><span class="n">dfden</span><span class="p">,</span> <span class="s2">"dfden"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
             <span class="p">(</span><span class="n">nonc</span><span class="p">,</span> <span class="s2">"nonc"</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">),</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="n">kernel_params</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -3586,7 +3615,9 @@
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
 <span class="sd">        precision, positive `a` and `b` on the host below the smallest normal</span>
 <span class="sd">        ``float32`` value are raised to it, so when both are, 0 and 1 are</span>
-<span class="sd">        equally likely.</span>
+<span class="sd">        equally likely. Unlike NumPy, `a` and `b` close to the largest value</span>
+<span class="sd">        of `dtype` give samples near ``a / (a + b)``, where NumPy's sum of the</span>
+<span class="sd">        gamma draws overflows.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -3703,12 +3734,18 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
         <span class="n">scalar</span> <span class="o">=</span> <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
-        <span class="c1"># NumPy converts both parameters before checking either</span>
+        <span class="c1"># NumPy converts p, then n, before checking either</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">v</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="n">_as_int64</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
         <span class="n">_check_constraint</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="n">_CONS_BOUNDED_0_1</span><span class="p">,</span> <span class="n">scalar</span><span class="p">)</span>
         <span class="n">_check_constraint</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">,</span> <span class="n">scalar</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
-            <span class="n">ri</span><span class="o">.</span><span class="n">_binomial</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">param_types</span><span class="o">=</span><span class="p">(</span><span class="n">_int64</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_binomial</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">q</span><span class="p">),</span>
+            <span class="n">param_types</span><span class="o">=</span><span class="p">(</span><span class="n">_int64</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -3765,7 +3802,11 @@
                     <span class="s2">"Generator.negative_binomial Notes"</span>
                 <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
-            <span class="n">ri</span><span class="o">.</span><span class="n">_negative_binomial</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_negative_binomial</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">v</span><span class="p">)),</span>
         <span class="p">)</span></div>
 
 
@@ -3857,7 +3898,12 @@
             <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">p</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
-            <span class="n">ri</span><span class="o">.</span><span class="n">_logseries</span><span class="p">,</span> <span class="p">(</span><span class="n">p</span><span class="p">,),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_LT_1</span><span class="p">,)</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_logseries</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">p</span><span class="p">,),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="o">-</span><span class="n">v</span><span class="p">))),</span>
+            <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_LT_1</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -3920,7 +3966,7 @@
 <span class="sd">        nbad : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
 <span class="sd">            The number of bad items, non-negative.</span>
 <span class="sd">        nsample : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
-<span class="sd">            The number of items drawn, at least 1 and at most</span>
+<span class="sd">            The number of items drawn, non-negative and at most</span>
 <span class="sd">            ``ngood + nbad``.</span>
 <span class="sd">        size : {None, int, tuple of ints}, optional</span>
 <span class="sd">            Output shape. With ``None``, the broadcast shape of `ngood`, `nbad`</span>

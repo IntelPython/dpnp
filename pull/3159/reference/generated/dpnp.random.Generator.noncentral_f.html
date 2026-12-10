@@ -1163,7 +1163,9 @@ parameters, or <code class="docutils literal notranslate"><span class="pre">&quo
 </dd>
 </dl>
 <p class="rubric">Limitations</p>
-<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature.</p>
+<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature. In single
+precision, positive <cite>dfnum</cite> and <cite>dfden</cite> on the host below the
+smallest normal <code class="docutils literal notranslate"><span class="pre">float32</span></code> value are raised to it.</p>
 </dd></dl>
 
 </section>

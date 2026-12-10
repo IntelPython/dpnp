@@ -1187,7 +1187,6 @@ and some samples are only multiples of a power of two: the ones above
 <li><p><code class="docutils literal notranslate"><span class="pre">zipf</span></code> follows the Zipf distribution truncated to the largest <code class="docutils literal notranslate"><span class="pre">int64</span></code>.
 NumPy's rejection test rounds to accepting every sample above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>,
 which makes its tail too heavy for <code class="docutils literal notranslate"><span class="pre">a</span></code> close to 1.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">ngood</span></code> and <code class="docutils literal notranslate"><span class="pre">nbad</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>.</p></li>
 <li><p>Generators and bit generators cannot be pickled or deep-copied, and the
 bit generators have no <code class="docutils literal notranslate"><span class="pre">advance</span></code> or <code class="docutils literal notranslate"><span class="pre">jumped</span></code> method.</p></li>
 </ul>
