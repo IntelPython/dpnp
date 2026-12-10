@@ -205,11 +205,10 @@ std::pair<sycl::event, sycl::event>
         comp_ev = fn(exec_q, n_iters, n_values, ignore_nan, src.get_data(),
                      dst.get_data(), all_nan_p, median_deps);
     } catch (...) {
-        // the fill must not outlive the flag Python frees on the exception
-        if (all_nan_p != nullptr) {
-            py::gil_scoped_release release;
-            median_deps.back().wait();
-        }
+        // the fill and kernels submitted before the throw may still use the
+        // arrays
+        py::gil_scoped_release release;
+        exec_q.wait();
         throw;
     }
     sycl::event ht_ev =

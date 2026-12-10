@@ -1331,7 +1331,8 @@ inline constexpr std::size_t filter_cap_divisor = 16;
 
 /*! @brief When destroyed by a thrown exception, hands the temporaries
  * `owners` to a host task freeing them after the event `ev` refers to, or, if
- * that submission throws too, waits for the event before they are freed */
+ * that submission throws too, waits for the event before they are freed; the
+ * caller keeps the input and output alive */
 template <typename... OwnerTs>
 class free_after_on_throw
 {
