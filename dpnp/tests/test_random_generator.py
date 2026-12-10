@@ -1628,6 +1628,18 @@ class TestDiscreteMethods:
         res = dpnp.asnumpy(rng.zipf(1.0001, size=1000))
         assert (res > 0).all()
 
+    def test_geometric_search_stalls_float32(self, monkeypatch):
+        # the first word gives the largest float32 uniform, which the sum of
+        # the search never reached in float32, so the loop never ended
+        monkeypatch.setattr(
+            Generator,
+            "_discrete_float_type",
+            lambda self: numpy.dtype(numpy.float32),
+        )
+        bitgen = Philox4x3210(key=0, counter=38471471)
+        res = int(Generator(bitgen).geometric(0.4, size=1)[0])
+        assert 25 <= res <= 45
+
     @pytest.mark.parametrize(
         "name, param",
         [
