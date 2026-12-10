@@ -1085,6 +1085,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcx.html">dpnp.scipy.special.erfcx</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfinv.html">dpnp.scipy.special.erfinv</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcinv.html">dpnp.scipy.special.erfcinv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.ndtri.html">dpnp.scipy.special.ndtri</a></li>
 </ul>
 </li>
 </ul>
@@ -1194,6 +1195,7 @@
 
 <span class="c1"># pylint: disable=no-name-in-module</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_usm_allocations</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_utils.dpnp_utils_statistics</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_minmax_scalars</span>
 
 <span class="c1"># range is a keyword argument to many functions, so save the builtin so they can</span>
 <span class="c1"># use it.</span>
@@ -1272,7 +1274,7 @@
         <span class="n">first_edge</span><span class="p">,</span> <span class="n">last_edge</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span>
 
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">first_edge</span><span class="p">,</span> <span class="n">last_edge</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">a</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+        <span class="n">first_edge</span><span class="p">,</span> <span class="n">last_edge</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">minmax</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_is_finite</span><span class="p">(</span><span class="n">first_edge</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_finite</span><span class="p">(</span><span class="n">last_edge</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"autodetected range of [</span><span class="si">{</span><span class="n">first_edge</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">last_edge</span><span class="si">}</span><span class="s2">] "</span>
@@ -1395,13 +1397,12 @@
 <span class="p">):</span>
     <span class="n">queue</span> <span class="o">=</span> <span class="n">x_casted</span><span class="o">.</span><span class="n">sycl_queue</span>
 
-    <span class="n">max_v</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">x_casted</span><span class="p">)</span>
-    <span class="n">min_v</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">x_casted</span><span class="p">)</span>
+    <span class="n">min_v</span><span class="p">,</span> <span class="n">max_v</span> <span class="o">=</span> <span class="n">get_minmax_scalars</span><span class="p">(</span><span class="n">x_casted</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">min_v</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"x argument must have no negative arguments"</span><span class="p">)</span>
 
-    <span class="n">size</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">max_v</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">minlength</span><span class="p">)</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_v</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">minlength</span><span class="p">)</span>
 
     <span class="c1"># bincount implementation uses atomics, but atomics doesn't work with</span>
     <span class="c1"># host usm memory</span>
@@ -1424,8 +1425,8 @@
 
     <span class="n">mem_ev</span><span class="p">,</span> <span class="n">bc_ev</span> <span class="o">=</span> <span class="n">statistics_ext</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span>
         <span class="n">x_usm</span><span class="p">,</span>
-        <span class="n">min_v</span><span class="o">.</span><span class="n">item</span><span class="p">(),</span>
-        <span class="n">max_v</span><span class="o">.</span><span class="n">item</span><span class="p">(),</span>
+        <span class="n">min_v</span><span class="p">,</span>
+        <span class="n">max_v</span><span class="p">,</span>
         <span class="n">weights_usm</span><span class="p">,</span>
         <span class="n">n_usm</span><span class="p">,</span>
         <span class="n">depends</span><span class="o">=</span><span class="n">_manager</span><span class="o">.</span><span class="n">submitted_events</span><span class="p">,</span>
