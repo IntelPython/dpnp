@@ -1942,6 +1942,16 @@ class TestChecks:
             getattr(default_rng(0), name)(*args)
 
     @pytest.mark.parametrize(
+        "args", [(2**63, 1j), ([2**63], [1j]), (1.5j, 1j), (-1, 2.0)]
+    )
+    def test_binomial_conversion_order(self, args):
+        # NumPy converts p before n, and checks them after both
+        _assert_same_error(
+            lambda: numpy.random.default_rng(0).binomial(*args),
+            lambda: default_rng(0).binomial(*args),
+        )
+
+    @pytest.mark.parametrize(
         "name, args",
         [
             ("normal", (None, [1.0, 2.0])),
