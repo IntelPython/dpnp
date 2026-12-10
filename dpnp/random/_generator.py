@@ -3488,6 +3488,7 @@ class Generator:
                     p.dtype, numpy.floating
                 ):
                     atol = max(atol, numpy.sqrt(numpy.finfo(p.dtype).eps))
+                _check_host_cast(p)
                 p_host = numpy.asarray(p, dtype=numpy.float64)
                 p_dev = p_host
             if p_dev.ndim != 1:
