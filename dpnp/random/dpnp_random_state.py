@@ -60,6 +60,7 @@ from ._generator import (
     _as_int64,
     _check_arrays,
     _check_constraint,
+    _host_or_nan,
     _int64,
     _is_array,
     _is_scalar_path,
@@ -782,7 +783,11 @@ class RandomState:
         _check_constraint(n, "n", _CONS_POSITIVE, scalar, device=True)
         _check_constraint(p, "p", _CONS_BOUNDED_0_1, scalar, device=True)
         return self._generator._discrete_sample(
-            ri._negative_binomial, (n, p), size, usm_type
+            ri._negative_binomial,
+            (n, p),
+            size,
+            usm_type,
+            kernel_params=(n, p, _host_or_nan(p, lambda v: 1 - v)),
         )
 
     def noncentral_chisquare(
