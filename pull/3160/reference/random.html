@@ -1196,9 +1196,12 @@ and some samples are only multiples of a power of two: the ones above
 <li><p><code class="docutils literal notranslate"><span class="pre">zipf</span></code> follows the Zipf distribution truncated to the largest <code class="docutils literal notranslate"><span class="pre">int64</span></code>.
 NumPy's rejection test rounds to accepting every sample above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>,
 which makes its tail too heavy for <code class="docutils literal notranslate"><span class="pre">a</span></code> close to 1.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">ngood</span></code> and <code class="docutils literal notranslate"><span class="pre">nbad</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">multivariate_hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">sum(colors)</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>
+<li><p><code class="docutils literal notranslate"><span class="pre">multivariate_hypergeometric</span></code> requires <code class="docutils literal notranslate"><span class="pre">sum(colors)</span></code> below <code class="docutils literal notranslate"><span class="pre">10**9</span></code>
 for the <code class="docutils literal notranslate"><span class="pre">&quot;count&quot;</span></code> method too.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dirichlet</span></code> draws from the logarithms of gamma variates where NumPy
+breaks a stick, for <code class="docutils literal notranslate"><span class="pre">alpha</span></code> all below 0.1, so that small components are
+0 only where they underflow, while NumPy's stick rounds many more of its
+later components to 0.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choice</span></code> always returns a sample without replacement in random order,
 so its <code class="docutils literal notranslate"><span class="pre">shuffle</span></code> parameter has no effect.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">p</span></code> of <code class="docutils literal notranslate"><span class="pre">choice</span></code> and <code class="docutils literal notranslate"><span class="pre">pvals</span></code> of <code class="docutils literal notranslate"><span class="pre">multinomial</span></code> are only checked when
