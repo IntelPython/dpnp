@@ -1465,6 +1465,28 @@ class TestNanToNum:
         expected = numpy.nan_to_num(a)
         assert_allclose(result, expected)
 
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {},
+            {"nan": -7.0, "posinf": 3.0, "neginf": -3.0},
+            {"nan": list(range(16))},
+        ],
+        ids=["default", "scalars", "array"],
+    )
+    def test_complex_parts(self, dtype, kwargs):
+        # the real and imaginary parts are replaced separately
+        vals = [numpy.nan, numpy.inf, -numpy.inf, 1.5]
+        a = numpy.array(
+            [complex(r, i) for r in vals for i in vals], dtype=dtype
+        )
+        ia = dpnp.array(a)
+
+        result = dpnp.nan_to_num(ia, **kwargs)
+        expected = numpy.nan_to_num(a, **kwargs)
+        assert_equal(result, expected)
+
     def test_boolean_array(self):
         a = numpy.array([True, False, numpy.nan], dtype=bool)
         ia = dpnp.array(a)

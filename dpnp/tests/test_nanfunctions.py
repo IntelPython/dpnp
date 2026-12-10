@@ -133,6 +133,23 @@ class TestNanCumSumProd:
         expected = getattr(numpy, func)(a, axis=axis)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("shape", [(3, 4), (1, 4)])
+    def test_complex_nan(self, func, shape, axis, dtype):
+        # NaN in either part makes the whole element NaN
+        nan = numpy.nan
+        a = generate_random_numpy_array(shape, dtype=dtype, low=1)
+        a.flat[:3] = [complex(nan, 2), complex(3, nan), complex(nan, nan)]
+        ia = dpnp.array(a)
+
+        # shape (1, 4) is broadcast with a zero stride
+        a = numpy.broadcast_to(a, (3, 4))
+        ia = dpnp.broadcast_to(ia, (3, 4))
+        result = getattr(dpnp, func)(ia, axis=axis)
+        expected = getattr(numpy, func)(a, axis=axis)
+        assert_dtype_allclose(result, expected)
+
     @pytest.mark.parametrize("axis", [None, 0, 1])
     def test_empty(self, func, axis):
         a = numpy.zeros((0, 3))
@@ -747,6 +764,23 @@ class TestNanProdSum:
 
         a = numpy.broadcast_to(a, (2, 3, 4))
         ia = dpnp.broadcast_to(ia, (2, 3, 4))
+        result = getattr(dpnp, func)(ia, axis=axis)
+        expected = getattr(numpy, func)(a, axis=axis)
+        assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("shape", [(3, 4), (1, 4)])
+    def test_complex_nan(self, func, shape, axis, dtype):
+        # NaN in either part makes the whole element NaN
+        nan = numpy.nan
+        a = generate_random_numpy_array(shape, dtype=dtype, low=1)
+        a.flat[:3] = [complex(nan, 2), complex(3, nan), complex(nan, nan)]
+        ia = dpnp.array(a)
+
+        # shape (1, 4) is broadcast with a zero stride
+        a = numpy.broadcast_to(a, (3, 4))
+        ia = dpnp.broadcast_to(ia, (3, 4))
         result = getattr(dpnp, func)(ia, axis=axis)
         expected = getattr(numpy, func)(a, axis=axis)
         assert_dtype_allclose(result, expected)

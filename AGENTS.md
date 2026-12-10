@@ -46,14 +46,17 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | Check | Workflow | Required on master |
 | --- | --- | --- |
 | pre-commit (`Check`) | `.github/workflows/pre-commit.yml` | yes |
-| conda packages and wheels built and tested, Linux and Windows (`Test <Platform> Python <version>`, `Test <Platform> Wheels Python <version>`): a pull request runs the oldest and newest regular Python and the newest free-threaded one, a push to `master` or a tag every version in `conda-recipe/conda_build_config.yaml` (conda) and in the Python classifiers of `pyproject.toml` (wheels); see `ci/README.md` | `intel-ci.yml` | yes |
-| Internal Jenkins (`jenkins-test-dpnp-3.13-linux-dev`, `...-3.14-...`) | external | yes |
-| Array API conformance of `dpnp`, not yet `dpnp.tensor` (array-api-tests; never fails, results posted as a PR comment on non-fork PRs) | `intel-ci.yml` | no |
+| conda packages and wheels built and tested, Linux and Windows (`Test <Platform> Python <version>`, `Test <Platform> Wheels Python <version>`): a pull request and a merge queue group run the oldest and newest regular Python and the newest free-threaded one, a push to `master` or a tag every version in `conda-recipe/conda_build_config.yaml` (conda) and in the Python classifiers of `pyproject.toml` (wheels); see `ci/README.md` | `intel-ci.yml` | conda packages of the oldest and newest regular Python only: `Test Linux Python 3.11`, `Test Linux Python 3.15`, `Test Windows Python 3.11`, `Test Windows Python 3.15` |
+| Array API conformance of `dpnp`, not yet `dpnp.tensor` (`Array API conformity`; array-api-tests, never fails, results posted as a PR comment on non-fork PRs) | `intel-ci.yml` | yes |
+| zizmor (`Scan GitHub Actions workflows`) | `zizmor.yml` | yes |
+| Internal Jenkins (`jenkins-test-dpnp-3.13-linux-dev`, `...-3.14-...`) | external | no |
 | pybind11 examples | `intel-ci.yml` | no |
 | oneMath build, open-source LLVM SYCL build | `check-onemath.yaml`, `os-llvm-sycl-build.yml` | no |
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
-| Coverage (Coveralls), zizmor | `generate_coverage.yaml`, `zizmor.yml` | no |
+| Coverage (Coveralls) | `generate_coverage.yaml` | no |
 | Agent guidance check, dokimi (`repo scan` of the agent instruction files, every `AGENTS.md` today, and of the docs the manifest lists to scan as well: fails on a failed claim, a backticked name that no tracked file has included, lists the unresolved ones in the job summary) | `agent-guidance.yml`, manifest `.github/dokimi/repo.yaml`, settings `.dokimi/scan.toml` | no |
+
+Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit. The required check names carry Python versions, so a pull request that changes the oldest or newest declared Python needs the ruleset's required checks changed with it, or the queue waits for checks that never report.
 
 GitHub-hosted runners have no GPU, so tests there run on a CPU device: a green run says nothing about GPUs or devices without fp64.
 
