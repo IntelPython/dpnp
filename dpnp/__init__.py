@@ -29,8 +29,6 @@
 import os
 import sys
 
-mypath = os.path.dirname(os.path.realpath(__file__))
-
 # workaround against hanging in OneMKL calls and in DPCTL
 os.environ.setdefault("SYCL_QUEUE_THREAD_POOL_SIZE", "6")
 
@@ -39,16 +37,13 @@ import dpctl
 dpctlpath = os.path.dirname(dpctl.__file__)
 
 # For Windows OS with Python >= 3.7, it is required to explicitly define a path
-# where to search for the DLLs of DPNP and of the DPCTL Sycl interface,
-# otherwise DPNP import will be failing. This is because the libraries
-# are not installed under any of default paths where Python is searching.
+# where to search for the DLL of the DPCTL Sycl interface, otherwise DPNP
+# import will be failing. This is because the library is not installed under
+# any of default paths where Python is searching.
 
 if sys.platform == "win32":  # pragma: no cover
-    os.add_dll_directory(mypath)
     os.add_dll_directory(dpctlpath)
-    os.environ["PATH"] = os.pathsep.join(
-        [os.getenv("PATH", ""), mypath, dpctlpath]
-    )
+    os.environ["PATH"] = os.pathsep.join([os.getenv("PATH", ""), dpctlpath])
     # For virtual environments on Windows, add folder with DPC++ libraries
     # to the DLL search path
     if sys.base_exec_prefix != sys.exec_prefix and os.path.isfile(
