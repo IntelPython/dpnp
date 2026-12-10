@@ -274,16 +274,6 @@ foreach(python_module_name ${_py_trgts})
         INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
         LARGE_RANGES
     )
-endforeach()
-foreach(
-    python_module_name
-    _tensor_impl
-    _tensor_accumulation_impl
-    _tensor_elementwise_impl
-    _tensor_reductions_impl
-    _tensor_sorting_impl
-    _tensor_linalg_impl
-)
     target_link_libraries(${python_module_name} PRIVATE ${_static_lib_trgt})
 endforeach()
 
