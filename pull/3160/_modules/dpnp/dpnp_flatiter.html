@@ -1075,6 +1075,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcx.html">dpnp.scipy.special.erfcx</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfinv.html">dpnp.scipy.special.erfinv</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcinv.html">dpnp.scipy.special.erfcinv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.ndtri.html">dpnp.scipy.special.ndtri</a></li>
 </ul>
 </li>
 </ul>
@@ -1163,6 +1164,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">dpnp.tensor</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dpt</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">dpnp_array</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_utils.dpnp_utils_statistics</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_minmax_scalars</span>
 
 
 <div class="viewcode-block" id="flatiter">
@@ -1272,7 +1274,11 @@
 
         <span class="c1"># fancy int indices wrap instead of raising, so bounds-check</span>
         <span class="n">size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>
-        <span class="n">hi</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">get_minmax_scalars</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">hi</span> <span class="o">&gt;=</span> <span class="n">size</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"index </span><span class="si">{</span><span class="n">hi</span><span class="si">}</span><span class="s2"> is out of bounds for size </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">size</span><span class="p">:</span>
