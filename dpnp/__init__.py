@@ -35,17 +35,18 @@ os.environ.setdefault("SYCL_QUEUE_THREAD_POOL_SIZE", "6")
 import dpctl
 
 # For Windows OS with Python >= 3.7, it is required to explicitly define a path
-# where to search for the DLLs of DPNP and of the DPCTL Sycl interface,
-# otherwise DPNP import will be failing. This is because the libraries
-# are not installed under any of default paths where Python is searching.
+# where to search for the DLL of the DPCTL Sycl interface, otherwise DPNP
+# import will be failing. This is because the library is not installed under
+# any of default paths where Python is searching.
 
 if sys.platform == "win32":  # pragma: no cover
     # __path__, not __file__: an editable install keeps the Python files in
     # the source tree and the DLLs in site-packages, and __path__ lists both
-    dll_dirs = [*__path__, *dpctl.__path__]
-    for dll_dir in dll_dirs:
+    for dll_dir in dpctl.__path__:
         os.add_dll_directory(dll_dir)
-    os.environ["PATH"] = os.pathsep.join([os.getenv("PATH", ""), *dll_dirs])
+    os.environ["PATH"] = os.pathsep.join(
+        [os.getenv("PATH", ""), *dpctl.__path__]
+    )
     # For virtual environments on Windows, add folder with DPC++ libraries
     # to the DLL search path
     if sys.base_exec_prefix != sys.exec_prefix and os.path.isfile(
