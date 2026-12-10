@@ -483,6 +483,17 @@ class TestDistributions:
     def test_bad_usm_type(self, usm_type):
         assert_raises(ValueError, RandomState().normal, usm_type=usm_type)
 
+    @pytest.mark.parametrize("usm_type", list_of_usm_types)
+    def test_multivariate_default_usm_type(self, usm_type):
+        # the device parameters give the USM type, also where they are
+        # converted on the host before Generator sees them
+        rs = RandomState(0)
+        alpha = dpnp.ones(3, usm_type=usm_type)
+        assert rs.dirichlet(alpha).usm_type == usm_type
+        n = dpnp.asarray(10, usm_type=usm_type)
+        assert rs.multinomial(n, [0.5, 0.5]).usm_type == usm_type
+        assert rs.multinomial(n, []).usm_type == usm_type
+
     @pytest.mark.parametrize("name, params, is_float", distributions)
     def test_moments(self, name, params, is_float):
         # the sample means agree with the ones of NumPy within six standard
