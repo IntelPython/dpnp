@@ -17,7 +17,7 @@ import dpnp.tensor as dpt
 from dpnp.exceptions import ExecutionPlacementError
 from dpnp.random import RandomState
 
-from .helper import get_all_dtypes, get_float_dtypes
+from .helper import get_all_dtypes, get_float_dtypes, has_support_aspect64
 from .test_random_generator import (
     _assert_same_error,
     _held_by_another_thread,
@@ -882,6 +882,18 @@ class TestLegacy:
             dpnp.full(2, 3e38, dtype=dpnp.float32) * 2,
             dtype=dpnp.float32,
         )
+
+    @pytest.mark.skipif(not has_support_aspect64(), reason="no fp64")
+    @pytest.mark.parametrize("on_device", [False, True])
+    def test_uniform_range_float32_bounds(self, on_device):
+        # the range of float32 bounds is finite in float64, as in NumPy
+        low = numpy.full(3, -3e38, dtype=numpy.float32)
+        high = numpy.full(3, 3e38, dtype=numpy.float32)
+        if on_device:
+            low, high = dpnp.asarray(low), dpnp.asarray(high)
+        res = RandomState(0).uniform(low, high)
+        assert res.dtype == dpnp.float64
+        assert dpnp.isfinite(res).all()
 
     def test_negative_binomial_accepted(self):
         # NumPy's legacy checks allow p == 0 and a NaN n
