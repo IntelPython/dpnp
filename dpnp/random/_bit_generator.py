@@ -640,10 +640,17 @@ class PCG64DXSM(BitGenerator):
 
     @state.setter
     def state(self, value):
+        # the state of a subclass carries its own name, as in NumPy, whose
+        # setter takes only its own
+        if not isinstance(value, dict):
+            raise TypeError("state must be a dict")
+        name = self.__class__.__name__
+        if value.get("bit_generator", "") != name:
+            raise ValueError(f"state must be for a {name} RNG")
         # NumPy's setter raises NumPy's errors, whose text depends on the
         # platform and on the Python and Cython versions
         ref = numpy.random.PCG64DXSM(0)
-        ref.state = value
+        ref.state = dict(value, bit_generator="PCG64DXSM")
         value = ref.state
         state = value["state"]
         # NumPy takes any nonzero has_uint32 as true

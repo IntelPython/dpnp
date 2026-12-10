@@ -596,6 +596,23 @@ class TestPCG64DXSM:
         # a failed setter leaves the state as it was
         assert bg.state == PCG64DXSM(42).state
 
+    def test_subclass_state(self):
+        # NumPy's setter takes only the name PCG64DXSM
+        def _subclass(base):
+            return type("MyPCG", (base,), {})
+
+        bg = _subclass(PCG64DXSM)(9)
+        ref = _subclass(numpy.random.PCG64DXSM)(9)
+        assert bg.state == ref.state
+        assert bg.jumped(2).state == ref.jumped(2).state
+        bg.state = bg.state
+        assert bg.state == ref.state
+        for state in (1, PCG64DXSM(9).state):
+            _assert_same_error(
+                lambda: setattr(ref, "state", state),
+                lambda: setattr(bg, "state", state),
+            )
+
     def test_state_has_uint32(self):
         # NumPy takes any nonzero has_uint32 as true
         ref = numpy.random.PCG64DXSM(43)
