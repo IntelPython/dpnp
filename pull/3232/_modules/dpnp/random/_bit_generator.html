@@ -1739,7 +1739,7 @@
 <span class="sd">    a call producing ``n`` values draws as many values as its rejection</span>
 <span class="sd">    samplers need from its own stream, the ``w``-th of which starts</span>
 <span class="sd">    ``w * 2**64`` steps ahead, and the call advances the state by</span>
-<span class="sd">    ``ceil(n / 8) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.</span>
+<span class="sd">    ``ceil(n / 32) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.</span>
 <span class="sd">    The streams of :meth:`jumped` do not reach these. The values therefore</span>
 <span class="sd">    depend on the output size, and are not the same as NumPy's. For a given</span>
 <span class="sd">    state, output size and data type, the raw bits and the uniform floats</span>
@@ -1791,10 +1791,17 @@
 
     <span class="nd">@state</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="c1"># the state of a subclass carries its own name, as in NumPy, whose</span>
+        <span class="c1"># setter takes only its own</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"state must be a dict"</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bit_generator"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="n">name</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"state must be for a </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> RNG"</span><span class="p">)</span>
         <span class="c1"># NumPy's setter raises NumPy's errors, whose text depends on the</span>
         <span class="c1"># platform and on the Python and Cython versions</span>
         <span class="n">ref</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">PCG64DXSM</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">ref</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="n">ref</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">bit_generator</span><span class="o">=</span><span class="s2">"PCG64DXSM"</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">state</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span>
         <span class="c1"># NumPy takes any nonzero has_uint32 as true</span>
