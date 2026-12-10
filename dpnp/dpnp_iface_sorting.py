@@ -173,7 +173,8 @@ def _wrap_partition_argpartition(a, kth, axis, kind, order, return_indices):
         ht_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=usm_a, dst=usm_tmp, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_ev, copy_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(copy_ev)
         usm_a = usm_tmp
         dep_evs = [copy_ev]
 
@@ -194,7 +195,8 @@ def _wrap_partition_argpartition(a, kth, axis, kind, order, return_indices):
     ht_ev, part_ev = partition_fn(
         usm_a, kth[0], usm_res, sycl_queue=exec_q, depends=dep_evs
     )
-    _manager.add_event_pair(ht_ev, part_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(part_ev)
 
     if axis != nd - 1:
         inv_perm = sorted(range(nd), key=lambda d: perm[d])

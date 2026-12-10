@@ -222,7 +222,8 @@ def tensordot(x1, x2, axes=2):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
 
         return out
 
@@ -233,7 +234,8 @@ def tensordot(x1, x2, axes=2):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr2, dst=buf2, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         out = dpt.empty(
             res_shape,
             dtype=res_dt,
@@ -252,7 +254,8 @@ def tensordot(x1, x2, axes=2):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
 
         return out
 
@@ -262,7 +265,8 @@ def tensordot(x1, x2, axes=2):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr1, dst=buf1, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         out = dpt.empty(
             res_shape,
             dtype=res_dt,
@@ -281,7 +285,8 @@ def tensordot(x1, x2, axes=2):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
 
         return out
 
@@ -290,12 +295,14 @@ def tensordot(x1, x2, axes=2):
     ht_copy1_ev, copy1_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=arr1, dst=buf1, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy1_ev, copy1_ev)
+    _manager.add_cleanup_event(ht_copy1_ev)
+    _manager.add_event(copy1_ev)
     buf2 = _empty_like_orderK(arr2, buf2_dt)
     ht_copy2_ev, copy2_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=arr2, dst=buf2, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy2_ev, copy2_ev)
+    _manager.add_cleanup_event(ht_copy2_ev)
+    _manager.add_event(copy2_ev)
     out = dpt.empty(
         res_shape,
         dtype=res_dt,
@@ -314,7 +321,8 @@ def tensordot(x1, x2, axes=2):
         sycl_queue=exec_q,
         depends=[copy1_ev, copy2_ev],
     )
-    _manager.add_event_pair(ht_, dot_ev)
+    _manager.add_cleanup_event(ht_)
+    _manager.add_event(dot_ev)
 
     return out
 
@@ -428,7 +436,8 @@ def vecdot(x1, x2, axis=-1):
             ht_conj_ev, conj_ev = tei._conj(
                 src=x1, dst=x1_tmp, sycl_queue=exec_q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_conj_ev, conj_ev)
+            _manager.add_cleanup_event(ht_conj_ev)
+            _manager.add_event(conj_ev)
             x1 = x1_tmp
         if x1.shape != broadcast_sh:
             x1 = dpt.broadcast_to(x1, broadcast_sh)
@@ -455,7 +464,8 @@ def vecdot(x1, x2, axis=-1):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         return dpt.reshape(out, res_sh)
 
     elif buf1_dt is None:
@@ -465,14 +475,16 @@ def vecdot(x1, x2, axis=-1):
             ht_conj_ev, conj_e = tei._conj(
                 src=x1, dst=x1_tmp, sycl_queue=exec_q, depends=deps_ev
             )
-            _manager.add_event_pair(ht_conj_ev, conj_e)
+            _manager.add_cleanup_event(ht_conj_ev)
+            _manager.add_event(conj_e)
             x1 = x1_tmp
         buf2 = _empty_like_orderK(x2, buf2_dt)
         deps_ev = _manager.submitted_events
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x2, dst=buf2, sycl_queue=exec_q, depends=deps_ev
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if x1.shape != broadcast_sh:
             x1 = dpt.broadcast_to(x1, broadcast_sh)
         if buf2.shape != broadcast_sh:
@@ -497,7 +509,8 @@ def vecdot(x1, x2, axis=-1):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         return dpt.reshape(out, res_sh)
 
     elif buf2_dt is None:
@@ -506,12 +519,14 @@ def vecdot(x1, x2, axis=-1):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x1, dst=buf1, sycl_queue=exec_q, depends=deps_ev
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if buf1.dtype.kind == "c":
             ht_conj_ev, conj_ev = tei._conj(
                 src=buf1, dst=buf1, sycl_queue=exec_q, depends=[copy_ev]
             )
-            _manager.add_event_pair(ht_conj_ev, conj_ev)
+            _manager.add_cleanup_event(ht_conj_ev)
+            _manager.add_event(conj_ev)
         if buf1.shape != broadcast_sh:
             buf1 = dpt.broadcast_to(buf1, broadcast_sh)
         if x2.shape != broadcast_sh:
@@ -537,7 +552,8 @@ def vecdot(x1, x2, axis=-1):
             sycl_queue=exec_q,
             depends=deps_ev,
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         return dpt.reshape(out, res_sh)
 
     buf1 = _empty_like_orderK(x1, buf1_dt)
@@ -545,17 +561,20 @@ def vecdot(x1, x2, axis=-1):
     ht_copy1_ev, copy1_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=x1, dst=buf1, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy1_ev, copy1_ev)
+    _manager.add_cleanup_event(ht_copy1_ev)
+    _manager.add_event(copy1_ev)
     if buf1.dtype.kind == "c":
         ht_conj_ev, conj_ev = tei._conj(
             src=buf1, dst=buf1, sycl_queue=exec_q, depends=[copy1_ev]
         )
-        _manager.add_event_pair(ht_conj_ev, conj_ev)
+        _manager.add_cleanup_event(ht_conj_ev)
+        _manager.add_event(conj_ev)
     buf2 = _empty_like_orderK(x2, buf2_dt)
     ht_copy2_ev, copy2_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=x2, dst=buf2, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy2_ev, copy2_ev)
+    _manager.add_cleanup_event(ht_copy2_ev)
+    _manager.add_event(copy2_ev)
     if buf1.shape != broadcast_sh:
         buf1 = dpt.broadcast_to(buf1, broadcast_sh)
     if buf2.shape != broadcast_sh:
@@ -581,7 +600,8 @@ def vecdot(x1, x2, axis=-1):
         sycl_queue=exec_q,
         depends=deps_ev,
     )
-    _manager.add_event_pair(ht_dot_ev, dot_ev)
+    _manager.add_cleanup_event(ht_dot_ev)
+    _manager.add_event(dot_ev)
     return out
 
 
@@ -836,7 +856,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
             sycl_queue=exec_q,
             depends=deps_evs,
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -845,7 +866,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[dot_ev],
             )
-            _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+            _manager.add_cleanup_event(ht_copy_out_ev)
+            _manager.add_event(cpy_ev)
             out = orig_out
         if appended_axes:
             out = dpt.squeeze(out, tuple(appended_axes))
@@ -859,7 +881,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x2, dst=buf2, sycl_queue=exec_q, depends=deps_evs
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_pair_orderK(
@@ -889,7 +912,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -898,7 +922,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[dot_ev],
             )
-            _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+            _manager.add_cleanup_event(ht_copy_out_ev)
+            _manager.add_event(cpy_ev)
             out = orig_out
         if appended_axes:
             out = dpt.squeeze(out, tuple(appended_axes))
@@ -913,7 +938,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
         ht_copy_ev, copy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x1, dst=buf1, sycl_queue=exec_q, depends=deps_ev
         )
-        _manager.add_event_pair(ht_copy_ev, copy_ev)
+        _manager.add_cleanup_event(ht_copy_ev)
+        _manager.add_event(copy_ev)
         if out is None:
             if order == "K":
                 out = _empty_like_pair_orderK(
@@ -943,7 +969,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
             sycl_queue=exec_q,
             depends=[copy_ev],
         )
-        _manager.add_event_pair(ht_dot_ev, dot_ev)
+        _manager.add_cleanup_event(ht_dot_ev)
+        _manager.add_event(dot_ev)
         if not (orig_out is None or orig_out is out):
             # Copy the out data from temporary buffer to original memory
             ht_copy_out_ev, cpy_ev = ti._copy_usm_ndarray_into_usm_ndarray(
@@ -952,7 +979,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
                 sycl_queue=exec_q,
                 depends=[dot_ev],
             )
-            _manager.add_event_pair(ht_copy_out_ev, cpy_ev)
+            _manager.add_cleanup_event(ht_copy_out_ev)
+            _manager.add_event(cpy_ev)
             out = orig_out
         if appended_axes:
             out = dpt.squeeze(out, tuple(appended_axes))
@@ -971,7 +999,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
     ht_copy1_ev, copy1_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=x1, dst=buf1, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy1_ev, copy1_ev)
+    _manager.add_cleanup_event(ht_copy1_ev)
+    _manager.add_event(copy1_ev)
     if order == "K":
         buf2 = _empty_like_orderK(x2, buf2_dt)
     else:
@@ -979,7 +1008,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
     ht_copy2_ev, copy2_ev = ti._copy_usm_ndarray_into_usm_ndarray(
         src=x2, dst=buf2, sycl_queue=exec_q, depends=deps_ev
     )
-    _manager.add_event_pair(ht_copy2_ev, copy2_ev)
+    _manager.add_cleanup_event(ht_copy2_ev)
+    _manager.add_event(copy2_ev)
     if out is None:
         if order == "K":
             out = _empty_like_pair_orderK(
@@ -1009,7 +1039,8 @@ def matmul(x1, x2, out=None, dtype=None, order="K"):
         sycl_queue=exec_q,
         depends=[copy1_ev, copy2_ev],
     )
-    _manager.add_event_pair(ht_, dot_ev)
+    _manager.add_cleanup_event(ht_)
+    _manager.add_event(dot_ev)
     if appended_axes:
         out = dpt.squeeze(out, tuple(appended_axes))
     return out

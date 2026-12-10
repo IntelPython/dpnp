@@ -148,7 +148,8 @@ class _CachedSpMVPair:
             int(self._A.shape[1]),
             _manager.submitted_events,
         )
-        _manager.add_event_pair(ht_ev, comp_ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(comp_ev)
         return y
 
     # pylint: disable-next=unused-argument
@@ -979,7 +980,8 @@ def _make_compute_hu(V, H):
             beta=0.0,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht1, ev1)
+        _manager.add_cleanup_event(ht1)
+        _manager.add_event(ev1)
 
         # Pass 2: u = -Vj @ H[:j+1, j] + 1 * u   (alpha=-1, beta=1)
         # pylint: disable-next=protected-access
@@ -993,7 +995,8 @@ def _make_compute_hu(V, H):
             beta=1.0,
             depends=_manager.submitted_events,
         )
-        _manager.add_event_pair(ht2, ev2)
+        _manager.add_cleanup_event(ht2)
+        _manager.add_event(ev2)
 
         return u
 
