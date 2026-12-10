@@ -91,8 +91,9 @@ Differences from NumPy
   later components to 0.
 * ``choice`` always returns a sample without replacement in random order,
   so its ``shuffle`` parameter has no effect.
-* ``p`` of ``choice`` and ``pvals`` of ``multinomial`` are only checked when
-  they are on the host, as the other parameters are.
+* In :class:`Generator`, ``p`` of ``choice`` and ``pvals`` of
+  ``multinomial`` are only checked when they are on the host, as the other
+  parameters are.
 * :meth:`Generator.shuffle` and :func:`shuffle` only accept an array on the
   device, a :class:`dpnp.ndarray` or :class:`dpnp.tensor.usm_ndarray`, as in
   CuPy.
