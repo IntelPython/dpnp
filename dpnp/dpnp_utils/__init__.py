@@ -26,7 +26,7 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 # *****************************************************************************
 
-from dpnp.dpnp_utils.dpnp_algo_utils import *
-from dpnp.dpnp_utils.dpnp_algo_utils import __all__ as __all__dpnp_algo_utils
+from dpnp.dpnp_utils.dpnp_utils_usm import *
+from dpnp.dpnp_utils.dpnp_utils_usm import __all__ as __all__dpnp_utils_usm
 
-__all__ = __all__dpnp_algo_utils
+__all__ = __all__dpnp_utils_usm
