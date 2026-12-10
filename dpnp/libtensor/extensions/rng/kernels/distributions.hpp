@@ -982,8 +982,11 @@ std::int64_t binomial_btpe(BitGenT &bg, const std::int64_t n, const T p)
     }
 }
 
+// q is 1 - p, given by the host in double precision for a p close to 1,
+// which rounds to 1 in float, or NaN to compute it from p
 template <typename T, typename BitGenT>
-std::int64_t binomial(BitGenT &bg, const std::int64_t n, const T p)
+std::int64_t
+    binomial(BitGenT &bg, const std::int64_t n, const T p, const T q_host)
 {
     // Invalid params are only possible on the device, where they are not
     // checked. BTPE rejects forever for a NaN p.
@@ -1002,7 +1005,7 @@ std::int64_t binomial(BitGenT &bg, const std::int64_t n, const T p)
         return binomial_btpe<T>(bg, n, p);
     }
 
-    const T q = T(1) - p;
+    const T q = sycl::isnan(q_host) ? T(1) - p : q_host;
     if (q * nf <= T(30)) {
         return n - binomial_inversion<T>(bg, n, q);
     }
@@ -1010,12 +1013,21 @@ std::int64_t binomial(BitGenT &bg, const std::int64_t n, const T p)
 }
 
 template <typename T, typename BitGenT>
+std::int64_t binomial(BitGenT &bg, const std::int64_t n, const T p)
+{
+    return binomial<T>(bg, n, p, std::numeric_limits<T>::quiet_NaN());
+}
+
+template <typename T, typename BitGenT>
 std::int64_t negative_binomial(BitGenT &bg,
                                StandardNormal<T> &normal,
                                const T n,
-                               const T p)
+                               const T p,
+                               const T q_host)
 {
-    const T Y = standard_gamma<T>(bg, normal, n) * ((T(1) - p) / p);
+    // q_host as in binomial()
+    const T q = sycl::isnan(q_host) ? T(1) - p : q_host;
+    const T Y = standard_gamma<T>(bg, normal, n) * (q / p);
     return poisson<T>(bg, Y);
 }
 
@@ -1058,14 +1070,16 @@ std::int64_t geometric(BitGenT &bg, const T p)
     return static_cast<std::int64_t>(z);
 }
 
+// r is log1p(-p), given by the host in double precision for a p close to
+// 1, which rounds to the largest float below 1, or NaN to compute it from p
 template <typename T, typename BitGenT>
-std::int64_t logseries(BitGenT &bg, const T p)
+std::int64_t logseries(BitGenT &bg, const T p, const T r_host)
 {
     if (!(p < T(1))) {
         // invalid input; for p == 1 every draw would be rejected
         return std::numeric_limits<std::int64_t>::min();
     }
-    const T r = sycl::log1p(-p);
+    const T r = sycl::isnan(r_host) ? sycl::log1p(-p) : r_host;
     for (;;) {
         const T V = bg.template next_uniform<T>();
         if (V >= p) {
@@ -1077,7 +1091,16 @@ std::int64_t logseries(BitGenT &bg, const T p)
             if (V == T(0)) {
                 continue;
             }
-            const T result = sycl::floor(T(1) + sycl::log(V) / sycl::log(q));
+            T log_q;
+            if constexpr (std::is_same_v<T, float>) {
+                // q rounds to 1 in float where 1 - q is below 2**-24
+                log_q = (q > T(0.5)) ? sycl::log1p(-sycl::exp(r * U))
+                                     : sycl::log(q);
+            }
+            else {
+                log_q = sycl::log(q);
+            }
+            const T result = sycl::floor(T(1) + sycl::log(V) / log_q);
             if (!(result >= T(1) && result < T(9.223372036854775808e18))) {
                 continue;
             }
