@@ -333,7 +333,8 @@ T logistic(BitGenT &bg, const T loc, const T scale)
 // which cancels to 0 for large Y. This is the same value as
 // mean/(sqrt(t) + sqrt(t + 1))**2 with t = Y/(4*scale), which doesn't
 // overflow for a large scale and gives mean for an infinite one, as NumPy.
-// Neither Y nor the square is formed, since they overflow for a large mean.
+// Y = mean * n**2 isn't formed, since it overflows for a large mean, and
+// neither is mean / r**2 where the square overflows.
 template <typename T, typename BitGenT>
 T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
 {
@@ -343,23 +344,29 @@ T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
     // n == 0 gives X = mean, also when the ratio overflows
     const T t =
         (nn > T(0) || sycl::isnan(ratio)) ? ratio * (nn * T(0.25)) : T(0);
+    const T r = sycl::sqrt(t) + sycl::sqrt(t + T(1));
+    const T rr = r * r;
+    // X / mean, which is at most 1
+    T x_mean;
     T X;
-    if (t <= T(1)) {
-        const T r = sycl::sqrt(t) + sycl::sqrt(t + T(1));
-        X = mean / (r * r);
+    if (rr >= T(1) / std::numeric_limits<T>::min()) {
+        // mean / r**2 = (scale / n**2) * q**2 with q = 2 / (1 + sqrt(1 + 1/t))
+        // rounding to 1, and X / mean is too small to change the acceptance
+        x_mean = T(0);
+        X = scale / nn;
     }
     else {
-        // mean / r**2 = (scale / n**2) * q**2 with q = 2 sqrt(t) / r
-        const T q = T(2) / (T(1) + sycl::sqrt(T(1) + T(1) / t));
-        X = (scale / nn) * (q * q);
+        // a NaN parameter takes this branch
+        x_mean = T(1) / rr;
+        X = mean * x_mean;
     }
     if (sycl::isinf(mean)) {
         // as NumPy, rather than the limit scale / n**2
         X = std::numeric_limits<T>::quiet_NaN();
     }
     const T U = bg.template next_uniform<T>();
-    // mean / (mean + X), where X <= mean but mean + X can overflow
-    if (U <= T(1) / (T(1) + X / mean)) {
+    // U <= mean / (mean + X), where mean + X can overflow
+    if (U + U * x_mean <= T(1)) {
         return X;
     }
     return mean * (mean / X);
@@ -368,16 +375,19 @@ T wald(BitGenT &bg, StandardNormal<T> &normal, const T mean, const T scale)
 template <typename T, typename BitGenT>
 T triangular(BitGenT &bg, const T left, const T mode, const T right)
 {
-    // NumPy's leftbase * base and rightbase * base overflow or underflow
-    // for large or small finite parameters, so scale by base last
     const T base = right - left;
-    const T ratio = (mode - left) / base;
-    const T rightratio = (right - mode) / base;
+    const T leftbase = mode - left;
 
+    // NumPy's leftbase * base and rightbase * base overflow or underflow
+    // for large or small finite parameters, so scale by base last; NumPy's
+    // U <= leftbase / base is compared without a division, so that only
+    // the chosen side takes one
     const T U = bg.template next_uniform<T>();
-    const T result = (U <= ratio)
-                         ? left + base * sycl::sqrt(U * ratio)
-                         : right - base * sycl::sqrt((T(1) - U) * rightratio);
+    const bool on_left = (U * base <= leftbase);
+    const T side = on_left ? leftbase : right - mode;
+    const T W = on_left ? U : T(1) - U;
+    const T dist = base * sycl::sqrt(W * (side / base));
+    const T result = on_left ? left + dist : right - dist;
     // an infinite base gives NaN here, as NumPy's products do, except for
     // an infinite left with a finite right above mode, where they give
     // -inf and the ratio here is inf / inf
