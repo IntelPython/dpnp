@@ -531,8 +531,7 @@ class TestPCG64DXSM:
         }
 
     def test_jumped_streams_differ(self):
-        # the work-item streams used to be those of jumped(), so that a
-        # generator made by jumped() repeated almost all of its parent's
+        # the streams of jumped() never meet the work-item streams
         bg = PCG64DXSM(7)
         child = bg.jumped()
         a = dpnp.asnumpy(Generator(bg).standard_normal(4000))
