@@ -3,11 +3,6 @@ import weakref
 import dpctl
 import numpy
 import pytest
-from dpctl._sycl_queue import (
-    _drain_deferred_releases,
-    _start_deferred_release_watcher,
-    _stop_deferred_release_watcher,
-)
 from numpy.testing import assert_raises
 
 import dpnp
@@ -984,16 +979,23 @@ class TestRfftn:
 
 
 @pytest.fixture
-def stopped_release_watcher():
+def drain_deferred_releases():
     """Leaves dpctl's deferred releases to the test rather than to its thread."""
-    _stop_deferred_release_watcher()
-    yield
-    _start_deferred_release_watcher()
+    sq = pytest.importorskip("dpctl._sycl_queue")
+    try:
+        drain = sq._drain_deferred_releases
+        start = sq._start_deferred_release_watcher
+        stop = sq._stop_deferred_release_watcher
+    except AttributeError:
+        pytest.skip("dpctl has no hooks for its deferred releases")
+    stop()
+    yield drain
+    start()
 
 
 @pytest.mark.parametrize("in_place", [False, True])
 def test_descriptor_outlives_its_fft(
-    monkeypatch, stopped_release_watcher, in_place
+    monkeypatch, drain_deferred_releases, in_place
 ):
     import dpnp.libtensor._fft_impl as fi
 
@@ -1013,5 +1015,5 @@ def test_descriptor_outlives_its_fft(
     assert dsc_ref() is not None
 
     ht_ev.wait()
-    _drain_deferred_releases()
+    drain_deferred_releases()
     assert dsc_ref() is None
