@@ -327,8 +327,11 @@ struct PCG64DXSM
     // per element draw the stream in order, as NumPy does
     static constexpr bool ordered = true;
 
-    // The elements a work-item produces in the strided layout
-    static constexpr std::size_t items_per_work_item = 8;
+    // The elements a work-item produces in the strided layout. With 8, the
+    // affine_power jump to a work-item's stream cost more than its values,
+    // which made most samplers 2-4x slower than with Philox; 64 runs too
+    // few work-items for a mid-size draw of a rejection sampler.
+    static constexpr std::size_t items_per_work_item = 32;
 
     // No make_block
     static constexpr unsigned max_block_words = 0;

@@ -588,7 +588,7 @@ class PCG64DXSM(BitGenerator):
     a call producing ``n`` values draws as many values as its rejection
     samplers need from its own stream, the ``w``-th of which starts
     ``w * 2**64`` steps ahead, and the call advances the state by
-    ``ceil(n / 8) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.
+    ``ceil(n / 32) * 2**64`` steps, but keeps the 32-bit half NumPy buffers.
     The streams of :meth:`jumped` do not reach these. The values therefore
     depend on the output size, and are not the same as NumPy's. For a given
     state, output size and data type, the raw bits and the uniform floats
