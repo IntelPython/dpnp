@@ -2999,6 +2999,8 @@ class Generator:
         queue = self.sycl_queue
         ft = self._discrete_float_type()
 
+        # NumPy's message for a sum above 1 depends on the type of pvals
+        pvals_dtype = getattr(pvals, "dtype", None)
         on_host = not dpnp.is_supported_array_type(pvals)
         if on_host:
             pvals = numpy.asarray(pvals, dtype=numpy.float64)
@@ -3010,11 +3012,22 @@ class Generator:
         if on_host:
             _check_constraint(pvals, "pvals", _CONS_BOUNDED_0_1, False)
             if numpy.any(pvals[..., :-1].sum(axis=-1) > 1.0 + 1e-12):
-                raise ValueError(
-                    "sum(pvals[:-1]) > 1.0"
-                    if pvals.ndim == 1
-                    else "sum(pvals[...,:-1]) > 1.0"
-                )
+                if pvals.ndim > 1:
+                    raise ValueError("sum(pvals[...,:-1]) > 1.0")
+                if (
+                    pvals_dtype is not None
+                    and pvals_dtype.kind == "f"
+                    and pvals_dtype != numpy.float64
+                    and float(pvals.sum()) < 1.0001
+                ):
+                    raise ValueError(
+                        "sum(pvals[:-1].astype(np.float64)) > 1.0. The pvals "
+                        "array is cast to 64-bit floating point prior to "
+                        "checking the sum. Precision changes when casting may "
+                        "cause problems even if the sum of the original pvals "
+                        "is valid."
+                    )
+                raise ValueError("sum(pvals[:-1]) > 1.0")
 
         n = _as_int64(n)
         _check_constraint(
