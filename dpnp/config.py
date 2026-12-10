@@ -32,11 +32,20 @@ import sys
 import types
 import warnings
 
-# settings that no longer have any effect: attribute name -> env var name
+# settings that no longer have any effect:
+# attribute name -> (env var name, default value)
 _DEPRECATED_SETTINGS = {
-    "__DPNP_QUEUE_GPU__": "DPNP_QUEUE_GPU",
-    "__DPNP_OUTPUT_NUMPY__": "DPNP_OUTPUT_NUMPY",
-    "__DPNP_OUTPUT_DPCTL_DEFAULT_SHARED__": "DPNP_OUTPUT_DPCTL_DEFAULT_SHARED",
+    "__DPNP_QUEUE_GPU__": ("DPNP_QUEUE_GPU", 0),
+    "__DPNP_OUTPUT_NUMPY__": ("DPNP_OUTPUT_NUMPY", 0),
+    "__DPNP_OUTPUT_DPCTL_DEFAULT_SHARED__": (
+        "DPNP_OUTPUT_DPCTL_DEFAULT_SHARED",
+        0,
+    ),
+    "__DPNP_ORIGIN__": ("DPNP_ORIGIN", 0),
+    "__DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK__": (
+        "DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK",
+        1,
+    ),
 }
 
 # values assigned to deprecated settings after import
@@ -58,7 +67,8 @@ def __getattr__(name):
         if name in _deprecated_values:
             return _deprecated_values[name]
         # parse lazily, so a bad env value can't break `import dpnp`
-        return int(os.getenv(_DEPRECATED_SETTINGS[name], 0))
+        env, default = _DEPRECATED_SETTINGS[name]
+        return int(os.getenv(env, default))
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
