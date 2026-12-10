@@ -669,6 +669,20 @@ class TestIntegers:
         res = dpnp.asnumpy(res)
         assert ((res >= 0) & (res <= 2**31 - 1)).all()
 
+    @pytest.mark.parametrize(
+        "high, values",
+        [
+            (numpy.array([127], dtype=numpy.int8), numpy.arange(1, 128)),
+            (numpy.array([2.7]), [1, 2]),
+        ],
+        ids=["int8", "float64"],
+    )
+    def test_random_integers_host_array_high(self, high, values):
+        # high + 1 wrapped around in int8; NumPy takes only a 0-d high
+        with pytest.warns(DeprecationWarning):
+            res = RandomState(0).random_integers(1, high, 2**12)
+        assert_equal(numpy.unique(dpnp.asnumpy(res)), values, strict=False)
+
     def test_random_integers_none(self):
         with pytest.warns(DeprecationWarning):
             _assert_same_error(
