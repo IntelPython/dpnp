@@ -85,7 +85,7 @@ private:
 
 public:
     template <typename BitGenT>
-    T operator()(BitGenT &bg)
+    __attribute__((always_inline)) T operator()(BitGenT &bg)
     {
         if (has_cached_) {
             has_cached_ = false;
