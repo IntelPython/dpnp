@@ -1993,6 +1993,17 @@ class TestChecks:
             ("uniform", (numpy.array([1j]), 2.0)),
             ("uniform", (0.0, numpy.array(2j))),
             ("choice", (2, None, True, numpy.array([0.5, 0.5j]))),
+            # above 1 only in float64, which NumPy's message tells of
+            (
+                "multinomial",
+                (
+                    5,
+                    numpy.array(
+                        [0.5, numpy.nextafter(numpy.float32(0.5), 1), 0.0],
+                        dtype=numpy.float32,
+                    ),
+                ),
+            ),
             ("binomial", (5, None)),
             ("triangular", (0.0, None, 2.0)),
             ("exponential", ("x",)),
