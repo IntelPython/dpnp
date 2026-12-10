@@ -559,8 +559,10 @@ T noncentral_f(BitGenT &bg,
                const T dfden,
                const T nonc)
 {
-    const T t = noncentral_chisquare<T>(bg, normal, dfnum, nonc) * dfden;
-    return t / (chisquare<T>(bg, normal, dfden) * dfnum);
+    // dividing each by its own degrees of freedom first keeps large ones
+    // from overflowing
+    const T t = noncentral_chisquare<T>(bg, normal, dfnum, nonc) / dfnum;
+    return t / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
 template <typename T, typename BitGenT>

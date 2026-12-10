@@ -411,9 +411,9 @@ class Generator:
     In single precision, the parameters are rounded to ``float32``, so one
     above its range is inf, and one below its smallest normal value can be
     0. The samples can then be NaN, inf or 0 where NumPy's are finite. The
-    positive host parameters of ``beta``, ``f`` and ``wald`` are raised to
-    the smallest normal value instead, and the `df` of ``standard_t`` to
-    twice it.
+    positive host parameters of ``beta``, ``f``, ``noncentral_f`` and
+    ``wald`` are raised to the smallest normal value instead, and the `df`
+    of ``standard_t`` to twice it.
 
     """
 
@@ -2339,9 +2339,18 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. In single
+        precision, positive `dfnum` and `dfden` on the host below the
+        smallest normal ``float32`` value are raised to it.
 
         """
+        kernel_params = None
+        if self._float_dtype(dtype, "noncentral_f") == numpy.float32:
+            kernel_params = (
+                _raise_to_float32_tiny(dfnum),
+                _raise_to_float32_tiny(dfden),
+                nonc,
+            )
         return self._cont(
             ri._noncentral_f,
             "noncentral_f",
@@ -2351,6 +2360,7 @@ class Generator:
             (dfnum, "dfnum", _CONS_POSITIVE),
             (dfden, "dfden", _CONS_POSITIVE),
             (nonc, "nonc", _CONS_NON_NEGATIVE),
+            kernel_params=kernel_params,
         )
 
     def beta(self, a, b, size=None, dtype=None, *, usm_type=None):

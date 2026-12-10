@@ -615,6 +615,17 @@ class TestFloatMethods:
         assert abs(numpy.median(res) - 1) < 0.01
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("dfnum, dfden", [(2e19, 2e19), (3e38, 3e38)])
+    def test_noncentral_f_large_df(self, dfnum, dfden, dtype):
+        # as for f, the products with the other degrees of freedom overflowed
+        res = default_rng(0).noncentral_f(
+            dfnum, dfden, 1.0, size=10**4, dtype=dtype
+        )
+        res = dpnp.asnumpy(res)
+        assert numpy.isfinite(res).all()
+        assert abs(numpy.median(res) - 1) < 0.01
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
         n = 10**6
@@ -829,6 +840,8 @@ class TestFloatMethods:
             ("f", (1e-300, 7.0)),
             ("f", (5.0, 1e-300)),
             ("f", (5.0, 1e-45)),
+            ("noncentral_f", (5.0, 1e-300, 1.0)),
+            ("noncentral_f", (5.0, 1e-45, 1.0)),
             ("standard_t", (1e-300,)),
             ("standard_t", (1e-45,)),
             ("wald", (1e-300, 1.0)),
