@@ -28,6 +28,7 @@
 
 import collections
 import ctypes
+import subprocess
 import sys
 
 import dpctl
@@ -161,25 +162,41 @@ def test_dlpack_exporter_stream():
     assert type(cap1) is type(cap2)
 
 
+_RELEASE_WITH_EXCEPTION_TRACED = """
+import sys
+import dpnp.tensor as dpt
+
+def tracer(frame, event, arg):
+    return tracer
+
+def release_with_exception(x, max_version):
+    # the capsule is released while the ValueError unwinds
+    (x.__dlpack__(max_version=max_version), int("a"))
+
+x = dpt.arange(5)
+sys.settrace(tracer)
+try:
+    release_with_exception(x, {max_version!r})
+except ValueError:
+    print("ok")
+"""
+
+
 @pytest.mark.parametrize("max_version", [None, (1, 0)])
-def test_dlpack_exporter_invalid_stream_traced(max_version):
+def test_dlpack_capsule_released_with_exception_traced(max_version):
     get_queue_or_skip()
-    X = dpt.arange(5)
-
-    def tracer(frame, event, arg):
-        return tracer
-
-    # a capsule released while the TypeError unwinds must keep it intact
-    # under a trace function, as coverage installs
-    old_trace = sys.gettrace()
-    if old_trace is None:
-        sys.settrace(tracer)
-    try:
-        with pytest.raises(TypeError):
-            X.__dlpack__(stream=1, max_version=max_version)
-    finally:
-        if old_trace is None:
-            sys.settrace(None)
+    # a subprocess, as losing the exception can crash the interpreter
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _RELEASE_WITH_EXCEPTION_TRACED.format(max_version=max_version),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "ok", res.stderr
 
 
 @pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])

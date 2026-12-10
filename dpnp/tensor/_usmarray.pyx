@@ -1353,9 +1353,8 @@ cdef class usm_ndarray:
         if max_version is None:
             # legacy path for DLManagedTensor
             # copy kwarg ignored because copy flag can't be set
-            _caps = c_dlpack.to_dlpack_capsule(self)
             _validate_and_use_stream(stream, self.sycl_queue)
-            return _caps
+            return c_dlpack.to_dlpack_capsule(self)
         else:
             if not isinstance(max_version, tuple) or len(max_version) != 2:
                 raise TypeError(
@@ -1421,14 +1420,13 @@ cdef class usm_ndarray:
                         _copied_arr, copy
                     )
                 else:
-                    _caps = c_dlpack.to_dlpack_versioned_capsule(self, copy)
                     _validate_and_use_stream(stream, self.sycl_queue)
+                    _caps = c_dlpack.to_dlpack_versioned_capsule(self, copy)
                 return _caps
             else:
                 # legacy path for DLManagedTensor
-                _caps = c_dlpack.to_dlpack_capsule(self)
                 _validate_and_use_stream(stream, self.sycl_queue)
-                return _caps
+                return c_dlpack.to_dlpack_capsule(self)
 
     def __dlpack_device__(self):
         """
