@@ -648,45 +648,54 @@ public:
     }
 };
 
-// The number of failures before `n` successes of probability `p`
+// The number of failures before `n` successes of probability `p`, with
+// `q` as in negative_binomial()
 template <typename T>
-class NegativeBinomialSampler : public SamplerBase<std::int64_t, T, T>
+class NegativeBinomialSampler : public SamplerBase<std::int64_t, T, T, T>
 {
 private:
     Param<T> n_;
     Param<T> p_;
+    Param<T> q_;
     StandardNormal<T> normal_{};
 
 public:
-    NegativeBinomialSampler(const Param<T> &n, const Param<T> &p) : n_(n), p_(p)
+    NegativeBinomialSampler(const Param<T> &n,
+                            const Param<T> &p,
+                            const Param<T> &q)
+        : n_(n), p_(p), q_(q)
     {
     }
 
     template <typename BitGenT, typename IndexT>
     std::int64_t operator()(BitGenT &bg, const IndexT i)
     {
-        return negative_binomial<T>(bg, normal_, n_[i], p_[i]);
+        return negative_binomial<T>(bg, normal_, n_[i], p_[i], q_[i]);
     }
 };
 
-// The number of successes of `n` trials of probability `p`
+// The number of successes of `n` trials of probability `p`, with `q` as in
+// binomial()
 template <typename T>
-class BinomialSampler : public SamplerBase<std::int64_t, std::int64_t, T>
+class BinomialSampler : public SamplerBase<std::int64_t, std::int64_t, T, T>
 {
 private:
     Param<std::int64_t> n_;
     Param<T> p_;
+    Param<T> q_;
 
 public:
-    BinomialSampler(const Param<std::int64_t> &n, const Param<T> &p)
-        : n_(n), p_(p)
+    BinomialSampler(const Param<std::int64_t> &n,
+                    const Param<T> &p,
+                    const Param<T> &q)
+        : n_(n), p_(p), q_(q)
     {
     }
 
     template <typename BitGenT, typename IndexT>
     std::int64_t operator()(BitGenT &bg, const IndexT i)
     {
-        return binomial<T>(bg, n_[i], p_[i]);
+        return binomial<T>(bg, n_[i], p_[i], q_[i]);
     }
 };
 
@@ -707,20 +716,21 @@ public:
     }
 };
 
-// Logarithmic series with shape `p`
+// Logarithmic series with shape `p`, with `r` as in logseries()
 template <typename T>
-class LogseriesSampler : public SamplerBase<std::int64_t, T>
+class LogseriesSampler : public SamplerBase<std::int64_t, T, T>
 {
 private:
     Param<T> p_;
+    Param<T> r_;
 
 public:
-    explicit LogseriesSampler(const Param<T> &p) : p_(p) {}
+    LogseriesSampler(const Param<T> &p, const Param<T> &r) : p_(p), r_(r) {}
 
     template <typename BitGenT, typename IndexT>
     std::int64_t operator()(BitGenT &bg, const IndexT i)
     {
-        return logseries<T>(bg, p_[i]);
+        return logseries<T>(bg, p_[i], r_[i]);
     }
 };
 

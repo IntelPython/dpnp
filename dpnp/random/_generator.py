@@ -186,6 +186,21 @@ def _as_host_float(value):
     return numpy.asarray(value, dtype=numpy.float64)
 
 
+def _host_or_nan(value, fn):
+    """
+    `fn` of the host parameter `value`, computed in float64, which a kernel
+    takes instead of computing it in its own precision, or NaN for a
+    parameter on the device, from which the kernel computes it.
+
+    """
+
+    if dpnp.is_supported_array_type(value):
+        return numpy.nan
+    with numpy.errstate(divide="ignore", invalid="ignore"):
+        res = fn(_as_host_float(value))
+    return res if res.ndim else float(res)
+
+
 def _check_arrays(params, dtype=None):
     """
     `params` as arrays of `dtype` to check, with the module to check them
@@ -2515,13 +2530,17 @@ class Generator:
         self._check_queues(n, p)
         scalar = _is_scalar_path(n, p)
         # NumPy converts p, then n, before checking either
-        if not dpnp.is_supported_array_type(p):
-            _as_host_float(p)
+        q = _host_or_nan(p, lambda v: 1 - v)
         n = _as_int64(n)
         _check_constraint(p, "p", _CONS_BOUNDED_0_1, scalar)
         _check_constraint(n, "n", _CONS_NON_NEGATIVE, scalar)
         return self._discrete_sample(
-            ri._binomial, (n, p), size, usm_type, param_types=(_int64, None)
+            ri._binomial,
+            (n, p),
+            size,
+            usm_type,
+            kernel_params=(n, p, q),
+            param_types=(_int64, None, None),
         )
 
     def negative_binomial(self, n, p, size=None, *, usm_type=None):
@@ -2575,7 +2594,11 @@ class Generator:
                     "Generator.negative_binomial Notes"
                 )
         return self._discrete_sample(
-            ri._negative_binomial, (n, p), size, usm_type
+            ri._negative_binomial,
+            (n, p),
+            size,
+            usm_type,
+            kernel_params=(n, p, _host_or_nan(p, lambda v: 1 - v)),
         )
 
     def geometric(self, p, size=None, *, usm_type=None):
@@ -2661,7 +2684,12 @@ class Generator:
             _is_scalar_path(p),
         )
         return self._discrete_sample(
-            ri._logseries, (p,), size, usm_type, f32_bounds=(_F32_LT_1,)
+            ri._logseries,
+            (p,),
+            size,
+            usm_type,
+            kernel_params=(p, _host_or_nan(p, lambda v: numpy.log1p(-v))),
+            f32_bounds=(_F32_LT_1, None),
         )
 
     def zipf(self, a, size=None, *, usm_type=None):

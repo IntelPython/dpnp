@@ -1641,6 +1641,22 @@ class TestDiscreteMethods:
         res = dpnp.asnumpy(rng.zipf(1.0001, size=1000))
         assert (res > 0).all()
 
+    def test_p_close_to_1(self, discrete_precision):
+        # 1 - p was taken after p rounded to float32, which gave 0
+        rng = default_rng(0)
+        n = 3 * 10**9
+        res = dpnp.asnumpy(rng.binomial(n, 1 - 1e-9, size=10**5))
+        assert abs(n - res.mean() - 3.0) < 0.05
+        res = dpnp.asnumpy(rng.negative_binomial(1e8, 1 - 1e-8, size=10**5))
+        assert abs(res.mean() - 1.0) < 0.05
+        res = dpnp.asnumpy(rng.negative_binomial(1e6, 1 - 1e-7, size=10**5))
+        assert abs(res.mean() - 0.1) < 0.01
+        # log1p(-p) of the largest float32 below 1 cut the tail short
+        res = dpnp.asnumpy(rng.logseries(1 - 1e-9, size=10**5))
+        ref = numpy.random.default_rng(0).logseries(1 - 1e-9, size=10**5)
+        q = [numpy.quantile(x, 0.99) for x in (res, ref)]
+        assert abs(numpy.log10(q[0] / q[1])) < 0.2
+
     def test_geometric_search_stalls_float32(self, monkeypatch):
         # the first word gives the largest float32 uniform, which the sum of
         # the search never reached in float32, so the loop never ended
