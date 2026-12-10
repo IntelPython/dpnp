@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -416,6 +417,130 @@ public:
     }
 };
 
+// The jumps of the components of MRG32k3a by whole substreams: powers of
+// their transition matrices by multiples of 2**76, computed at compile
+// time. The skip_ahead of oneMKL's engine would copy its table of
+// 910 matrices into every MRG32k3a kernel.
+namespace mrg32k3a_jump
+{
+using Mat3 = std::array<std::array<std::uint32_t, 3>, 3>;
+
+inline constexpr std::uint64_t m1 = 4294967087ULL;
+inline constexpr std::uint64_t m2 = 4294944443ULL;
+
+// a * b modulo m = 2**32 - c, for a, b < m, without a 64-bit division
+template <std::uint64_t m>
+constexpr std::uint64_t mulmod(std::uint64_t a, std::uint64_t b)
+{
+    constexpr std::uint64_t c = (std::uint64_t{1} << 32) - m;
+    std::uint64_t x = a * b;
+    x = (x >> 32) * c + (x & 0xffffffffULL);
+    x = (x >> 32) * c + (x & 0xffffffffULL);
+    return x >= m ? x - m : x;
+}
+
+template <std::uint64_t m>
+constexpr std::uint64_t addmod(std::uint64_t a, std::uint64_t b)
+{
+    const std::uint64_t x = a + b;
+    return x >= m ? x - m : x;
+}
+
+template <std::uint64_t m>
+constexpr Mat3 matmul(const Mat3 &a, const Mat3 &b)
+{
+    Mat3 c{};
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            std::uint64_t acc = 0;
+            for (int k = 0; k < 3; ++k) {
+                acc = addmod<m>(acc, mulmod<m>(a[i][k], b[k][j]));
+            }
+            c[i][j] = static_cast<std::uint32_t>(acc);
+        }
+    }
+    return c;
+}
+
+// the state is the three last values, the oldest first, as in oneMKL
+inline constexpr Mat3 a1{
+    {{0, 1, 0},
+     {0, 0, 1},
+     {static_cast<std::uint32_t>(m1 - 810728), 1403580, 0}}};
+inline constexpr Mat3 a2{
+    {{0, 1, 0},
+     {0, 0, 1},
+     {static_cast<std::uint32_t>(m2 - 1370589), 0, 527612}}};
+
+template <std::uint64_t m>
+inline void matvec(std::uint32_t s[3], const Mat3 &a)
+{
+    std::uint32_t r[3];
+    for (int i = 0; i < 3; ++i) {
+        std::uint64_t acc = 0;
+        for (int j = 0; j < 3; ++j) {
+            acc = addmod<m>(acc, mulmod<m>(a[i][j], s[j]));
+        }
+        r[i] = static_cast<std::uint32_t>(acc);
+    }
+    s[0] = r[0];
+    s[1] = r[1];
+    s[2] = r[2];
+}
+
+// The jumps by d * 16**g substreams, for the hexadecimal digits d = 1..15
+// of the low 8 bits of the substream index, and by 2**k substreams for the
+// bits k above. The low bits differ between neighbouring work-items, so a
+// product per bit would run for each of them on a GPU, and a table of
+// hexadecimal digits for every bit is larger with no gain in speed.
+struct JumpTable
+{
+    std::array<std::array<Mat3, 15>, 2> hex;
+    std::array<Mat3, 56> bits;
+};
+
+template <std::uint64_t m>
+constexpr JumpTable table(Mat3 a)
+{
+    for (int i = 0; i < 76; ++i) {
+        a = matmul<m>(a, a);
+    }
+    JumpTable t{};
+    for (std::size_t g = 0; g < 2; ++g) {
+        t.hex[g][0] = a;
+        for (std::size_t d = 1; d < 15; ++d) {
+            t.hex[g][d] = matmul<m>(t.hex[g][d - 1], a);
+        }
+        a = matmul<m>(t.hex[g][14], a);
+    }
+    for (std::size_t k = 0; k < 56; ++k) {
+        t.bits[k] = a;
+        a = matmul<m>(a, a);
+    }
+    return t;
+}
+
+inline constexpr JumpTable jumps1 = table<m1>(a1);
+inline constexpr JumpTable jumps2 = table<m2>(a2);
+
+// Moves the component `s` ahead by `w` substreams
+template <std::uint64_t m>
+inline void jump(std::uint32_t s[3], const JumpTable &t, std::uint64_t w)
+{
+    for (std::size_t g = 0; g < 2; ++g, w >>= 4) {
+        const unsigned d = static_cast<unsigned>(w & 15);
+        if (d != 0) {
+            matvec<m>(s, t.hex[g][d - 1]);
+        }
+    }
+    for (std::size_t k = 0; w != 0; ++k, w >>= 1) {
+        if (w & 1) {
+            matvec<m>(s, t.bits[k]);
+        }
+    }
+}
+} // namespace mrg32k3a_jump
+
 // L'Ecuyer's MRG32k3a combined multiple recursive generator, as implemented
 // by the device RNG API of oneMKL or oneMath
 struct MRG32k3a
@@ -446,9 +571,13 @@ struct MRG32k3a
         const auto word = [&state](std::size_t i) {
             return static_cast<std::uint32_t>(state.seed[i]);
         };
-        return bitgen_t(
-            engine_t({word(0), word(1), word(2), word(3), word(4), word(5)},
-                     {std::uint64_t{0}, subsequence << 12, subsequence >> 52}));
+        std::uint32_t s1[3] = {word(0), word(1), word(2)};
+        std::uint32_t s2[3] = {word(3), word(4), word(5)};
+        mrg32k3a_jump::jump<mrg32k3a_jump::m1>(s1, mrg32k3a_jump::jumps1,
+                                               subsequence);
+        mrg32k3a_jump::jump<mrg32k3a_jump::m2>(s2, mrg32k3a_jump::jumps2,
+                                               subsequence);
+        return bitgen_t(engine_t({s1[0], s1[1], s1[2], s2[0], s2[1], s2[2]}));
     }
 };
 } // namespace dpnp::kernels::rng
