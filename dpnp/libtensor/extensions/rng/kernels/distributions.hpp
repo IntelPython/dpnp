@@ -1031,11 +1031,16 @@ std::int64_t geometric(BitGenT &bg, const T p)
         T prod = p;
         const T q = T(1) - p;
         const T U = bg.template next_uniform<T>();
-        // rounding can stall the sum below U, until prod underflows
-        while ((U > sum) && (prod > T(0))) {
+        while (U > sum) {
             prod *= q;
-            sum += prod;
+            const T next = sum + prod;
             X++;
+            // rounding can stall the sum below U, while prod * q rounds
+            // back to the smallest subnormal for q above 1/2
+            if (next == sum) {
+                break;
+            }
+            sum = next;
         }
         return X;
     }
