@@ -1,38 +1,18 @@
 """oneMKL VM calls in the VM extension must release the GIL.
 
 On a CPU device oneMKL VM waits on the dependent events and computes on the
-calling thread. On an in-order queue those events are ordered after the work
-dpnp submits to keep arguments alive, so if that work needed the GIL, a VM call
-holding it would never return.
+calling thread, so a VM call holding the GIL would stop every other Python
+thread, dpctl's deferred releases included, until it returns.
 """
 
-import subprocess
-import sys
+import threading
+import time
 
 import dpctl
 import pytest
 
+import dpnp
 import dpnp.libtensor._vm_impl as vmi
-
-# Prints "novm" if oneMKL VM is not used for the subtraction, or "ok".
-_VM_AFTER_KEEP_ARGS_ALIVE = """
-import dpctl, dpnp
-import dpnp.libtensor._vm_impl as vmi
-q = dpctl.SyclQueue("cpu", property="in_order")
-xp = dpnp.linspace(10.0, 0.0, 5, sycl_queue=q)
-a, b = xp[-1:], xp[:1]
-out = dpnp.empty_like(a)
-if not vmi._mkl_sub_to_call(q, a.get_array(), b.get_array(), out.get_array()):
-    print("novm")
-    raise SystemExit
-for _ in range(100):
-    xs = xp[dpnp.argsort(xp)]  # keeps arguments alive
-    xs[-1:] - xs[:1]
-q.wait()
-print("ok")
-"""
-
-_TIMEOUT = 120  # seconds, a run takes about one
 
 
 def _cpu_device_with_fp64():
@@ -47,23 +27,44 @@ def _cpu_device_with_fp64():
     _cpu_device_with_fp64() is None,
     reason="requires a CPU device with fp64 support",
 )
-def test_in_order_queue_after_keep_args_alive():
+def test_vm_call_lets_other_threads_run():
+    q = dpctl.SyclQueue(_cpu_device_with_fp64(), property="in_order")
+    x = dpnp.linspace(0.0, 100.0, 2**24, sycl_queue=q)
+    out = dpnp.empty_like(x)
+    if not vmi._mkl_sin_to_call(q, x.get_array(), out.get_array()):
+        pytest.skip("oneMKL VM is not used for sin")
+    dpnp.sin(x, out=out)
+    q.wait()
+
+    ticks = []
+    stop = threading.Event()
+
+    def _tick():
+        while not stop.is_set():
+            ticks.append(time.perf_counter())
+            time.sleep(0.001)
+
+    th = threading.Thread(target=_tick)
+    th.start()
+    calls = []
     try:
-        res = subprocess.run(
-            [sys.executable, "-c", _VM_AFTER_KEEP_ARGS_ALIVE],
-            capture_output=True,
-            text=True,
-            timeout=_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail(
-            f"no progress in {_TIMEOUT}s: a oneMKL VM call holds the GIL "
-            "while waiting on events behind work keeping arguments alive. "
-            "It needs "
-            "py::gil_scoped_release."
-        )
-    assert res.returncode == 0, res.stderr
-    out = res.stdout.strip()
-    if out == "novm":
-        pytest.skip("oneMKL VM is not used for the subtraction")
-    assert out == "ok", out
+        for _ in range(20):
+            t0 = time.perf_counter()
+            dpnp.sin(x, out=out)
+            calls.append((t0, time.perf_counter()))
+        q.wait()
+    finally:
+        stop.set()
+        th.join()
+
+    call_ms = sum(t1 - t0 for t0, t1 in calls) * 1e3
+    if call_ms < 2 * len(calls):
+        pytest.skip("the VM calls are too short to observe another thread")
+    # a thread waiting for the GIL ticks at most once per call, one that can
+    # run while VM computes about once per millisecond
+    inside = sum(t0 < t < t1 for t0, t1 in calls for t in ticks)
+    assert inside >= 0.3 * call_ms, (
+        "another Python thread could not run during oneMKL VM calls: "
+        "a VM call holds the GIL (it needs py::gil_scoped_release); "
+        f"{inside} ticks in {call_ms:.1f} ms of VM calls"
+    )
