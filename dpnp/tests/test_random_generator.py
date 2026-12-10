@@ -1992,6 +1992,7 @@ class TestChecks:
             ("normal", ([1j, 2j],)),
             ("uniform", (numpy.array([1j]), 2.0)),
             ("uniform", (0.0, numpy.array(2j))),
+            ("choice", (2, None, True, numpy.array([0.5, 0.5j]))),
             ("binomial", (5, None)),
             ("triangular", (0.0, None, 2.0)),
             ("exponential", ("x",)),
