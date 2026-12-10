@@ -2225,12 +2225,11 @@ class TestMultivariate:
             ([0.5, 0.4], dpnp.float32, [ri._gamma, ri._exponential]),
             ([0.5] * 3, dpnp.float32, [ri._gamma]),
             ([0.5, 0.4], dpnp.float64, [ri._gamma]),
-            ([0.05] * 30, dpnp.float64, [ri._beta] * 29),
+            ([0.05] * 30, dpnp.float64, [ri._gamma, ri._exponential]),
         ],
     )
     def test_dirichlet_kernel(self, monkeypatch, alpha, dtype, kernels):
-        # where gamma variates underflow, float64 breaks a stick and float32
-        # takes their logarithms
+        # where gamma variates underflow, their logarithms are taken
         if dtype == dpnp.float64 and not has_support_aspect64():
             pytest.skip("fp64 is required")
 
@@ -2253,6 +2252,13 @@ class TestMultivariate:
         assert (res == 0).mean() < 1e-3
         assert (abs(res.sum(axis=-1, dtype=numpy.float64) - 1) < 1e-6).all()
 
+    @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
+    def test_dirichlet_float64_small_components(self):
+        # NumPy's stick rounded 8.7% of the last components to 0, where
+        # about 1e-15 are below the float64 range
+        res = default_rng(0).dirichlet([0.05] * 5, size=10**5)
+        assert float((res == 0).mean()) < 1e-4
+
     @pytest.mark.parametrize(
         "alpha", [[0.5, 1e-50], [1e-50, 0.2, 0.0], [1e-50, 1e-60]]
     )
@@ -2263,10 +2269,12 @@ class TestMultivariate:
         expected = numpy.tile(nonzero, (3, 1)).astype(numpy.float32)
         assert_array_equal(dpnp.asnumpy(res), expected)
 
-    def test_dirichlet_float32_tiny_alpha(self):
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_dirichlet_tiny_alpha(self, dtype):
         # E / alpha overflows, and bounding it split every row in half
-        alpha = [1e-40, 1e-40]
-        res = default_rng(0).dirichlet(alpha, size=10**4, dtype=dpnp.float32)
+        tiny = 1e-40 if dtype == dpnp.float32 else 1e-320
+        alpha = [tiny, tiny]
+        res = default_rng(0).dirichlet(alpha, size=10**4, dtype=dtype)
         res = dpnp.asnumpy(res)
         assert (res.max(axis=1) == 1).all()
         assert abs(res[:, 0].mean() - 0.5) < 0.05

@@ -2848,10 +2848,12 @@ class Generator:
         Limitations
         -----------
         `dtype` and `usm_type` are not in NumPy's signature. `alpha` is
-        copied to the host, where it is checked. In double precision, one
-        kernel is launched for every component when all of `alpha` is less
-        than 0.1, as NumPy does. In single precision, `alpha` below the
-        smallest ``float32`` value is 0.
+        copied to the host, where it is checked. Unlike NumPy, which breaks
+        a stick when all of `alpha` is less than 0.1, the samples are then
+        drawn from the logarithms of gamma variates, so that small
+        components are 0 only where they underflow; in single precision this
+        is also done for a sum of `alpha` below 1. In single precision,
+        `alpha` below the smallest ``float32`` value is 0.
 
         """
 
@@ -2860,7 +2862,6 @@ class Generator:
         if usm_type is None:
             usm_type = _usm_type_of(alpha)
         dtype = self._float_dtype(dtype, "dirichlet")
-        queue = self.sycl_queue
 
         k = len(alpha)
         if dpnp.is_supported_array_type(alpha):
@@ -2877,9 +2878,11 @@ class Generator:
         size = _normalize_size(size)
         shape = (() if size is None else size) + (k,)
 
-        # NumPy breaks a stick when all of alpha is below 0.1. In single
-        # precision a row is also 0 / 0 when all its gamma variates
-        # underflow, which is likely only for a sum of alpha below 1
+        # NumPy breaks a stick when all of alpha is below 0.1, where the
+        # gamma variates underflow, but the stick rounds its later components
+        # to 0 far more often than they are. In single precision a row is
+        # also 0 / 0 when all its gamma variates underflow, which is likely
+        # only for a sum of alpha below 1
         if k == 0 or not (
             alpha.max() < 0.1 or (dtype == numpy.float32 and alpha.sum() < 1)
         ):
@@ -2895,53 +2898,17 @@ class Generator:
             )
             res /= res.sum(axis=-1, keepdims=True)
             return res
+        return self._dirichlet_log_gamma(alpha, shape, dtype, usm_type)
 
-        if dtype == numpy.float32:
-            return self._dirichlet_log_gamma(alpha, shape, usm_type)
-
-        # With small alpha the gamma variates underflow, so break a stick
-        # by beta variates instead, as NumPy does. csum[j] is sum(alpha[j:]).
-        csum = numpy.cumsum(alpha[::-1])[::-1]
-        res = dpnp.zeros(
-            shape, dtype=dtype, usm_type=usm_type, sycl_queue=queue
-        )
-        if csum[0] == 0:
-            return res
-
-        batch = shape[:-1]
-        acc = dpnp.ones(batch, dtype=dtype, usm_type=usm_type, sycl_queue=queue)
-        last = k - 1
-        for j in range(k - 1):
-            if csum[j + 1] == 0:
-                # the stick left goes to component j
-                last = j
-                break
-            if alpha[j] == 0:
-                continue
-            v = self._float_sample(
-                ri._beta,
-                (),
-                batch,
-                dtype,
-                usm_type,
-                "dirichlet",
-                kernel_params=(alpha[j], csum[j + 1]),
-            )
-            res[..., j] = acc * v
-            acc *= 1 - v
-        res[..., last] = acc
-        return res
-
-    def _dirichlet_log_gamma(self, alpha, shape, usm_type):
+    def _dirichlet_log_gamma(self, alpha, shape, dtype, usm_type):
         """
-        Draw float32 Dirichlet samples of the host `alpha` from the logarithms
-        of the gamma variates, log G(a) = log G(a + 1) - E / a with E
-        standard exponential, normalized by a softmax, so that neither small
+        Draw Dirichlet samples of the host `alpha` from the logarithms of the
+        gamma variates, log G(a) = log G(a + 1) - E / a with E standard
+        exponential, normalized by a softmax, so that neither small
         components nor whole rows underflow.
 
         """
 
-        dtype = numpy.float32
         queue = self.sycl_queue
         with numpy.errstate(under="ignore"):
             alpha = alpha.astype(dtype)

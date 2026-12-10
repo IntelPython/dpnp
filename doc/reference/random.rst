@@ -69,6 +69,10 @@ Differences from NumPy
   which makes its tail too heavy for ``a`` close to 1.
 * ``multivariate_hypergeometric`` requires ``sum(colors)`` below ``10**9``
   for the ``"count"`` method too.
+* ``dirichlet`` draws from the logarithms of gamma variates where NumPy
+  breaks a stick, for ``alpha`` all below 0.1, so that small components are
+  0 only where they underflow, while NumPy's stick rounds many more of its
+  later components to 0.
 * ``choice`` always returns a sample without replacement in random order,
   so its ``shuffle`` parameter has no effect.
 * ``p`` of ``choice`` and ``pvals`` of ``multinomial`` are only checked when
