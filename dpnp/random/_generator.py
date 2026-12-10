@@ -3416,7 +3416,7 @@ class Generator:
                 raise ValueError("out must have the same shape as x")
             if not dpnp.can_cast(x.dtype, out.dtype, casting="safe"):
                 raise TypeError(
-                    f"Cannot cast array data from {x.dtype} to {out.dtype} "
+                    f"Cannot cast array data from {x.dtype!r} to {out.dtype!r} "
                     "according to the rule 'safe'"
                 )
 

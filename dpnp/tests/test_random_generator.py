@@ -2146,11 +2146,15 @@ class TestChecks:
         assert_raises(
             TypeError, rng.permuted, dpnp.zeros(3), out=numpy.zeros(3)
         )
-        assert_raises(
-            TypeError,
-            rng.permuted,
-            dpnp.zeros(3),
-            out=dpnp.zeros(3, dtype=dpnp.int32),
+        _assert_same_error(
+            lambda: np_rng.permuted(
+                numpy.zeros(3, dtype=numpy.float32),
+                out=numpy.zeros(3, dtype=numpy.int32),
+            ),
+            lambda: rng.permuted(
+                dpnp.zeros(3, dtype=dpnp.float32),
+                out=dpnp.zeros(3, dtype=dpnp.int32),
+            ),
         )
 
     def test_choice_axis(self):
