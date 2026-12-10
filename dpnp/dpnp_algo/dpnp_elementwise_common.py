@@ -100,10 +100,10 @@ class DPNPUnaryFunc(UnaryElementwiseFunc):
         array to be populated with function values, effectively
         evaluating `dst = func(src)`.
         The `impl_fn` is expected to return a 2-tuple of `SyclEvent`s.
-        The first event corresponds to data-management host tasks,
-        including lifetime management of argument Python objects to ensure
-        that their associated USM allocation is not freed before offloaded
-        computational tasks complete execution, while the second event
+        The first event corresponds to the deferred release of argument
+        Python objects, which keeps their associated USM allocations
+        from being freed before offloaded computational tasks complete
+        execution, while the second event
         corresponds to computational tasks associated with function evaluation.
     docs : {str}
         Documentation string for the unary function.
@@ -283,10 +283,10 @@ class DPNPUnaryTwoOutputsFunc(UnaryElementwiseFunc):
         array to be populated with function values, effectively
         evaluating `dst = func(src)`.
         The `impl_fn` is expected to return a 2-tuple of `SyclEvent`s.
-        The first event corresponds to data-management host tasks,
-        including lifetime management of argument Python objects to ensure
-        that their associated USM allocation is not freed before offloaded
-        computational tasks complete execution, while the second event
+        The first event corresponds to the deferred release of argument
+        Python objects, which keeps their associated USM allocations
+        from being freed before offloaded computational tasks complete
+        execution, while the second event
         corresponds to computational tasks associated with function evaluation.
     docs : {str}
         Documentation string for the unary function.
@@ -555,10 +555,10 @@ class DPNPBinaryFunc(BinaryElementwiseFunc):
         array to be populated with function values,
         i.e. `dst=func(src1, src2)`.
         The `impl_fn` is expected to return a 2-tuple of `SyclEvent`s.
-        The first event corresponds to data-management host tasks,
-        including lifetime management of argument Python objects to ensure
-        that their associated USM allocation is not freed before offloaded
-        computational tasks complete execution, while the second event
+        The first event corresponds to the deferred release of argument
+        Python objects, which keeps their associated USM allocations
+        from being freed before offloaded computational tasks complete
+        execution, while the second event
         corresponds to computational tasks associated with function
         evaluation.
     docs : {str}
@@ -576,8 +576,8 @@ class DPNPBinaryFunc(BinaryElementwiseFunc):
         array to be populated with function values,
         i.e. `dst=func(dst, src)`.
         The `impl_fn` is expected to return a 2-tuple of `SyclEvent`s.
-        The first event corresponds to data-management host tasks,
-        including async lifetime management of Python arguments,
+        The first event corresponds to the deferred release of Python
+        arguments,
         while the second event corresponds to computational tasks
         associated with function evaluation.
     acceptance_fn : {None, callable}, optional
@@ -956,10 +956,10 @@ class DPNPBinaryTwoOutputsFunc(BinaryElementwiseFunc):
         array to be populated with function values, effectively
         evaluating `dst = func(src)`.
         The `impl_fn` is expected to return a 2-tuple of `SyclEvent`s.
-        The first event corresponds to data-management host tasks,
-        including lifetime management of argument Python objects to ensure
-        that their associated USM allocation is not freed before offloaded
-        computational tasks complete execution, while the second event
+        The first event corresponds to the deferred release of argument
+        Python objects, which keeps their associated USM allocations
+        from being freed before offloaded computational tasks complete
+        execution, while the second event
         corresponds to computational tasks associated with function evaluation.
     docs : {str}
         Documentation string for the binary function.
