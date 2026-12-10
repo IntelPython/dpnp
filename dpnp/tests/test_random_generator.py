@@ -575,6 +575,12 @@ class TestFloatMethods:
             assert abs(numpy.quantile(res, q) - expected) < 0.03 * expected
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_wald_inf_mean(self, dtype):
+        # NaN, as NumPy, rather than the limit scale / n**2
+        res = default_rng(0).wald(numpy.inf, 1.0, size=100, dtype=dtype)
+        assert dpnp.isnan(res).all()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("dfnum, dfden", [(2e19, 2e19), (3e38, 3e38)])
     def test_f_large_df(self, dfnum, dfden, dtype):
         # the products of a chi-square and the other degrees of freedom
