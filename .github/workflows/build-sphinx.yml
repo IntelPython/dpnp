@@ -120,12 +120,13 @@ jobs:
       # to a versioning error, i.e. compatibility issue as the DPC++ compiler only guarantees
       # backwards compatibility, not forward compatibility (DPC++ RT may not run a binary built
       # with a newer version of the DPC++ compiler).
-      # Installing dpctl via the pip manager has no such limitation, as the package has no
-      # run dependency on the DPC++ RT pip package, so this is why the step is necessary here.
+      # Installing dpctl via the pip manager with --no-deps has no such limitation, as it leaves
+      # out the DPC++ RT pip packages the dpctl wheel requires, so this is why the step is
+      # necessary here.
       - name: Install dpctl
         if: env.oneapi-pkgs-env == ''
         run: |
-          pip install -r ${{ env.dpctl-pkg-txt }}
+          pip install --no-deps -r ${{ env.dpctl-pkg-txt }}
 
       - name: Conda info
         run: |
