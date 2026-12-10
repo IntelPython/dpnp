@@ -2746,7 +2746,7 @@ class Generator:
         nbad : {int, array_like of ints, dpnp.ndarray, usm_ndarray}
             The number of bad items, non-negative.
         nsample : {int, array_like of ints, dpnp.ndarray, usm_ndarray}
-            The number of items drawn, at least 1 and at most
+            The number of items drawn, non-negative and at most
             ``ngood + nbad``.
         size : {None, int, tuple of ints}, optional
             Output shape. With ``None``, the broadcast shape of `ngood`, `nbad`
