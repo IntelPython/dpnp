@@ -86,6 +86,7 @@ pre
 prepend
 prepended
 prepending
+probit
 reentrant
 representable
 resampling

@@ -213,6 +213,7 @@ MACRO_DEFINE_IMPL(erfc, Erfc);
 MACRO_DEFINE_IMPL(erfcx, Erfcx);
 MACRO_DEFINE_IMPL(erfinv, Erfinv);
 MACRO_DEFINE_IMPL(erfcinv, Erfcinv);
+MACRO_DEFINE_IMPL(ndtri, Ndtri);
 } // namespace impl
 
 void init_erf_funcs(py::module_ m)
@@ -244,5 +245,9 @@ void init_erf_funcs(py::module_ m)
     impl::populate<impl::ErfcinvContigFactory, impl::ErfcinvStridedFactory>(
         m, "_erfcinv", "", impl::erfcinv_contig_dispatch_vector,
         impl::erfcinv_strided_dispatch_vector);
+
+    impl::populate<impl::NdtriContigFactory, impl::NdtriStridedFactory>(
+        m, "_ndtri", "", impl::ndtri_contig_dispatch_vector,
+        impl::ndtri_strided_dispatch_vector);
 }
 } // namespace dpnp::tensor::py_internal
