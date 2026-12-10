@@ -437,9 +437,16 @@ T vonmises(BitGenT &bg, StandardNormal<T> &normal, const T mu, const T kappa)
     }
     else {
         // a wrapped normal approximates the distribution for large kappa;
-        // NumPy wraps it by one turn only, which leaves a large mu outside
-        // [-pi, pi]
-        return wrap(mu + sycl::sqrt(T(1) / kappa) * normal(bg));
+        // NumPy's one turn is exact up to 3 pi and keeps an infinite mu's
+        // inf, and the fmod wrap takes what is still outside [-pi, pi]
+        T result = mu + sycl::sqrt(T(1) / kappa) * normal(bg);
+        if (result < -pi) {
+            result += T(2) * pi;
+        }
+        if (result > pi) {
+            result -= T(2) * pi;
+        }
+        return sycl::isinf(result) ? result : wrap(result);
     }
 
     // W = (1 + s Z) / (s + Z) for Z = cos(pi U), through 1 - W =
