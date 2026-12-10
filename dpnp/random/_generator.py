@@ -2946,10 +2946,14 @@ class Generator:
         with numpy.errstate(under="ignore"):
             alpha = alpha.astype(dtype)
         nonzero = alpha > 0
-        if not nonzero.any():
-            return dpnp.zeros(
+        if nonzero.sum() <= 1:
+            # every row is the one-hot row of the nonzero component, if any
+            res = dpnp.zeros(
                 shape, dtype=dtype, usm_type=usm_type, sycl_queue=queue
             )
+            if nonzero.any():
+                res[..., int(numpy.flatnonzero(nonzero)[0])] = 1
+            return res
 
         log_g = self._float_sample(
             ri._gamma,
@@ -2974,17 +2978,37 @@ class Generator:
         def _on_device(x):
             return dpnp.asarray(x, usm_type=usm_type, sycl_queue=queue)
 
-        # a component of zero alpha is exactly 0, and the bound keeps a row
-        # of tiny alpha from becoming -inf throughout
-        e /= _on_device(numpy.where(nonzero, alpha, 1))
-        e = dpnp.minimum(e, numpy.finfo(dtype).max)
-        log_g -= e
-        log_g -= _on_device(numpy.where(nonzero, 0, numpy.inf).astype(dtype))
+        # E / a overflows only for tiny alpha, and then the component of the
+        # smallest E / a takes the whole row
+        tiny = alpha[nonzero].min() < 64 / numpy.finfo(dtype).max
+        if tiny:
+            # log(E / a), +inf for a component of zero alpha
+            with numpy.errstate(divide="ignore"):
+                log_alpha = numpy.where(nonzero, numpy.log(alpha), -numpy.inf)
+            log_e = dpnp.log(e)
+            log_e -= _on_device(log_alpha.astype(dtype))
 
-        log_g -= log_g.max(axis=-1, keepdims=True)
+        e /= _on_device(numpy.where(nonzero, alpha, 1))
+        log_g -= e
+        if not nonzero.all():
+            # a component of zero alpha is exactly 0
+            zero_inf = numpy.where(nonzero, 0, numpy.inf).astype(dtype)
+            log_g -= _on_device(zero_inf)
+
+        log_max = log_g.max(axis=-1, keepdims=True)
+        if tiny:
+            dead = log_max == -numpy.inf
+            log_max = dpnp.where(dead, 0, log_max)
+        log_g -= log_max
         res = dpnp.exp(log_g, out=log_g)
         res /= res.sum(axis=-1, keepdims=True)
-        return res
+        if not tiny:
+            return res
+        one_hot = (
+            dpnp.arange(alpha.size, usm_type=usm_type, sycl_queue=queue)
+            == dpnp.argmin(log_e, axis=-1)[..., None]
+        )
+        return dpnp.where(dead, one_hot, res)
 
     def multinomial(self, n, pvals, size=None, *, usm_type=None):
         """
