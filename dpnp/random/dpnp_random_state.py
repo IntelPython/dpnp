@@ -518,6 +518,9 @@ class RandomState:
 
         """
         self._generator._check_queues(alpha)
+        if usm_type is None:
+            # before alpha is copied to the host
+            usm_type = _usm_type_of(alpha)
         if dpnp.is_supported_array_type(alpha):
             # the Generator copies alpha to the host anyway
             alpha = dpnp.asnumpy(alpha)
@@ -679,6 +682,9 @@ class RandomState:
 
         """
         self._generator._check_queues(n, pvals)
+        if usm_type is None:
+            # before a device n is replaced with int(n)
+            usm_type = _usm_type_of(n, pvals)
         t = type(n)
         if isinstance(n, numpy.ndarray) or dpnp.is_supported_array_type(n):
             # as NumPy, which takes int(n) of a 0-d array
@@ -708,7 +714,7 @@ class RandomState:
             return dpnp.empty(
                 shape,
                 dtype=_int64,
-                usm_type=usm_type or _usm_type_of(pvals),
+                usm_type=usm_type,
                 sycl_queue=self._sycl_queue,
             )
         return self._generator.multinomial(n, pvals, size, usm_type=usm_type)
