@@ -64,10 +64,11 @@ Usage:
 
 Prints the build matrix as JSON for strategy.matrix: {"include": [{"platform":
 "linux", "name": "Linux", "python": "3.14"}, ...]}, every platform with every
-Python version. For a pull_request event only the oldest and the newest regular
-versions and the newest free-threaded one are listed. --github-output also
-writes NAME=<matrix> to $GITHUB_OUTPUT, for later jobs. Standard library only;
-reading pyproject.toml needs Python 3.11 or newer for tomllib.
+Python version. For a pull_request or merge_group event only the oldest and the
+newest regular versions and the newest free-threaded one are listed.
+--github-output also writes NAME=<matrix> to $GITHUB_OUTPUT, for later jobs.
+Standard library only; reading pyproject.toml needs Python 3.11 or newer for
+tomllib.
 """
 
 import argparse
@@ -183,7 +184,7 @@ OS_CLASSIFIERS = {
     "Operating System :: MacOS": ("macos",),
 }
 
-PULL_REQUEST_EVENTS = ("pull_request",)
+PULL_REQUEST_EVENTS = ("pull_request", "merge_group")
 OLDEST_MINOR = 10
 FREE_THREADED_MINOR = 13
 # A Free Threading classifier adds 3.Nt from 3.14, the first supported one,
@@ -661,8 +662,8 @@ def declared_platforms(system: str, selector: Path) -> list[str]:
 
 def for_event(pythons: list[Python], event: str) -> list[Python]:
     """
-    All of them, or for a pull request the oldest and newest regular ones and
-    the newest free-threaded one.
+    All of them, or for a pull request or a merge queue group the oldest and
+    newest regular ones and the newest free-threaded one.
     """
     if event not in PULL_REQUEST_EVENTS:
         return pythons
