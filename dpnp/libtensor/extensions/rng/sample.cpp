@@ -143,12 +143,21 @@ std::pair<sycl::event, sycl::event>
         throw py::value_error("The seed has too many words.");
     }
 
-    // hold the parameters in a tuple, to keep them alive with the result
     const py::tuple params_tuple(params);
     std::vector<ParamArg> param_args;
     param_args.reserve(params_tuple.size());
+    // the array parameters, the only ones the kernel reads after the call
+    std::vector<py::object> arrays;
     for (std::size_t i = 0; i < params_tuple.size(); ++i) {
         param_args.push_back(to_param_arg(i, exec_q, params_tuple[i], result));
+        if (param_args.back().data != nullptr) {
+            arrays.emplace_back(params_tuple[i]);
+        }
+    }
+    // the most any sampler takes, checked before anything is submitted
+    constexpr std::size_t max_array_params = 3;
+    if (arrays.size() > max_array_params) {
+        throw py::value_error("Too many parameter arrays.");
     }
 
     rng_ns::EngineState state{};
@@ -171,8 +180,27 @@ std::pair<sycl::event, sycl::event>
         return std::make_pair(sycl::event{}, sycl::event{});
     }
 
-    sycl::event args_ev = dpnp::utils::keep_args_alive(
-        exec_q, {result, params_tuple}, {sample_ev});
+    // Keep only the arrays alive: the kernel has copies of the scalars, and
+    // any object other than an array takes a second host task, which holds
+    // the GIL. keep_args_alive takes a list of a size fixed at compile time.
+    using dpnp::utils::keep_args_alive;
+    sycl::event args_ev;
+    switch (arrays.size()) {
+    case 0:
+        args_ev = keep_args_alive(exec_q, {result}, {sample_ev});
+        break;
+    case 1:
+        args_ev = keep_args_alive(exec_q, {result, arrays[0]}, {sample_ev});
+        break;
+    case 2:
+        args_ev = keep_args_alive(exec_q, {result, arrays[0], arrays[1]},
+                                  {sample_ev});
+        break;
+    default:
+        args_ev = keep_args_alive(
+            exec_q, {result, arrays[0], arrays[1], arrays[2]}, {sample_ev});
+        break;
+    }
 
     return std::make_pair(args_ev, sample_ev);
 }
