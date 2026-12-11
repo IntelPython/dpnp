@@ -159,15 +159,9 @@ sycl::event submit_sample(sycl::queue &exec_q,
         }
     }
 
-    // with a global size of n_wi, the work-group size is one of its divisors,
-    // which can be as small as one work-item, so it is rounded up to let the
-    // runtime pick a large one
-    constexpr std::size_t m = 256;
-    const std::size_t gws = ((n_wi + m - 1) / m) * m;
-
     return exec_q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
-        cgh.parallel_for<SampleKernel>(sycl::range<1>(gws), kernel);
+        cgh.parallel_for<SampleKernel>(rng_ns::launch_range(n_wi), kernel);
     });
 }
 
