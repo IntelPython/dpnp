@@ -888,6 +888,11 @@ class TestLegacy:
             ("choice", (3, 2, True, [0.5, -0.5, 1.0])),
             ("choice", (3, 2, True, [0.5, nan, 0.5])),
             ("choice", (3, 3, False, [0.5, 0.5, 0.0])),
+            # a sum that wraps in uint64
+            (
+                "choice",
+                (2, None, True, numpy.array([2**63, 2**63 + 1], "u8")),
+            ),
             ("multinomial", (3, [0.5, 1.5])),
             ("multinomial", (3, [0.7, 0.7, 0.0])),
             ("dirichlet", ([1.0, 0.0],)),
@@ -895,7 +900,10 @@ class TestLegacy:
     )
     def test_same_error_as_numpy_on_device(self, name, args):
         # unlike Generator, RandomState checks the parameters on the device
-        dp_args = [dpnp.asarray(a) if isinstance(a, list) else a for a in args]
+        dp_args = [
+            dpnp.asarray(a) if isinstance(a, (list, numpy.ndarray)) else a
+            for a in args
+        ]
         _assert_same_error(
             lambda: getattr(numpy.random.RandomState(0), name)(*args),
             lambda: getattr(RandomState(0), name)(*dp_args),

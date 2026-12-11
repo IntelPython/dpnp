@@ -3628,7 +3628,8 @@ class Generator:
             if p_dev.size != pop_size:
                 raise ValueError(msgs["p_size"])
             if p_host is None and self._check_device:
-                p_check = p_dev
+                # NumPy sums in float64, where an integer sum would wrap
+                p_check = _on_device(p_dev)
                 atol = numpy.sqrt(numpy.finfo(numpy.float64).eps)
                 if dpnp.issubdtype(p_dev.dtype, dpnp.floating):
                     atol = max(atol, numpy.sqrt(numpy.finfo(p_dev.dtype).eps))
