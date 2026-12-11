@@ -2901,7 +2901,7 @@ class Generator:
             lo_lim, hi_lim = int(info.min), int(info.max)
         dt_name = "bool" if dtype == numpy.bool_ else str(dtype)
 
-        def _check_bounds(low, high):
+        def _check_limits(low, high):
             # the checks of NumPy, for host bounds only
             if low is not None and numpy.any(numpy.less(low, lo_lim)):
                 raise ValueError(f"low is out of bounds for {dt_name}")
@@ -2909,6 +2909,9 @@ class Generator:
                 numpy.greater(high, hi_lim if endpoint else hi_lim + 1)
             ):
                 raise ValueError(f"high is out of bounds for {dt_name}")
+
+        def _check_order(low, high):
+            # on the truncated bounds, compared exactly
             if low is None or high is None:
                 return
             if numpy.any(
@@ -2936,29 +2939,31 @@ class Generator:
                 # bounds on the device are not checked
                 return None if dpnp.is_supported_array_type(x) else x
 
-            _check_bounds(
-                *(
-                    None if x is None else numpy.asarray(x)
-                    for x in map(_on_host, params)
-                )
-            )
+            host = [
+                None if x is None else numpy.asarray(x)
+                for x in map(_on_host, params)
+            ]
+            _check_limits(*host)
+            # exact integers, truncated as in NumPy, since max + 1 fits the
+            # wide type only after the shift
+            host = [
+                None if x is None else numpy.frompyfunc(int, 1, 1)(x)
+                for x in host
+            ]
+            _check_order(*host)
 
-            def _to_bound(x, shift):
+            def _to_bound(x, exact, shift):
                 if dpnp.is_supported_array_type(x):
                     x = dpnp.asarray(x, dtype=wide, sycl_queue=queue)
                     return (x - shift if shift else x).astype(dtype, copy=False)
                 if not _is_array(x):
-                    return int(x) - shift
-                # exact integers, truncated as in NumPy, since max + 1 fits
-                # the wide type only after the shift
-                x = numpy.frompyfunc(int, 1, 1)(numpy.asarray(x)) - shift
-                x = dpnp.asarray(
-                    x.astype(wide), usm_type=usm_type, sycl_queue=queue
-                )
+                    return int(exact) - shift
+                x = numpy.asarray(exact - shift).astype(wide)
+                x = dpnp.asarray(x, usm_type=usm_type, sycl_queue=queue)
                 return x.astype(dtype)
 
-            low = _to_bound(low, 0)
-            high = _to_bound(high, 0 if endpoint else 1)
+            low = _to_bound(low, host[0], 0)
+            high = _to_bound(high, host[1], 0 if endpoint else 1)
             return self._sample(
                 ri._integers,
                 params,
@@ -2970,7 +2975,8 @@ class Generator:
 
         low = int(low)
         high = int(high)
-        _check_bounds(low, high)
+        _check_limits(low, high)
+        _check_order(low, high)
         if not endpoint:
             high -= 1
 

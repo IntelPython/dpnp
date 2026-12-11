@@ -1362,11 +1362,29 @@ class TestIntegers:
         res = default_rng(0).integers([0.5, -0.5], 2.5, size=(1000, 2))
         assert_equal(numpy.unique(dpnp.asnumpy(res)), [0, 1])
 
+    def test_mixed_sign_bounds(self):
+        # compared exactly, where int64 with uint64 promotes to float64
+        low = numpy.array([2**53], dtype=numpy.int64)
+        high = numpy.array([2**53 + 1], dtype=numpy.uint64)
+        res = default_rng(0).integers(low, high, size=10)
+        assert (dpnp.asnumpy(res) == 2**53).all()
+        assert_raises_regex(
+            ValueError,
+            "low > high",
+            default_rng(0).integers,
+            high,
+            low,
+            endpoint=True,
+        )
+
     @pytest.mark.parametrize(
         "args, kwargs, msg",
         [
             ((5, 5), {}, "low >= high"),
             ((5, 4), {"endpoint": True}, "low > high"),
+            # checked after the truncation, as in NumPy
+            (([1.1], [1.9]), {}, "low >= high"),
+            (([1.1], 1.9), {}, "low >= high"),
             ((-1, 5), {"dtype": numpy.uint8}, "low is out of bounds for uint8"),
             (
                 (0, 257),
