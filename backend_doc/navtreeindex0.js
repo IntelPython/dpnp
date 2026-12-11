@@ -10,10 +10,9 @@ var NAVTREEINDEX0 =
 "dpnp__iface_8hpp_source.html":[2,0,0,0],
 "dpnp__iface__fptr_8hpp_source.html":[2,0,0,1],
 "dpnp__iface__random_8hpp_source.html":[2,0,0,2],
-"dpnp__pstl_8hpp_source.html":[2,0,1,1],
-"dpnp__random__state_8hpp_source.html":[2,0,1,2],
-"dpnp__utils_8hpp_source.html":[2,0,1,3],
-"dpnpc__memory__adapter_8hpp_source.html":[2,0,1,4],
+"dpnp__random__state_8hpp_source.html":[2,0,1,1],
+"dpnp__utils_8hpp_source.html":[2,0,1,2],
+"dpnpc__memory__adapter_8hpp_source.html":[2,0,1,3],
 "files.html":[2,0],
 "functions.html":[1,3,0],
 "functions_vars.html":[1,3,1],
@@ -163,7 +162,7 @@ var NAVTREEINDEX0 =
 "hierarchy.html":[1,2],
 "index.html":[],
 "pages.html":[],
-"queue__sycl_8hpp_source.html":[2,0,1,5],
+"queue__sycl_8hpp_source.html":[2,0,1,4],
 "struct_d_p_n_p_func_data.html":[0,1,0],
 "struct_d_p_n_p_func_data.html#a591831d25d776b9ce6ef0a328bda9ddc":[0,1,0,3],
 "struct_d_p_n_p_func_data.html#a59c07232bc3830e89d5abe5447a24816":[0,1,0,2],
@@ -173,5 +172,5 @@ var NAVTREEINDEX0 =
 "structmcg59__struct.html":[1,0,4],
 "structmt19937__struct.html":[1,0,5],
 "topics.html":[0],
-"verbose_8hpp_source.html":[2,0,1,6]
+"verbose_8hpp_source.html":[2,0,1,5]
 };
