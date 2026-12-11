@@ -23,6 +23,8 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added the multivariate distributions, `permutation`, `shuffle`, `permuted`, `choice` and `bytes` to `dpnp.random.Generator` [#3160](https://github.com/IntelPython/dpnp/pull/3160)
 * Added the `dpnp.random.PCG64DXSM` bit generator, which matches `numpy.random.PCG64DXSM` for raw values, `random`, `uniform` and `bytes` [#3161](https://github.com/IntelPython/dpnp/pull/3161)
 * Added the `dpnp.random.MRG32k3a` bit generator [#3161](https://github.com/IntelPython/dpnp/pull/3161)
+* Added `dpnp.random.get_state`, `dpnp.random.set_state`, `dpnp.random.get_bit_generator` and `dpnp.random.set_bit_generator`, and support for a bit generator as the seed of `dpnp.random.RandomState` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
+* Added the other methods of `numpy.random.RandomState` to `dpnp.random.RandomState`: `seed`, `set_state`, `random`, `random_integers`, `tomaxint`, `choice`, `bytes`, `shuffle`, `permutation` and the distributions from `beta` to `zipf` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
 
 ### Changed
 
@@ -44,6 +46,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Changed `dpnp.asarray`, `dpnp.tensor.asarray` and assignment through basic indexing (e.g. `x[0] = 1`, `x[:, 0] = 0`) to fill a scalar or 0-d NumPy array on the device instead of copying it from the host, which waited for all work queued on the device, so binary operators and functions with a Python or NumPy scalar operand (e.g. `2 * x`, `x == 0`, `dpnp.clip(x, 0, 1)`) no longer block the host. Code that reads the memory directly, e.g. with `x.usm_data.copy_to_host()`, must call `x.sycl_queue.wait()` first, and a scalar written through an array on another queue that shares the memory, e.g. from `dpnp.from_dlpack(x)` or `x.to_device(q)`, needs a wait for that queue before it is read through `x` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of filling an array with a nonzero value on a CPU device, e.g. in `dpnp.full`, `dpnp.tensor.full` and `x[...] = 1` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of `dpnp.ptp`, `dpnp.bincount`, `dpnp.histogram`, `dpnp.histogram_bin_edges`, `dpnp.histogram2d`, `dpnp.histogramdd`, `dpnp.insert`, `dpnp.trim_zeros` and indexing of `dpnp.ndarray.flat` with an integer array by computing the minimum and the maximum in a single pass with `dpnp.minmax` [#3214](https://github.com/IntelPython/dpnp/pull/3214)
+* Reimplemented `dpnp.random.RandomState` and the `dpnp.random` functions on device kernels, drawing on the queue of the generator. `device`, `usm_type` and `sycl_queue` are now keyword-only, `usm_type` defaults to the USM type of the array parameters, `randint(dtype=int)` returns `int64` and `shuffle` requires a `dpnp.ndarray` or `usm_ndarray` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
 
 ### Deprecated
 
@@ -88,6 +91,8 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.ndarray.to_device` and `dpnp.tensor.usm_ndarray.to_device` returning a view on a queue that wasn't ordered after the work queued on the original queue, so a write or read through the view could run before that work [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
+* Fixed `geometric`, `pareto` and `laplace` of `dpnp.random` to give NumPy's distributions: `geometric` counted the failures instead of the trials, `pareto` drew from the Pareto I distribution instead of the Lomax one, and `laplace` with `scale=0` returned 0 instead of `loc` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
+* Fixed `multivariate_normal`, `multinomial` and `shuffle` of `dpnp.random`, which copied every input to a new queue, so that `multivariate_normal` raised `ValueError` and each call of the others left a queue alive [#3162](https://github.com/IntelPython/dpnp/pull/3162)
 
 ### Security
 
