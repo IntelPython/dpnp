@@ -71,9 +71,12 @@ public:
     {
     }
 
-    void operator()(sycl::id<1> id) const
+    void operator()(sycl::nd_item<1> it) const
     {
-        const std::size_t w = id[0];
+        const std::size_t w = it.get_global_id(0);
+        if (w >= n_wi_) {
+            return;
+        }
         const T mask = (T(1) << idx_bits_) - 1;
         auto bg = EngineTraitsT::make(state_, w);
 
@@ -135,9 +138,12 @@ public:
     {
     }
 
-    void operator()(sycl::id<1> id) const
+    void operator()(sycl::nd_item<1> it) const
     {
-        const std::size_t w = id[0];
+        const std::size_t w = it.get_global_id(0);
+        if (w >= n_wi_) {
+            return;
+        }
         auto bg = EngineTraitsT::make(state_, w);
 
         for (std::size_t r = w; r < rows_; r += n_wi_) {

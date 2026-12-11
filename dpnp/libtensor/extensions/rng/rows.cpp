@@ -138,7 +138,7 @@ sycl::event submit_permutation(sycl::queue &exec_q,
         cgh.depends_on(depends);
         using Kernel = rng_ns::PermutationFromKeysFunctor<EngineTraitsT, T>;
         cgh.parallel_for<Kernel>(
-            sycl::range<1>(n_wi),
+            rng_ns::launch_range(n_wi),
             Kernel(state, reinterpret_cast<const T *>(keys), idx_bits, row_len,
                    reinterpret_cast<std::int64_t *>(out), n, n_wi));
     });
@@ -243,7 +243,7 @@ sycl::event submit_multinomial(sycl::queue &exec_q,
         cgh.depends_on(depends);
         using Kernel = rng_ns::MultinomialFunctor<EngineTraitsT, T>;
         cgh.parallel_for<Kernel>(
-            sycl::range<1>(n_wi),
+            rng_ns::launch_range(n_wi),
             Kernel(state, n, reinterpret_cast<const T *>(pvals), p_rows, d,
                    reinterpret_cast<std::int64_t *>(out), rows, n_wi));
     });

@@ -137,10 +137,6 @@ sycl::event submit_sample(sycl::queue &exec_q,
                           const std::vector<sycl::event> &depends)
 {
     const std::size_t n_wi = rng_ns::num_work_items<EngineTraitsT>(nelems, L);
-    // with a global size of n_wi alone, the work-group size is one of its
-    // divisors, which can be as small as one work-item
-    constexpr std::size_t lws = 256;
-    const std::size_t gws = ((n_wi + lws - 1) / lws) * lws;
 
     return exec_q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
@@ -148,7 +144,7 @@ sycl::event submit_sample(sycl::queue &exec_q,
         using SampleKernel =
             rng_ns::SampleFunctor<EngineTraitsT, SamplerT, L, Cyclic>;
         cgh.parallel_for<SampleKernel>(
-            sycl::nd_range<1>(sycl::range<1>(gws), sycl::range<1>(lws)),
+            rng_ns::launch_range(n_wi),
             SampleKernel(state, sampler, res, nelems, n_wi));
     });
 }
