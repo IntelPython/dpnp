@@ -2817,7 +2817,8 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
 <span class="sd">        the samples are inside [`left`, `right`] also where NumPy's products</span>
-<span class="sd">        with ``right - left`` overflow or underflow.</span>
+<span class="sd">        with ``right - left`` overflow or underflow, and NaN where</span>
+<span class="sd">        ``right - left`` itself overflows in `dtype`.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
