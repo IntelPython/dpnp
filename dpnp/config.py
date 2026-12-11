@@ -83,5 +83,13 @@ class _ConfigModule(types.ModuleType):
         else:
             super().__setattr__(name, value)
 
+    def __delattr__(self, name):
+        # pytest 9.2's monkeypatch undo deletes what isn't in the module dict
+        if name in _DEPRECATED_SETTINGS:
+            _warn_deprecated(name)
+            _deprecated_values.pop(name, None)
+        else:
+            super().__delattr__(name)
+
 
 sys.modules[__name__].__class__ = _ConfigModule
