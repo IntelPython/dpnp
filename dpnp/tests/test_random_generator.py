@@ -626,6 +626,22 @@ class TestFloatMethods:
         assert abs(numpy.median(res) - 1) < 0.01
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("df", [0.5, 1.0])
+    def test_noncentral_large_nonc(self, df, dtype):
+        # past the int64 Poisson draws of the mixture, which gave NaN
+        nonc = 2e19
+        rng = default_rng(0)
+        res = rng.noncentral_chisquare(df, nonc, size=10**4, dtype=dtype)
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        assert numpy.isfinite(res).all()
+        assert abs(res.mean() / nonc - 1) < 1e-6
+
+        res = rng.noncentral_f(df, 1e30, nonc, size=10**4, dtype=dtype)
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        assert numpy.isfinite(res).all()
+        assert abs(res.mean() * df / nonc - 1) < 1e-6
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
         n = 10**6
