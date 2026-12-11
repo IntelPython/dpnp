@@ -45,7 +45,6 @@ updates:
           - "mkl-devel-dpcpp"
           - "ninja"
           - "numpy"
-          - "onedpl-devel"
           - "pytest"
           - "scikit-build"
           - "scikit-build-core"

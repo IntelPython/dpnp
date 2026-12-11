@@ -54,6 +54,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Removed the `USE_GROUP_LOAD_STORE` macro from the libtensor header `utils/sycl_utils.hpp`, so `sub_group_load` and `sub_group_store` always use the `sycl_ext_oneapi_group_load_store` extension; the `sycl::sub_group` member load/store fallback it selected does not compile with DPC++ 2026.0, the minimum supported compiler [#3174](https://github.com/IntelPython/dpnp/pull/3174)
 * Removed the legacy implementation of `dpnp.partition` from the backend [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Removed the Intel channel conda recipe and the `conda-package.yml` workflow; `conda-recipe/` is now the conda-forge recipe that was `conda-recipe-cf/` [#3151](https://github.com/IntelPython/dpnp/pull/3151)
+* Removed the oneDPL build dependency (`onedpl-devel`); `dpnp.gcd` and `dpnp.lcm` no longer use it [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 
 ### Fixed
 
@@ -84,6 +85,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
 * Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
+* Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 
 ### Security
 

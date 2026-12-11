@@ -35,6 +35,7 @@
 #include <cmath>
 #include <complex>
 #include <limits>
+#include <type_traits>
 
 #include <sycl/sycl.hpp>
 
@@ -144,5 +145,32 @@ T logaddexp(T x, T y)
                    : ((tmp <= zero) ? y + sycl::log1p(sycl::exp(tmp))
                                     : std::numeric_limits<T>::quiet_NaN());
     }
+}
+
+// std::gcd isn't callable in a SYCL kernel with some standard libraries.
+// gcd(min, 0) and gcd(min, min) wrap to min, as in NumPy.
+template <typename T>
+T gcd(const T x, const T y)
+{
+    static_assert(std::is_integral_v<T> && !std::is_same_v<T, bool>);
+    using uT = std::make_unsigned_t<T>;
+
+    uT a = static_cast<uT>(x);
+    uT b = static_cast<uT>(y);
+    if constexpr (std::is_signed_v<T>) {
+        if (x < 0) {
+            a = uT(0) - a;
+        }
+        if (y < 0) {
+            b = uT(0) - b;
+        }
+    }
+
+    while (b != 0) {
+        const uT t = a % b;
+        a = b;
+        b = t;
+    }
+    return static_cast<T>(a);
 }
 } // namespace dpnp::tensor::math_utils

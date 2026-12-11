@@ -28,8 +28,11 @@
 
 #pragma once
 
-#include <oneapi/dpl/numeric>
+#include <type_traits>
+
 #include <sycl/sycl.hpp>
+
+#include "utils/math_utils.hpp"
 
 namespace dpnp::tensor::kernels::gcd
 {
@@ -44,7 +47,7 @@ struct GcdFunctor
         static_assert(std::is_same_v<argT1, argT2>,
                       "Input types are expected to be the same");
 
-        return oneapi::dpl::gcd(in1, in2);
+        return dpnp::tensor::math_utils::gcd(in1, in2);
     }
 };
 } // namespace dpnp::tensor::kernels::gcd

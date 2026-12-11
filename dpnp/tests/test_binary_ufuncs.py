@@ -1067,6 +1067,17 @@ class TestRationalFunctions:
         result = getattr(dpnp, func)(ia, b)
         assert_array_equal(result, expected)
 
+    @pytest.mark.parametrize("func", ["gcd", "lcm"])
+    @pytest.mark.parametrize("dt", get_integer_dtypes(no_unsigned=True))
+    def test_signs_and_zeros(self, func, dt):
+        a = numpy.array([-12, 12, -12, 0, -7, 0], dtype=dt)
+        b = numpy.array([20, -20, -20, -5, 0, 0], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        expected = getattr(numpy, func)(a, b)
+        result = getattr(dpnp, func)(ia, ib)
+        assert_array_equal(result, expected)
+
     @pytest.mark.parametrize("sign", [1, -1])
     @pytest.mark.parametrize("dt", get_integer_dtypes(no_unsigned=True))
     def test_gcd_overflow(self, sign, dt):
@@ -1090,6 +1101,19 @@ class TestRationalFunctions:
         ia, ib = dpnp.array(a), dpnp.array(b)
 
         # verify that we don't overflow when a*b does overflow
+        expected = numpy.lcm(a, b)
+        result = dpnp.lcm(ia, ib)
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dt", get_integer_dtypes(all_int_types=True, no_unsigned=True)
+    )
+    def test_lcm_overflow_wraps(self, dt):
+        m = numpy.iinfo(dt).max
+        a = numpy.array([m, -m], dtype=dt)
+        b = numpy.array([m - 1, m - 1], dtype=dt)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
         expected = numpy.lcm(a, b)
         result = dpnp.lcm(ia, ib)
         assert_array_equal(result, expected)

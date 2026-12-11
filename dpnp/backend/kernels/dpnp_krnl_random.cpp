@@ -26,6 +26,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <exception>
