@@ -2291,6 +2291,13 @@ class TestMultivariate:
         assert (res.max(axis=1) == 1).all()
         assert abs(res[:, 0].mean() - 0.5) < 0.05
 
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_dirichlet_huge_alpha(self, dtype):
+        # the sum of the gamma variates overflowed, giving rows of 0
+        alpha = [0.3 * float(numpy.finfo(dtype).max)] * 4
+        res = default_rng(0).dirichlet(alpha, size=3, dtype=dtype)
+        assert_allclose(res, numpy.full((3, 4), 0.25, dtype=dtype), rtol=1e-6)
+
     def test_dirichlet_float32_one_nonzero_alpha(self):
         # a zero gamma variate gave a NaN row, here once in 2**24
         alpha = [1e-8, 0.0]

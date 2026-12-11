@@ -2853,7 +2853,9 @@ class Generator:
         drawn from the logarithms of gamma variates, so that small
         components are 0 only where they underflow; in single precision this
         is also done for a sum of `alpha` below 1. In single precision,
-        `alpha` below the smallest ``float32`` value is 0.
+        `alpha` below the smallest ``float32`` value is 0. Unlike NumPy, a
+        sum of `alpha` near the largest value of `dtype` still gives rows
+        that sum to 1, where NumPy's sum of the gamma variates overflows.
 
         """
 
@@ -2896,6 +2898,9 @@ class Generator:
                 "dirichlet",
                 kernel_params=(alpha, 1.0),
             )
+            if not alpha.sum() < numpy.finfo(dtype).max / 2:
+                # the gamma variates follow alpha, and their sum overflows
+                res /= res.max(axis=-1, keepdims=True)
             res /= res.sum(axis=-1, keepdims=True)
             return res
         return self._dirichlet_log_gamma(alpha, shape, dtype, usm_type)
