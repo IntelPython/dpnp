@@ -278,10 +278,10 @@ def _check_arrays(params, device, dtype=None):
 
     def _to_device(p, h):
         if h is None:
-            p = dpnp.asarray(p)
             if dtype is not None and numpy.dtype(dtype).kind == "f":
-                _check_not_complex(p)
-            return p
+                # NumPy converts to float before its checks
+                return _on_device(p)
+            return dpnp.asarray(p)
         if (
             h.dtype == numpy.float64
             and not queues[0].sycl_device.has_aspect_fp64

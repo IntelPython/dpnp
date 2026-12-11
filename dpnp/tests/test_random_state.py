@@ -878,6 +878,8 @@ class TestLegacy:
             ("hypergeometric", ([3, 1], 3, [2, 0])),
             ("triangular", ([0.0, 2.0], 1.0, 3.0)),
             ("triangular", ([0.0, 3.0], 3.0, 3.0)),
+            # integers, which the check compares as floats, as NumPy
+            ("triangular", ([2**60], [2**60 + 1], [2**60 + 2])),
             ("uniform", ([0.0, -numpy.inf], 1.0)),
             ("randint", ([0, 5], [3, 4])),
             ("randint", ([0, -1], 3, None, "uint8")),
