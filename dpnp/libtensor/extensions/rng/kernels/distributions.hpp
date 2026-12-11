@@ -548,6 +548,13 @@ T noncentral_chisquare(BitGenT &bg,
         const T n = normal(bg) + sycl::sqrt(nonc);
         return Chi2 + n * n;
     }
+    if (nonc >= T(0x1p64)) {
+        // past the int64 Poisson draws of the mixture, which NumPy
+        // overflows; one degree of freedom moves the mean by under 1 out of
+        // nonc, far below the standard deviation of about 2 * sqrt(nonc)
+        const T n = normal(bg) + sycl::sqrt(nonc);
+        return n * n;
+    }
     const std::int64_t i = poisson<T>(bg, nonc / T(2));
     return chisquare<T>(bg, normal, df + T(2) * static_cast<T>(i));
 }

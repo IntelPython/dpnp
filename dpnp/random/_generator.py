@@ -2172,7 +2172,9 @@ class Generator:
 
         Limitations
         -----------
-        `dtype` and `usm_type` are not in NumPy's signature.
+        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,
+        the samples are near `nonc` also for `df` at most 1 and `nonc` of at
+        least ``2**64``, where NumPy's Poisson draw of the mixture overflows.
 
         """
         return self._cont(
@@ -2356,7 +2358,9 @@ class Generator:
         -----------
         `dtype` and `usm_type` are not in NumPy's signature. In single
         precision, positive `dfnum` and `dfden` on the host below the
-        smallest normal ``float32`` value are raised to it.
+        smallest normal ``float32`` value are raised to it. As in
+        :meth:`noncentral_chisquare`, unlike NumPy, the numerator is near
+        `nonc` also for `dfnum` at most 1 and `nonc` of at least ``2**64``.
 
         """
         kernel_params = None
