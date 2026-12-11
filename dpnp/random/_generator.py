@@ -1653,7 +1653,8 @@ class Generator:
         -----------
         `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,
         the samples are inside [`left`, `right`] also where NumPy's products
-        with ``right - left`` overflow or underflow.
+        with ``right - left`` overflow or underflow, and NaN where
+        ``right - left`` itself overflows in `dtype`.
 
         Examples
         --------
