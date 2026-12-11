@@ -1721,6 +1721,17 @@ class TestSinc:
         expected = numpy.sinc(a)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=True))
+    def test_subnormal(self, dt):
+        # the fast-math flags gave inf for a float32 subnormal on a GPU
+        finfo = numpy.finfo(dt)
+        a = numpy.array([finfo.smallest_subnormal, finfo.tiny / 2], dtype=dt)
+        ia = dpnp.array(a)
+
+        result = dpnp.sinc(ia)
+        expected = numpy.sinc(a)
+        assert_dtype_allclose(result, expected)
+
     @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
     def test_nan_infs(self):
         a = numpy.array([numpy.inf, -numpy.inf, numpy.nan])
