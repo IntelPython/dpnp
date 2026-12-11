@@ -95,7 +95,7 @@ std::tuple<std::unique_ptr<indT, dpnp::tensor::alloc_utils::USMDeleter>,
            std::size_t,
            sycl::event>
     device_allocate_and_pack(sycl::queue &q,
-                             std::vector<sycl::event> &host_task_events,
+                             std::vector<sycl::event> &cleanup_events,
                              Vs &&...vs)
 {
 
@@ -111,7 +111,7 @@ std::tuple<std::unique_ptr<indT, dpnp::tensor::alloc_utils::USMDeleter>,
     shT packed_shape_strides = detail::concat(std::move(empty), vs...);
 
     auto packed_shape_strides_owner =
-        std::make_shared<shT>(std::move(packed_shape_strides));
+        std::make_unique<shT>(std::move(packed_shape_strides));
 
     auto sz = packed_shape_strides_owner->size();
     auto shape_strides_owner =
@@ -121,15 +121,9 @@ std::tuple<std::unique_ptr<indT, dpnp::tensor::alloc_utils::USMDeleter>,
     sycl::event copy_ev =
         q.copy<indT>(packed_shape_strides_owner->data(), shape_strides, sz);
 
-    sycl::event cleanup_host_task_ev = q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(copy_ev);
-        cgh.host_task([packed_shape_strides_owner =
-                           std::move(packed_shape_strides_owner)] {
-            // increment shared pointer ref-count to keep it alive
-            // till copy operation completes;
-        });
-    });
-    host_task_events.push_back(cleanup_host_task_ev);
+    // keep the host data alive until the copy completes
+    cleanup_events.push_back(dpnp::tensor::alloc_utils::async_release(
+        q, {copy_ev}, std::move(packed_shape_strides_owner)));
 
     return std::make_tuple(std::move(shape_strides_owner), sz, copy_ev);
 }

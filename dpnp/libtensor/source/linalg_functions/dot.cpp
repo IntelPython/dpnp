@@ -327,7 +327,7 @@ std::pair<sycl::event, sycl::event>
                         (x2_outer_dims == 0 && x2_outer_nelems == 1));
 
     bool call_batched = (batch_dims != 0 || batches > 1);
-    std::vector<sycl::event> host_task_events{};
+    std::vector<sycl::event> cleanup_events{};
     sycl::event dot_ev;
     if (call_vecdot) {
         if ((is_x1_c_contig && is_x2_c_contig && is_dst_c_contig) ||
@@ -470,7 +470,7 @@ std::pair<sycl::event, sycl::event>
         using dpnp::tensor::offset_utils::device_allocate_and_pack;
         auto arrays_metainfo_packing_triple_ =
             device_allocate_and_pack<py::ssize_t>(
-                exec_q, host_task_events,
+                exec_q, cleanup_events,
                 // iteration metadata
                 simplified_batch_shape, simplified_batch_x1_strides,
                 simplified_batch_x2_strides, simplified_batch_dst_strides,
@@ -503,7 +503,7 @@ std::pair<sycl::event, sycl::event>
         sycl::event temp_cleanup_ev =
             dpnp::tensor::alloc_utils::async_smart_free(exec_q, {dot_ev},
                                                         tmp_alloc_owner);
-        host_task_events.push_back(temp_cleanup_ev);
+        cleanup_events.push_back(temp_cleanup_ev);
     }
     else { // if (!call_vecdot)
         if (!call_batched) {
@@ -542,7 +542,7 @@ std::pair<sycl::event, sycl::event>
             }
             using dpnp::tensor::offset_utils::device_allocate_and_pack;
             auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-                exec_q, host_task_events, x1_shape_vec, x1_strides_vec,
+                exec_q, cleanup_events, x1_shape_vec, x1_strides_vec,
                 x2_shape_vec, x2_strides_vec, dst_shape_vec, dst_strides_vec);
             auto packed_shapes_strides_owner =
                 std::move(std::get<0>(ptr_size_event_tuple1));
@@ -572,7 +572,7 @@ std::pair<sycl::event, sycl::event>
             sycl::event cleanup_tmp_allocations_ev =
                 dpnp::tensor::alloc_utils::async_smart_free(
                     exec_q, {dot_ev}, packed_shapes_strides_owner);
-            host_task_events.push_back(cleanup_tmp_allocations_ev);
+            cleanup_events.push_back(cleanup_tmp_allocations_ev);
         }
         else { // if (call_batched)
             using shT = std::vector<py::ssize_t>;
@@ -722,7 +722,7 @@ std::pair<sycl::event, sycl::event>
             }
             using dpnp::tensor::offset_utils::device_allocate_and_pack;
             auto ptr_size_event_tuple1 = device_allocate_and_pack<py::ssize_t>(
-                exec_q, host_task_events, simplified_batch_shape,
+                exec_q, cleanup_events, simplified_batch_shape,
                 simplified_batch_x1_strides, simplified_batch_x2_strides,
                 simplified_batch_dst_strides, outer_inner_x1_shape,
                 outer_inner_x1_strides, outer_inner_x2_shape,
@@ -769,11 +769,11 @@ std::pair<sycl::event, sycl::event>
             sycl::event cleanup_tmp_allocations_ev =
                 dpnp::tensor::alloc_utils::async_smart_free(
                     exec_q, {dot_ev}, packed_shapes_strides_owner);
-            host_task_events.push_back(cleanup_tmp_allocations_ev);
+            cleanup_events.push_back(cleanup_tmp_allocations_ev);
         }
     }
     return std::make_pair(
-        dpnp::utils::keep_args_alive(exec_q, {x1, x2, dst}, host_task_events),
+        dpnp::utils::keep_args_alive(exec_q, {x1, x2, dst}, cleanup_events),
         dot_ev);
 }
 

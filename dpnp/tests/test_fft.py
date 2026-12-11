@@ -978,8 +978,25 @@ class TestRfftn:
         assert_dtype_allclose(result, expected, check_only_type_kind=flag)
 
 
+@pytest.fixture
+def drain_deferred_releases():
+    """Leaves dpctl's deferred releases to the test rather than to its thread."""
+    sq = pytest.importorskip("dpctl._sycl_queue")
+    try:
+        drain = sq._drain_deferred_releases
+        start = sq._start_deferred_release_watcher
+        stop = sq._stop_deferred_release_watcher
+    except AttributeError:
+        pytest.skip("dpctl has no hooks for its deferred releases")
+    stop()
+    yield drain
+    start()
+
+
 @pytest.mark.parametrize("in_place", [False, True])
-def test_descriptor_outlives_its_fft(monkeypatch, in_place):
+def test_descriptor_outlives_its_fft(
+    monkeypatch, drain_deferred_releases, in_place
+):
     import dpnp.libtensor._fft_impl as fi
 
     name = "_fft_in_place" if in_place else "_fft_out_of_place"
@@ -988,16 +1005,15 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
 
     def _fft(dsc, *args, **kwargs):
         ht_ev, fft_ev = fft_fn(dsc, *args, **kwargs)
-        calls.append((weakref.ref(dsc), fft_ev))
+        calls.append((weakref.ref(dsc), ht_ev))
         return ht_ev, fft_ev
 
     monkeypatch.setattr(fi, name, _fft)
     a = dpnp.ones(64, dtype=dpnp.complex64)
     dpnp.fft.fft(a, out=a if in_place else None)
-    dsc_ref, fft_ev = calls[0]
-    # the extension keeps only the arrays alive while the FFT runs
+    dsc_ref, ht_ev = calls[0]
     assert dsc_ref() is not None
 
-    fft_ev.wait()
-    dpnp.fft.fft(a)
+    ht_ev.wait()
+    drain_deferred_releases()
     assert dsc_ref() is None

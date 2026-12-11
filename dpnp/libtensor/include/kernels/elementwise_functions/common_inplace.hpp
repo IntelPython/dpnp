@@ -432,7 +432,7 @@ template <typename argT,
           template <typename T1, typename T3> class kernel_name>
 sycl::event binary_inplace_row_matrix_broadcast_impl(
     sycl::queue &exec_q,
-    std::vector<sycl::event> &host_tasks,
+    std::vector<sycl::event> &cleanup_events,
     std::size_t n0,
     std::size_t n1,
     const char *vec_p, // typeless pointer to (n1,) contiguous row
@@ -485,7 +485,7 @@ sycl::event binary_inplace_row_matrix_broadcast_impl(
 
     sycl::event tmp_cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
         exec_q, {comp_ev}, padded_vec_owner);
-    host_tasks.push_back(tmp_cleanup_ev);
+    cleanup_events.push_back(tmp_cleanup_ev);
 
     return comp_ev;
 }

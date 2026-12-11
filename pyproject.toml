@@ -6,6 +6,7 @@ requires = [
   "cmake>=3.31.6",
   "cython>=3.1.0",
   # WARNING: use only dpctl version available on PyPi
+  # TODO: raise to 0.24.0 once released, which dpnp::utils::keep_args_alive needs for dpctl::utils::defer_release
   "dpctl>=0.23.0",
   # dpctl's import at build time needs them, which its dev wheels don't declare
   "intel-cmplr-lib-rt",

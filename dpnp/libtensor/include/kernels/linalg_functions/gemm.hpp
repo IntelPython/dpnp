@@ -2397,11 +2397,11 @@ sycl::event
                 batch_nd + res_outer_nd, res_batch_offset, res_shape_strides,
                 {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -2460,11 +2460,11 @@ sycl::event
                 batch_nd + res_outer_nd, res_batch_offset, res_shape_strides,
                 {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -2688,11 +2688,11 @@ sycl::event
                 batch_nd + res_outer_nd, res_batch_offset, res_shape_strides,
                 {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -2752,11 +2752,11 @@ sycl::event
                 batch_nd + res_outer_nd, res_batch_offset, res_shape_strides,
                 {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -3055,11 +3055,11 @@ sycl::event
                     reduction_nelems, reduction_groups, wg, max_wg,
                     preferred_reductions_per_wi, reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -3109,11 +3109,11 @@ sycl::event
                     reduction_groups, wg, max_wg, preferred_reductions_per_wi,
                     reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -3243,11 +3243,11 @@ sycl::event
                     reduction_nelems, reduction_groups, wg, max_wg,
                     preferred_reductions_per_wi, reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -3299,11 +3299,11 @@ sycl::event
                     reduction_groups, wg, max_wg, preferred_reductions_per_wi,
                     reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -3599,10 +3599,10 @@ sycl::event gemm_tree_k_impl(sycl::queue &exec_q,
                 preferred_reductions_per_wi, reductions_per_wi, res_nd, 0,
                 res_shapes_strides, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -3636,11 +3636,11 @@ sycl::event gemm_tree_k_impl(sycl::queue &exec_q,
                 wg, max_wg, preferred_reductions_per_wi, reductions_per_wi,
                 res_nd, 0, res_shapes_strides, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -3751,11 +3751,11 @@ sycl::event gemm_tree_nm_impl(sycl::queue &exec_q,
                 preferred_reductions_per_wi, reductions_per_wi, res_nd, 0,
                 res_shapes_strides, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -3788,11 +3788,11 @@ sycl::event gemm_tree_nm_impl(sycl::queue &exec_q,
                 wg, max_wg, preferred_reductions_per_wi, reductions_per_wi,
                 res_nd, 0, res_shapes_strides, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -3986,10 +3986,10 @@ sycl::event gemm_contig_tree_k_impl(sycl::queue &exec_q,
                     reduction_nelems, reduction_groups, wg, max_wg,
                     preferred_reductions_per_wi, reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -4021,11 +4021,11 @@ sycl::event gemm_contig_tree_k_impl(sycl::queue &exec_q,
                     reduction_groups, wg, max_wg, preferred_reductions_per_wi,
                     reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
@@ -4125,10 +4125,10 @@ sycl::event gemm_contig_tree_nm_impl(sycl::queue &exec_q,
                     reduction_nelems, reduction_groups, wg, max_wg,
                     preferred_reductions_per_wi, reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
         else {
             assert(reduction_groups > 1);
@@ -4159,11 +4159,11 @@ sycl::event gemm_contig_tree_nm_impl(sycl::queue &exec_q,
                     reduction_groups, wg, max_wg, preferred_reductions_per_wi,
                     reductions_per_wi, {gemm_ev});
 
-            sycl::event cleanup_host_task_event =
+            sycl::event cleanup_event =
                 dpnp::tensor::alloc_utils::async_smart_free(exec_q, {red_ev},
                                                             tmp_owner);
 
-            return cleanup_host_task_event;
+            return cleanup_event;
         }
     }
 }
