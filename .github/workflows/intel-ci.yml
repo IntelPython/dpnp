@@ -263,7 +263,7 @@ jobs:
           CHANNEL_PATH: ${{ env.channel-path }}
 
       - name: Install dpnp
-        # The exact build keeps conda-forge's dpnp out; the ABI picks 3.14t's free-threaded build
+        # The exact build keeps conda-forge's dpnp out; the ABI picks a 3.Nt version's free-threaded build
         run: |
           package=("$CHANNEL_PATH"/linux-64/dpnp-*.conda)
           IFS=- read -r _ version build <<< "$(basename "${package[0]}" .conda)"
