@@ -3548,12 +3548,15 @@ class Generator:
             else:
                 idx = self.integers(0, pop_size, size=shape, usm_type=usm_type)
         elif p is not None:
-            # The Efraimidis-Spirakis keys: taking the smallest ones gives
-            # the successive weighted draws of NumPy, in the order drawn
-            keys = (
-                self.standard_exponential(pop_size, dtype=ft, usm_type=usm_type)
-                / p_dev
+            # The Efraimidis-Spirakis keys E / p: taking the smallest ones
+            # gives the successive weighted draws of NumPy, in the order
+            # drawn. They are compared as logarithms, since E / p overflows
+            # for a tiny p to the inf of a zero one.
+            keys = self.standard_exponential(
+                pop_size, dtype=ft, usm_type=usm_type
             )
+            dpnp.log(keys, out=keys)
+            keys -= dpnp.log(p_dev)
             idx = dpnp.argsort(keys)[:n].reshape(shape)
         else:
             idx = None
