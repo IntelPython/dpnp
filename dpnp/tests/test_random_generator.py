@@ -2580,6 +2580,15 @@ class TestChoice:
         res = dpnp.asnumpy(rng.choice(10**4, 10, replace=False))
         assert numpy.unique(res).size == 10
 
+    def test_weighted_without_replacement_tiny_p(self):
+        # E / p overflowed to the inf of the zero p, which then tied with it
+        ft = dpnp.default_float_type()
+        tiny = 10 * float(numpy.finfo(ft).smallest_subnormal)
+        p = numpy.array([0.0, 1.0, tiny])
+        for seed in range(20):
+            res = default_rng(seed).choice(3, size=2, replace=False, p=p)
+            assert sorted(dpnp.asnumpy(res)) == [1, 2]
+
     def test_weighted_without_replacement(self):
         # every call waits for the device, which is slow on a CPU device
         n = 2000
