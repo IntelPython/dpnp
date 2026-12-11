@@ -662,12 +662,18 @@ class TestIntegers:
             lambda: RandomState().randint(*args, **kwargs),
         )
 
-    def test_random_integers_device_high_at_max(self):
-        high = dpnp.asarray(2**31 - 1, dtype=dpnp.int32)
+    @pytest.mark.parametrize("xp", [dpnp, dpt])
+    @pytest.mark.parametrize("dtype", ["i4", "i8"])
+    def test_random_integers_device_high_at_max(self, dtype, xp):
+        # high + 1 wrapped around in its type
+        top = int(numpy.iinfo(dtype).max)
+        high = xp.asarray(top, dtype=dtype, usm_type="host")
         with pytest.warns(DeprecationWarning):
             res = RandomState(0).random_integers(0, high, size=1000)
+        assert res.usm_type == "host"
         res = dpnp.asnumpy(res)
-        assert ((res >= 0) & (res <= 2**31 - 1)).all()
+        assert ((res >= 0) & (res <= top)).all()
+        assert res.max() > top // 2
 
     @pytest.mark.parametrize(
         "high, values",

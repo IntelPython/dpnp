@@ -381,17 +381,15 @@ class RandomState:
                 DeprecationWarning,
                 stacklevel=stacklevel,
             )
-        # NumPy computes int(high) + 1, which a narrower high at its largest
-        # value would wrap in its own type
+        # NumPy computes int(high) + 1, which high at the largest value of
+        # its type would wrap; device bounds are checked on the host anyway
         if dpnp.is_supported_array_type(high):
-            if high.dtype != dpnp.uint64:
-                high = high.astype(dpnp.int64, copy=False)
-            high = high + 1
-        elif _is_array(high):
-            high = numpy.array(high)
-            if high.dtype != numpy.uint64:
-                high = high.astype(numpy.int64)
-            high = high + 1
+            self._generator._check_queues(low, high)
+            if usm_type is None:
+                usm_type = _usm_type_of(low, high)
+            high = dpnp.asnumpy(high)
+        if _is_array(high):
+            high = numpy.frompyfunc(int, 1, 1)(numpy.asarray(high)) + 1
         else:
             high = int(high) + 1
         return self.randint(low, high, size, _int64, usm_type=usm_type)
