@@ -1638,6 +1638,19 @@ class TestDiscreteMethods:
         count = (res >= x).sum()
         assert abs(count - n * prob) <= 5 * math.sqrt(n * prob * (1 - prob))
 
+    def test_zipf_near_one(self, discrete_precision):
+        # the uniform draw rounded near 1 to about 90 values, and 2**(a - 1)
+        # - 1 to 1.44 times its value, which accepted every draw, as in NumPy
+        dt = numpy.float32 if discrete_precision == "single" else numpy.float64
+        a = float(numpy.nextafter(dt(1), dt(2)))
+        res = dpnp.asnumpy(default_rng(3).zipf(a, size=10**5))
+        assert numpy.unique(res).size > 10**4
+        # P(X = k) is nearly 1 / k, so E[log(X)] is nearly
+        # (log(N)**2 / 2 + gamma_1) / (log(N) + gamma), N = 2**63
+        log_n = 63 * math.log(2)
+        mean = (log_n**2 / 2 - 0.0728) / (log_n + 0.5772)
+        assert abs(numpy.log(res).mean() - mean) < 0.2
+
     def test_edge_values(self, discrete_precision):
         rng = default_rng(5)
         assert (dpnp.asnumpy(rng.poisson(0.0, size=100)) == 0).all()

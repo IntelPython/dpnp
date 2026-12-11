@@ -2726,7 +2726,11 @@ class Generator:
         `usm_type` is not in NumPy's signature. The samples follow the Zipf
         distribution truncated to the largest ``int64``, while NumPy's
         rejection test rounds to accepting every sample above ``2**53``,
-        which makes its tail too heavy for `a` close to 1.
+        which makes its tail too heavy for `a` close to 1. For `a` within a
+        few ulp of 1, NumPy's samples take only about 90 values, as its
+        uniform draw rounds near 1, and its ``2**(a - 1) - 1`` rounds so far
+        that every proposal is accepted; here the samples keep every random
+        bit and follow the Zipf distribution.
 
         """
 

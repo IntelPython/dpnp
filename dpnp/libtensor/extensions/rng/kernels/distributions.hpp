@@ -1137,23 +1137,27 @@ std::int64_t zipf(BitGenT &bg, const T a)
     constexpr T int64_bound = T(9.223372036854775808e18);
 
     const T am1 = a - T(1);
-    const T b = sycl::pow(T(2), am1);
+    // b - 1 = 2**(a - 1) - 1, which rounds to 1.44 times too much for a
+    // within an ulp of 1 when taken from b, so that every draw is accepted
+    const T bm1 = sycl::expm1(am1 * T(0.693147180559945309));
+    const T b = T(1) + bm1;
     // reject values that do not fit an int64, so this models a Zipf
     // distribution truncated to INT64_MAX
-    const T Umin = sycl::pow(int64_bound, -am1);
+    // U is on (Umin, 1], where Umin = int64_bound**-am1 may be zero; log(U)
+    // is taken from 1 - U, which keeps every random bit when Umin is near 1
+    const T width = -sycl::expm1(-am1 * sycl::log(int64_bound));
     for (;;) {
-        // U is on (Umin, 1], and Umin may be zero
         const T U01 = bg.template next_uniform<T>();
-        const T U = U01 * Umin + (T(1) - U01);
+        const T log_U = sycl::log1p(-U01 * width);
         const T V = bg.template next_uniform<T>();
-        const T X = sycl::floor(sycl::pow(U, T(-1) / am1));
+        const T X = sycl::floor(sycl::exp(-log_U / am1));
         if (!(X >= T(1) && X < int64_bound)) {
             continue;
         }
         // t = (1 + 1/X)**(a - 1), whose t - 1 would round to 0 for large X
         const T tm1 = sycl::expm1(am1 * sycl::log1p(T(1) / X));
         const T t = T(1) + tm1;
-        if (V * X * tm1 / (b - T(1)) <= t / b) {
+        if (V * X * tm1 / bm1 <= t / b) {
             return static_cast<std::int64_t>(X);
         }
     }
