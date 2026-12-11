@@ -33,7 +33,6 @@
 namespace dpnp::extensions::rng
 {
 static sample_dispatch_table_t gamma_dispatch_table;
-static sample_dispatch_table_t beta_dispatch_table;
 static sample_dispatch_table_t chisquare_dispatch_table;
 static sample_dispatch_table_t standard_t_dispatch_table;
 static sample_dispatch_table_t f_dispatch_table;
@@ -44,11 +43,6 @@ void init_gamma(py::module_ m)
         m, "_gamma",
         "Fill the result with gamma samples of shape shape and scale scale",
         gamma_dispatch_table);
-
-    def_sampler<rng_ns::BetaSampler, RealTypes>(
-        m, "_beta",
-        "Fill the result with beta samples of shape parameters a and b",
-        beta_dispatch_table);
 
     def_sampler<rng_ns::ChisquareSampler, RealTypes>(
         m, "_chisquare",

@@ -35,6 +35,7 @@ set(_module_src
     # the OpenCL CPU)
     ${CMAKE_CURRENT_SOURCE_DIR}/normal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rng_py.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rows.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/uniform.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/exponential.cpp
@@ -44,6 +45,7 @@ set(_module_src
     ${CMAKE_CURRENT_SOURCE_DIR}/integers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/noncentral.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/poisson.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/beta.cpp
 )
 
 # a launch takes one work-item per 8 elements, which can exceed INT_MAX

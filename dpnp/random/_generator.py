@@ -134,6 +134,20 @@ def _is_array(x):
     return dpnp.is_supported_array_type(x) or numpy.ndim(x) > 0
 
 
+def _permutation_random_bits(n):
+    """
+    The random bits above the index in the sort key of an element of a
+    random permutation of `n` elements, as in PyTorch's randperm: as many as
+    keep all of them distinct with probability 0.9.
+
+    """
+
+    nd = float(n)
+    return min(
+        64, math.ceil(math.log2(nd - (6 * nd * nd + 1) / (12 * math.log(0.9))))
+    )
+
+
 def _repeats_along_samples(param_shape, shape):
     """
     Whether a parameter of `param_shape` broadcasts to `shape` along the
@@ -892,15 +906,53 @@ class Generator:
             double_precision=ft == numpy.float64,
         )
 
-    def _permutation_index(self, n, usm_type=None):
+    def _permutation_index(self, n, usm_type=None, rows=None):
         """
         A random permutation of ``arange(n)``, as ``int64`` values allocated
-        with `usm_type`.
+        with `usm_type`, or with `rows`, an array of shape ``(rows, n)``
+        holding an independent permutation in each row.
+
+        Every element takes a sort key of random bits above its index, so
+        that the keys of a row are distinct and one radix sort of their
+        values orders a row. As in PyTorch's randperm, the random bits are
+        as many as make equal ones unlikely, and the elements of a run of
+        equal random bits are then shuffled, which makes every permutation
+        equally likely.
 
         """
 
-        keys = self._bit_generator.random_raw(max(n, 0), usm_type=usm_type)
-        return dpnp.argsort(keys)
+        n = max(n, 0)
+        shape = (n,) if rows is None else (rows, n)
+        if n <= 1 or math.prod(shape) == 0:
+            return dpnp.zeros(
+                shape,
+                dtype=_int64,
+                usm_type="device" if usm_type is None else usm_type,
+                sycl_queue=self.sycl_queue,
+            )
+        usm_type = "device" if usm_type is None else usm_type
+        idx_bits = (n - 1).bit_length()
+        key_dt = (
+            numpy.dtype(numpy.uint32)
+            if idx_bits + _permutation_random_bits(n) <= 32
+            else numpy.dtype(numpy.uint64)
+        )
+        if idx_bits >= key_dt.itemsize * 8:
+            raise ValueError(f"cannot permute {n} elements")
+        bg = self._bit_generator
+        keys = dpnp.empty(
+            shape, dtype=key_dt, usm_type=usm_type, sycl_queue=self.sycl_queue
+        )
+        bg._fill(ri._permutation_keys, ((1 << idx_bits) - 1, n), keys)
+        # radix sort pays off only for long rows
+        keys = dpnp.sort(
+            keys, axis=-1, kind="radixsort" if n >= 2**16 else None
+        )
+        idx = dpnp.empty(
+            shape, dtype=_int64, usm_type=usm_type, sycl_queue=self.sycl_queue
+        )
+        bg._fill(ri._permutation_from_keys, (keys, idx_bits, n), idx)
+        return idx
 
     def random(self, size=None, dtype=None, out=None, *, usm_type=None):
         """
@@ -3171,46 +3223,34 @@ class Generator:
         res = dpnp.empty(
             batch + (d,), dtype=_int64, usm_type=usm_type, sycl_queue=queue
         )
+        rows = math.prod(batch)
+        if rows == 0:
+            return res
 
-        # Draw the categories in turn, each from a binomial of the trials
-        # left with the probability of the category conditioned on not
-        # being any of the previous ones
-        host_p = on_host and pvals.ndim == 1
-        if host_p:
-            remaining = 1.0
-        else:
-            pvals = dpnp.asarray(pvals, dtype=ft, sycl_queue=queue)
-            remaining = dpnp.ones_like(pvals[..., 0])
-        dn = dpnp.asarray(n, sycl_queue=queue) if _is_array(n) else n
-        for j in range(d - 1):
-            pj = pvals[..., j]
-            if host_p:
-                prob = (
-                    min(max(pj / remaining, 0.0), 1.0) if remaining > 0 else 0
-                )
-                # 1 - prob in float64, as binomial takes it from the host
-                q = (
-                    min(max((remaining - pj) / remaining, 0.0), 1.0)
-                    if remaining > 0
-                    else 1.0
-                )
-            else:
-                prob = dpnp.where(
-                    remaining > 0, dpnp.clip(pj / remaining, 0, 1), 0
-                )
-                q = numpy.nan
-            x = self._discrete_sample(
-                ri._binomial,
-                (),
-                batch,
-                usm_type,
-                kernel_params=(dn, prob, q),
-                param_types=(_int64, None, None),
+        # The kernel draws each row from the binomials of its categories in
+        # turn, of the trials left with the probability of the category
+        # conditioned on not being any of the previous ones. Parameters
+        # broadcast along the leading dimensions only repeat along the rows.
+        pv = dpnp.asarray(pvals, dtype=ft, usm_type=usm_type, sycl_queue=queue)
+        if not _repeats_along_samples(pv.shape[:-1], batch):
+            pv = dpnp.broadcast_to(pv, batch + (d,))
+        pv = dpnp.ascontiguousarray(pv).reshape(-1, d)
+        if _is_array(n):
+            dn = dpnp.asarray(
+                n, dtype=_int64, usm_type=usm_type, sycl_queue=queue
             )
-            res[..., j] = x
-            dn = dn - x
-            remaining = remaining - pj
-        res[..., d - 1] = dn
+            if not _repeats_along_samples(dn.shape, batch):
+                dn = dpnp.broadcast_to(dn, batch)
+            dn = dpnp.ascontiguousarray(dn).reshape(-1)
+        else:
+            dn = int(n)
+        self._bit_generator._fill(
+            ri._multinomial,
+            (dn, pv),
+            res.reshape(rows, d),
+            n_items=rows,
+            double_precision=ft == numpy.float64,
+        )
         return res
 
     def multivariate_hypergeometric(
@@ -3530,8 +3570,11 @@ class Generator:
             res = dpnp.take(dpnp.ravel(x), idx).reshape(x.shape)
         else:
             axis = normalize_axis_index(axis, x.ndim)
-            keys = self._bit_generator.random_raw(x.shape, usm_type=x.usm_type)
-            idx = dpnp.argsort(keys, axis=axis)
+            moved = dpnp.moveaxis(x, axis, -1)
+            n = moved.shape[-1]
+            rows = math.prod(moved.shape[:-1])
+            idx = self._permutation_index(n, x.usm_type, rows=rows)
+            idx = dpnp.moveaxis(idx.reshape(moved.shape), -1, axis)
             res = dpnp.take_along_axis(x, idx, axis=axis)
 
         if out is None:
@@ -3643,9 +3686,13 @@ class Generator:
                     raise ValueError(msgs["p_neg"])
                 if abs(p_sum - 1.0) > atol:
                     raise ValueError(msgs["p_sum"])
-            ft = dpnp.default_float_type(sycl_queue=queue)
+            ft = numpy.dtype(dpnp.default_float_type(sycl_queue=queue))
+            # float32 probabilities stay float32 for the CDF below
             p_dev = dpnp.asarray(
-                p_dev, dtype=ft, usm_type=usm_type, sycl_queue=queue
+                p_dev,
+                dtype=p_dev.dtype if p_dev.dtype == dpnp.float32 else ft,
+                usm_type=usm_type,
+                sycl_queue=queue,
             )
 
         shape = () if size is None else _normalize_size(size)
@@ -3662,7 +3709,11 @@ class Generator:
             )
         elif replace:
             if p is not None:
-                cdf = dpnp.cumsum(p_dev)
+                # as in PyTorch, a CDF of float32 probabilities stays in
+                # float32 until it has more categories than float32 integers
+                if p_dev.dtype == dpnp.float32 and pop_size <= 2**24:
+                    ft = numpy.dtype(numpy.float32)
+                cdf = dpnp.cumsum(p_dev.astype(ft, copy=False))
                 cdf /= cdf[-1]
                 u = self.random(shape, dtype=ft, usm_type=usm_type)
                 idx = dpnp.searchsorted(cdf, u, side="right")
@@ -3677,8 +3728,8 @@ class Generator:
                 pop_size, dtype=ft, usm_type=usm_type
             )
             dpnp.log(keys, out=keys)
-            keys -= dpnp.log(p_dev)
-            idx = dpnp.argsort(keys)[:n].reshape(shape)
+            keys -= dpnp.log(p_dev.astype(ft, copy=False))
+            idx = dpnp.top_k(keys, n, mode="smallest").indices.reshape(shape)
         else:
             idx = None
             if 16 * n * n <= pop_size:

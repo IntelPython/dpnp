@@ -185,8 +185,115 @@ T standard_gamma(BitGenT &bg, StandardNormal<T> &normal, const T shape)
     }
 }
 
-// Johnk's algorithm when both parameters are at most one, and a ratio of
-// gamma variates otherwise, as in NumPy's random_beta()
+// Cheng's algorithm BB, for 1 < min(a, b) and max(a, b) < 2**24
+template <typename T, typename BitGenT>
+T beta_cheng_bb(BitGenT &bg, const T aa, const T bb)
+{
+    constexpr T ln4 = T(1.38629436111989061883);
+    constexpr T one_p_ln5 = T(2.60943791243410037460);
+
+    const T a = sycl::fmin(aa, bb);
+    const T b = sycl::fmax(aa, bb);
+    const T alpha = a + b;
+    // (alpha - 2) / (2ab - alpha), without its cancellation for a and b
+    // close to 1
+    const T am1 = a - T(1);
+    const T bm1 = b - T(1);
+    const T beta = sycl::sqrt((am1 + bm1) / (T(2) * am1 * bm1 + am1 + bm1));
+    const T gamma = a + T(1) / beta;
+
+    // |v| <= 37 as beta <= 1, so that w = a*exp(v) is finite
+    T w;
+    for (;;) {
+        const T u1 = bg.template next_open_uniform<T>();
+        const T u2 = bg.template next_open_uniform<T>();
+        const T v = beta * sycl::log(u1 / (T(1) - u1));
+        // a - w, which for large a is a small difference of large terms
+        const T amw = -a * sycl::expm1(v);
+        w = a - amw;
+        const T z = u1 * u1 * u2;
+        const T r = gamma * v - ln4;
+        const T s = amw + r;
+        if (s + one_p_ln5 >= T(5) * z) {
+            break;
+        }
+        const T t = sycl::log(z);
+        if (s > t) {
+            break;
+        }
+        // alpha*log(alpha/(b + w)), with alpha - (b + w) = a - w; its log
+        // of a ratio close to 1 would lose all precision for large alpha
+        if (r + alpha * sycl::log1p(amw / (b + w)) >= t) {
+            break;
+        }
+    }
+    return (aa == a) ? w / (b + w) : b / (b + w);
+}
+
+// Cheng's algorithm BC, for min(a, b) <= 1 < max(a, b) < 2**24.
+//
+// With v = log(u1/(1 - u1))/a and w = b*exp(v), the test and the result
+// are written in e = exp(-v) as alpha*log(alpha/(a*e + b)) and
+// a*e/(a*e + b), which for v > 0 neither overflow nor, for large b,
+// cancel.
+template <typename T, typename BitGenT>
+T beta_cheng_bc(BitGenT &bg, const T aa, const T bb)
+{
+    constexpr T ln4 = T(1.38629436111989061883);
+
+    const T a = sycl::fmin(aa, bb);
+    const T b = sycl::fmax(aa, bb);
+    const T alpha = a + b;
+    const T beta = T(1) / a;
+    const T delta = T(1) + b - a;
+    const T k1 =
+        delta * (T(0.0138889) + T(0.0416667) * a) / (b * beta - T(0.777778));
+    const T k2 = T(0.25) + (T(0.5) + T(0.25) / delta) * a;
+
+    T e, X;
+    for (;;) {
+        const T u1 = bg.template next_open_uniform<T>();
+        const T u2 = bg.template next_open_uniform<T>();
+        T z;
+        bool accept = false;
+        if (u1 < T(0.5)) {
+            const T y = u1 * u2;
+            z = u1 * y;
+            if (T(0.25) * u2 + z - y >= k1) {
+                continue;
+            }
+        }
+        else {
+            z = u1 * u1 * u2;
+            accept = (z <= T(0.25));
+            if (!accept && (z >= k2)) {
+                continue;
+            }
+        }
+        const T v = beta * sycl::log(u1 / (T(1) - u1));
+        e = sycl::exp(-v);
+        X = a * e + b;
+        if (accept) {
+            break;
+        }
+        // X overflows only for v < -88 in float, -709 in double, where
+        // the test cannot pass
+        if (!(X <= std::numeric_limits<T>::max())) {
+            continue;
+        }
+        // alpha - (a*e + b) = -a*expm1(-v)
+        if (alpha * sycl::log1p(-a * sycl::expm1(-v) / X) - ln4 >=
+            sycl::log(z)) {
+            break;
+        }
+    }
+    // a/(a + w) or w/(a + w)
+    return (aa == a) ? a * e / X : b / X;
+}
+
+// Johnk's algorithm when both parameters are at most one, as in NumPy's
+// random_beta(), and otherwise Cheng's algorithms rather than NumPy's ratio
+// of gamma variates, up to 2**24, above which the ratio is kept
 template <typename T, typename BitGenT>
 T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
 {
@@ -250,6 +357,12 @@ T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
                 return (res > T(1)) ? T(1) : res;
             }
         }
+    }
+
+    if (sycl::fmax(a, b) < T(16777216)) {
+        T res = (sycl::fmin(a, b) > T(1)) ? beta_cheng_bb<T>(bg, a, b)
+                                          : beta_cheng_bc<T>(bg, a, b);
+        return (res > T(1)) ? T(1) : res;
     }
 
     const T Ga = standard_gamma<T>(bg, normal, a);
@@ -354,45 +467,107 @@ T f(BitGenT &bg, StandardNormal<T> &normal, const T dfnum, const T dfden)
     return num / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
-// The error of Stirling's approximation, log(n!) - log(sqrt(2*pi*n)*(n/e)**n)
+// log(sqrt(2*pi))
 template <typename T>
-T stirlerr(const T n)
+inline constexpr T ln_sqrt_2pi = T(0.918938533204672741780329736406);
+
+// log(n!) for n = 0, ..., 15
+template <typename T>
+inline constexpr T log_factorial_table[16] = {
+    T(0.0),
+    T(0.0),
+    T(0.693147180559945309417232121458),
+    T(1.79175946922805500081247735838),
+    T(3.17805383034794561964694160130),
+    T(4.78749174278204599424770093452),
+    T(6.57925121201010099506017829290),
+    T(8.52516136106541430016553103635),
+    T(10.6046029027452502284172274007),
+    T(12.8018274800814696112077178746),
+    T(15.1044125730755152952257093292),
+    T(17.5023078458738858392876529072),
+    T(19.9872144956618861495173623871),
+    T(22.5521638531234228855708498286),
+    T(25.1912211827386815000934346935),
+    T(27.8992713838408915660894392637),
+};
+
+// stirlerr(n) for n = 0, ..., 15, with 0 for the unused n = 0
+template <typename T>
+inline constexpr T stirlerr_table[16] = {
+    T(0.0),
+    T(0.0810614667953272582196702636),
+    T(0.0413406959554092940938221),
+    T(0.0276779256849983391487892927),
+    T(0.0207906721037650931115227724),
+    T(0.0166446911898211921631948653),
+    T(0.0138761288230707479987457270),
+    T(0.0118967099458917700950557241),
+    T(0.0104112652619720964974785675),
+    T(0.00925546218271273291772863664),
+    T(0.00833056343336287125646931865),
+    T(0.00757367548795184079497202422),
+    T(0.00694284010720952986566415267),
+    T(0.00640899418800420706843963108),
+    T(0.00595137011275884773562441596),
+    T(0.00555473355196280137103868998),
+};
+
+// The error of Stirling's approximation, log(n!) - log(sqrt(2*pi*n)*(n/e)**n),
+// for n >= 1
+template <typename T>
+T stirlerr(const std::int64_t n)
 {
     constexpr T S0 = T(1) / T(12);
     constexpr T S1 = T(1) / T(360);
     constexpr T S2 = T(1) / T(1260);
     constexpr T S3 = T(1) / T(1680);
     constexpr T S4 = T(1) / T(1188);
-    // log(sqrt(2*pi))
-    constexpr T ln_sqrt_2pi = T(0.918938533204672741780329736406);
 
-    if (n <= T(15)) {
-        return sycl::lgamma(n + T(1)) - (n + T(0.5)) * sycl::log(n) + n -
-               ln_sqrt_2pi;
+    if (n <= 15) {
+        return stirlerr_table<T>[n];
     }
-    const T nn = n * n;
-    return (S0 - (S1 - (S2 - (S3 - S4 / nn) / nn) / nn) / nn) / n;
+    const T r = T(1) / static_cast<T>(n);
+    const T r2 = r * r;
+    return (S0 - (S1 - (S2 - (S3 - S4 * r2) * r2) * r2) * r2) * r;
+}
+
+// log(n!) for n >= 0
+template <typename T>
+T log_factorial(const std::int64_t n)
+{
+    if (n <= 15) {
+        return log_factorial_table<T>[n];
+    }
+    const T nf = static_cast<T>(n);
+    return stirlerr<T>(n) + (nf + T(0.5)) * sycl::log(nf) - nf + ln_sqrt_2pi<T>;
 }
 
 // Loader's deviance term x*log(x/np) + np - x, given d = x - np, which does
-// not cancel for x close to np
+// not cancel for x close to np. With v = d/(x + np) it is
+// d*v + 2*x*v*(v**2/3 + v**4/5 + ...), whose terms for |v| < 0.1 fall by
+// 100 each, so a fixed number of them reaches the precision of T.
 template <typename T>
 T bd0(const T x, const T np, const T d)
 {
     if (sycl::fabs(d) < T(0.1) * (x + np)) {
-        T v = d / (x + np);
-        T s = d * v;
-        T ej = T(2) * x * v;
-        v = v * v;
-        for (int j = 1; j < 1000; ++j) {
-            ej *= v;
-            const T s1 = s + ej / static_cast<T>(2 * j + 1);
-            if (s1 == s) {
-                return s1;
-            }
-            s = s1;
+        const T v = d / (x + np);
+        const T t = v * v;
+        T P;
+        if constexpr (std::is_same_v<T, double>) {
+            P = T(1) / T(17);
+            P = P * t + T(1) / T(15);
+            P = P * t + T(1) / T(13);
+            P = P * t + T(1) / T(11);
+            P = P * t + T(1) / T(9);
         }
-        return s;
+        else {
+            P = T(1) / T(9);
+        }
+        P = P * t + T(1) / T(7);
+        P = P * t + T(1) / T(5);
+        P = P * t + T(1) / T(3);
+        return d * v + T(2) * x * v * t * P;
     }
     return x * sycl::log(x / np) - d;
 }
@@ -407,13 +582,13 @@ T logfactorial_diff_rest(const std::int64_t a, const std::int64_t b)
     const T af = static_cast<T>(a);
     const T bf = static_cast<T>(b);
     const T d = static_cast<T>(a - b);
-    return stirlerr(af) - stirlerr(bf) - bd0(bf, af, -d) +
+    return stirlerr<T>(a) - stirlerr<T>(b) - bd0(bf, af, -d) +
            T(0.5) * sycl::log1p(d / bf);
 }
 
 // log(a!) - log(b!). The terms of the difference are of the order of
 // (a - b) * log(a), not of a * log(a), so the result keeps its precision
-// for large a and b, where lgamma(a + 1) - lgamma(b + 1) loses all of it.
+// for large a and b, where log(a!) - log(b!) loses all of it.
 template <typename T>
 T logfactorial_diff(const std::int64_t a, const std::int64_t b)
 {
@@ -421,8 +596,7 @@ T logfactorial_diff(const std::int64_t a, const std::int64_t b)
         return T(0);
     }
     if (sycl::min(a, b) < 16) {
-        return sycl::lgamma(static_cast<T>(a) + T(1)) -
-               sycl::lgamma(static_cast<T>(b) + T(1));
+        return log_factorial<T>(a) - log_factorial<T>(b);
     }
     return logfactorial_diff_rest<T>(a, b) +
            static_cast<T>(a - b) * sycl::log(static_cast<T>(a));
@@ -501,7 +675,8 @@ std::int64_t poisson_ptrs(BitGenT &bg, const T lam)
         }
         else {
             const T kf = static_cast<T>(k);
-            log_pmf = -stirlerr(kf) - bd0(kf, lam, static_cast<T>(dk) - lam_f) -
+            log_pmf = -stirlerr<T>(k) -
+                      bd0(kf, lam, static_cast<T>(dk) - lam_f) -
                       T(0.5) * (ln_2pi + sycl::log(kf));
         }
 
@@ -572,43 +747,31 @@ T noncentral_f(BitGenT &bg,
     return t / (chisquare<T>(bg, normal, dfden) / dfden);
 }
 
+// The samplers below take a uniform on the open interval (0, 1), where
+// NumPy draws again for an endpoint, so that every element takes one draw.
+
 template <typename T, typename BitGenT>
 T laplace(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = bg.template next_uniform<T>();
-        if (U >= T(0.5)) {
-            return loc - scale * sycl::log(T(2) - U - U);
-        }
-        else if (U > T(0)) {
-            return loc + scale * sycl::log(U + U);
-        }
-        // reject U == 0
+    const T U = bg.template next_open_uniform<T>();
+    if (U >= T(0.5)) {
+        return loc - scale * sycl::log(T(2) - U - U);
     }
+    return loc + scale * sycl::log(U + U);
 }
 
 template <typename T, typename BitGenT>
 T gumbel(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = T(1) - bg.template next_uniform<T>();
-        if (U < T(1)) {
-            return loc - scale * sycl::log(-sycl::log(U));
-        }
-        // reject U == 1
-    }
+    const T U = bg.template next_open_uniform<T>();
+    return loc - scale * sycl::log(-sycl::log(U));
 }
 
 template <typename T, typename BitGenT>
 T logistic(BitGenT &bg, const T loc, const T scale)
 {
-    for (;;) {
-        const T U = bg.template next_uniform<T>();
-        if (U > T(0)) {
-            return loc + scale * sycl::log(U / (T(1) - U));
-        }
-        // reject U == 0
-    }
+    const T U = bg.template next_open_uniform<T>();
+    return loc + scale * sycl::log(U / (T(1) - U));
 }
 
 // NumPy's random_wald() takes X = mean*(1 - 2/(1 + sqrt(1 + 4*scale/Y))),
@@ -843,149 +1006,93 @@ std::int64_t binomial_mode(const std::int64_t n, const T r, T &frac)
     return static_cast<std::int64_t>(m);
 }
 
-// Kachitvichyanukul and Schmeiser's BTPE algorithm, for p <= 0.5. The steps
-// are numbered as in NumPy's random_binomial_btpe().
+// Hormann's transformed rejection with squeeze (BTRS), for p <= 0.5 and
+// n*p > 30, rather than NumPy's BTPE, whose four regions and product loop
+// for draws near the mode diverge across work-items. BTPE's squeeze of the
+// log-factorial test is kept.
 //
-// Unlike NumPy's, the mode m is computed exactly in integers, every draw as
-// m plus an offset computed in floats, and the final acceptance test from
-// log-factorials whose large terms are gathered into one. Otherwise, above
-// 2**24 in single precision, or 2**53 in double, the draws would only take
-// the values of floats, and the test would cancel to noise.
+// The mode m is computed exactly in integers, every draw as m plus an
+// offset computed in floats, and the acceptance test from log-factorials
+// whose large terms are gathered into one. Otherwise, above 2**24 in single
+// precision, or 2**53 in double, the draws would only take the values of
+// floats, and the test would cancel to noise.
 template <typename T, typename BitGenT>
-std::int64_t binomial_btpe(BitGenT &bg, const std::int64_t n, const T p)
+std::int64_t binomial_btrs(BitGenT &bg, const std::int64_t n, const T p)
 {
     const T nf = static_cast<T>(n);
-    const T r = sycl::fmin(p, T(1) - p);
-    const T q = T(1) - r;
-    // fm = (n + 1) * r = m + g
+    const T q = T(1) - p;
+    const T nrq = nf * p * q;
+    const T spq = sycl::sqrt(nrq);
+    const T b = T(1.15) + T(2.53) * spq;
+    const T a = T(-0.0873) + T(0.0248) * b + T(0.01) * p;
+    const T alpha = (T(2.83) + T(5.1) / b) * spq;
+    const T vr = T(0.92) - T(4.2) / b;
+    const T log_alpha = sycl::log(alpha);
+
+    // (n + 1) * p = m + g, and c = n*p + 1/2 = m + c_off
     T g;
-    const std::int64_t m = binomial_mode<T>(n, r, g);
+    const std::int64_t m = binomial_mode<T>(n, p, g);
     const T mf = static_cast<T>(m);
-    const T nmf = static_cast<T>(n - m);
-    const T p1 =
-        sycl::floor(T(2.195) * sycl::sqrt(nf * r * q) - T(4.6) * q) + T(0.5);
-    // xm = m + 1/2, xl = xm - p1 and xr = xm + p1, all relative to m
-    const T xm = T(0.5);
-    const T xl = xm - p1;
-    const T xr = xm + p1;
-    const T c = T(0.134) + T(20.5) / (T(15.3) + mf);
-    // fm - xl = p1 + dm, xr - fm = p1 - dm and fm - xl * r = (n + 1 - xl) * r
-    // in absolute terms
-    const T dm = g - xm;
-    T a = (p1 + dm) / ((nmf + T(1) - xl) * r);
-    const T laml = a * (T(1) + a / T(2));
-    a = (p1 - dm) / ((mf + xr) * q);
-    const T lamr = a * (T(1) + a / T(2));
-    const T p2 = p1 * (T(1) + T(2) * c);
-    const T p3 = p2 + c / laml;
-    const T p4 = p3 + c / lamr;
-    const T nrq = nf * r * q;
+    const T c_off = g - p + T(0.5);
 
     for (;;) {
-        // Step 10
-        const T u = bg.template next_uniform<T>() * p4;
-        T v = bg.template next_uniform<T>();
-        std::int64_t y;
-        if (u <= p1) {
-            return m + static_cast<std::int64_t>(sycl::floor(xm - p1 * v + u));
-        }
-        else if (u <= p2) {
-            // Step 20
-            const T x = xl + (u - p1) / c;
-            v = v * c + T(1) - sycl::fabs(xm - x) / p1;
-            if (v > T(1)) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(sycl::floor(x));
-        }
-        else if (u <= p3) {
-            // Step 30; reject v == 0 before the undefined cast
-            if (v == T(0)) {
-                continue;
-            }
-            const T dy = sycl::floor(xl + sycl::log(v) / laml);
-            if (!(dy >= -mf - T(1))) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(dy);
-            if (y < 0) {
-                continue;
-            }
-            v = v * (u - p2) * laml;
-        }
-        else {
-            // Step 40; as above
-            if (v == T(0)) {
-                continue;
-            }
-            const T dy = sycl::floor(xr - sycl::log(v) / lamr);
-            if (!(dy <= nmf + T(1))) {
-                continue;
-            }
-            y = m + static_cast<std::int64_t>(dy);
-            if (y > n) {
-                continue;
-            }
-            v = v * (u - p3) * lamr;
-        }
+        const T U = bg.template next_uniform<T>() - T(0.5);
+        const T V = bg.template next_uniform<T>();
+        const T us = T(0.5) - sycl::fabs(U);
+        const T dk = sycl::floor((T(2) * a / us + b) * U + c_off);
 
-        // Step 50
-        const std::int64_t k = (y > m) ? y - m : m - y;
-        const T kf = static_cast<T>(k);
-        if (!((k > 20) && (kf < nrq / T(2) - T(1)))) {
-            const T s = r / q;
-            const T aa = s * (nf + T(1));
-            T F = T(1);
-            if (m < y) {
-                for (std::int64_t i = m + 1; i <= y; ++i) {
-                    F *= (aa / static_cast<T>(i) - s);
-                }
-            }
-            else if (m > y) {
-                for (std::int64_t i = y + 1; i <= m; ++i) {
-                    F /= (aa / static_cast<T>(i) - s);
-                }
-            }
-            if (v > F) {
-                continue;
-            }
-            return y;
-        }
-
-        // Step 52
-        const T rho =
-            (kf / nrq) *
-            ((kf * (kf / T(3) + T(0.625)) + T(0.16666666666666666)) / nrq +
-             T(0.5));
-        const T t = -kf * kf / (T(2) * nrq);
-        // log(0.0) is fine here
-        const T A = sycl::log(v);
-        if (A < (t - rho)) {
-            return y;
-        }
-        if (A > (t + rho)) {
+        // k = m + dk must be on [0, n]; this also rejects us == 0
+        if (!(sycl::fabs(dk) < T(0x1p62))) {
             continue;
         }
+        const std::int64_t dk_i = static_cast<std::int64_t>(dk);
+        if ((dk_i < -m) || (dk_i > n - m)) {
+            continue;
+        }
+        const std::int64_t k = m + dk_i;
 
-        // log(f(y) / f(m)) = log(m! (n - m)! / (y! (n - y)!)) + d*log(r / q)
-        // with d = y - m, whose large terms make d*log((n - m)*r / (m*q)),
-        // where (n - m)*r - m*q = g - r
-        const T d = static_cast<T>(y - m);
+        if ((us >= T(0.07)) && (V <= vr)) {
+            return k;
+        }
+
+        // log(V*alpha/(a/us**2 + b)) <= log(f(k)/f(m)), where
+        // log(f(k)/f(m)) = log(m! (n - m)! / (k! (n - k)!)) + d*log(p/q) with
+        // d = k - m, whose large terms make d*log((n - m)*p / (m*q)), where
+        // (n - m)*p - m*q = g - p; log(0.0) is fine here
+        const T A = sycl::log(V) + log_alpha - sycl::log(a / (us * us) + b);
+        const T d = static_cast<T>(dk_i);
+
+        // the squeeze of BTPE's step 52: for 20 < |d| < npq/2 - 1,
+        // log(f(k)/f(m)) is within rho of -d**2/(2npq)
+        const T kf = sycl::fabs(d);
+        if ((kf > T(20)) && (kf < nrq / T(2) - T(1))) {
+            const T rho =
+                (kf / nrq) *
+                ((kf * (kf / T(3) + T(0.625)) + T(0.16666666666666666)) / nrq +
+                 T(0.5));
+            const T t = -kf * kf / (T(2) * nrq);
+            if (A < (t - rho)) {
+                return k;
+            }
+            if (A > (t + rho)) {
+                continue;
+            }
+        }
+
         T log_ratio;
-        if (sycl::min(sycl::min(m, y), sycl::min(n - m, n - y)) >= 16) {
-            log_ratio = logfactorial_diff_rest<T>(m, y) +
-                        logfactorial_diff_rest<T>(n - m, n - y) +
-                        d * sycl::log1p((g - r) / (mf * q));
+        if (sycl::min(sycl::min(m, k), sycl::min(n - m, n - k)) >= 16) {
+            log_ratio = logfactorial_diff_rest<T>(m, k) +
+                        logfactorial_diff_rest<T>(n - m, n - k) +
+                        d * sycl::log1p((g - p) / (mf * q));
         }
         else {
-            log_ratio = logfactorial_diff<T>(m, y) +
-                        logfactorial_diff<T>(n - m, n - y) +
-                        d * sycl::log(r / q);
+            log_ratio = logfactorial_diff<T>(m, k) +
+                        logfactorial_diff<T>(n - m, n - k) +
+                        d * sycl::log(p / q);
         }
-        if (A > log_ratio) {
-            continue;
+        if (A <= log_ratio) {
+            return k;
         }
-        return y;
     }
 }
 
@@ -996,7 +1103,7 @@ std::int64_t
     binomial(BitGenT &bg, const std::int64_t n, const T p, const T q_host)
 {
     // Invalid params are only possible on the device, where they are not
-    // checked. BTPE rejects forever for a NaN p.
+    // checked. BTRS rejects forever for a NaN p.
     if (!(n >= 0) || !(p >= T(0) && p <= T(1))) {
         return std::numeric_limits<std::int64_t>::min();
     }
@@ -1009,14 +1116,14 @@ std::int64_t
         if (p * nf <= T(30)) {
             return binomial_inversion<T>(bg, n, p);
         }
-        return binomial_btpe<T>(bg, n, p);
+        return binomial_btrs<T>(bg, n, p);
     }
 
     const T q = sycl::isnan(q_host) ? T(1) - p : q_host;
     if (q * nf <= T(30)) {
         return n - binomial_inversion<T>(bg, n, q);
     }
-    return n - binomial_btpe<T>(bg, n, q);
+    return n - binomial_btrs<T>(bg, n, q);
 }
 
 template <typename T, typename BitGenT>
@@ -1038,9 +1145,12 @@ std::int64_t negative_binomial(BitGenT &bg,
     return poisson<T>(bg, Y);
 }
 
+// One uniform per element, even for an invalid p, so that the sampler
+// takes a fixed number of words
 template <typename T, typename BitGenT>
 std::int64_t geometric(BitGenT &bg, const T p)
 {
+    const T U = bg.template next_uniform<T>();
     if (!(p > T(0))) {
         // invalid, and the inversion would convert NaN or -inf to int64
         return std::numeric_limits<std::int64_t>::min();
@@ -1051,7 +1161,6 @@ std::int64_t geometric(BitGenT &bg, const T p)
         T sum = p;
         T prod = p;
         const T q = T(1) - p;
-        const T U = bg.template next_uniform<T>();
         while (U > sum) {
             prod *= q;
             const T next = sum + prod;
@@ -1066,10 +1175,9 @@ std::int64_t geometric(BitGenT &bg, const T p)
         return X;
     }
 
-    // inversion
-    // a uniform of exactly 0, once in 2**24 draws in float, gives z = 0
-    const T z = sycl::fmax(
-        sycl::ceil(-standard_exponential<T>(bg) / sycl::log1p(-p)), T(1));
+    // inversion, by a standard exponential -log1p(-U); a U of exactly 0,
+    // once in 2**24 draws in float, gives z = 0
+    const T z = sycl::fmax(sycl::ceil(sycl::log1p(-U) / sycl::log1p(-p)), T(1));
     // the smallest value above INT64_MAX in both float and double
     if (z >= T(9.223372036854775808e18)) {
         return std::numeric_limits<std::int64_t>::max();
