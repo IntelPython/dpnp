@@ -683,6 +683,13 @@ class TestFloatMethods:
         assert_array_equal(dpnp.asnumpy(res), expected.astype(dtype))
 
     @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_triangular_range_overflow(self, dtype):
+        # right - left overflows in dtype: NaN, as the Limitations say
+        big = 0.6 * float(numpy.finfo(dtype).max)
+        res = default_rng(0).triangular(-big, 0.0, big, size=100, dtype=dtype)
+        assert dpnp.isnan(res).all()
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize(
         "name, params, lo, hi",
         [
