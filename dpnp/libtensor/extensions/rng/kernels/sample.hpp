@@ -91,6 +91,16 @@ inline std::size_t num_work_items(std::size_t n, Layout layout)
     return (n + m - 1) / m;
 }
 
+// The launch of n_wi work-items: with a global size of n_wi, the work-group
+// size is one of its divisors, which can be as small as one work-item, so it
+// is rounded up to let the runtime pick a large one. The kernel returns early
+// past n_wi.
+inline sycl::range<1> launch_range(std::size_t n_wi)
+{
+    constexpr std::size_t m = 256;
+    return sycl::range<1>(((n_wi + m - 1) / m) * m);
+}
+
 // Fills out[0:n] with samples, in the layout L. Cyclic is set when a
 // parameter array repeats along the result.
 template <typename EngineTraitsT, typename SamplerT, Layout L, bool Cyclic>
