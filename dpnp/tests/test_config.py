@@ -62,6 +62,30 @@ class TestDeprecatedSettings:
             with pytest.MonkeyPatch.context() as mp:
                 mp.setattr(dpnp.config, name, 0)
 
+    @pytest.mark.parametrize(
+        "name, env, default",
+        [
+            ("__DPNP_QUEUE_GPU__", "DPNP_QUEUE_GPU", 0),
+            (
+                "__DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK__",
+                "DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK",
+                1,
+            ),
+        ],
+    )
+    def test_delete_restores_default(self, monkeypatch, name, env, default):
+        monkeypatch.delenv(env, raising=False)
+        with pytest.warns(DeprecationWarning, match=re.escape(name)):
+            setattr(dpnp.config, name, 1 - default)
+        with pytest.warns(DeprecationWarning, match=re.escape(name)):
+            delattr(dpnp.config, name)
+        with pytest.warns(DeprecationWarning, match=re.escape(name)):
+            assert getattr(dpnp.config, name) == default
+
+    def test_delete_other_name(self):
+        with pytest.raises(AttributeError):
+            delattr(dpnp.config, "__DPNP_UNKNOWN__")
+
     def test_unknown_name(self):
         with pytest.raises(AttributeError, match="has no attribute"):
             getattr(dpnp.config, "__DPNP_UNKNOWN__")
