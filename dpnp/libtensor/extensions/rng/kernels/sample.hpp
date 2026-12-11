@@ -50,8 +50,10 @@ namespace dpnp::kernels::rng
 // The words each element draws depend only on the engine state and the
 // number of elements, never on the device, the layout chosen for it or how
 // the work-items are scheduled. Raw bits and uniform floats are therefore
-// the same on every device, while samplers using transcendental functions
-// agree only to a few ULP.
+// the same on every device. Samplers using transcendental functions agree
+// to a few ULP where their formula is well conditioned and more loosely
+// where it isn't, and where a rejection sampler takes another candidate on
+// one device, the later values of that work-item differ.
 enum class Layout
 {
     strided,
@@ -103,9 +105,12 @@ public:
     {
     }
 
-    void operator()(sycl::id<1> id) const
+    void operator()(sycl::nd_item<1> it) const
     {
-        const std::size_t w = id[0];
+        const std::size_t w = it.get_global_id(0);
+        if (w >= n_wi_) {
+            return;
+        }
         SamplerT sampler = sampler_;
 
         if constexpr (L == Layout::blocked) {

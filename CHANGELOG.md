@@ -18,6 +18,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added `dpnp.argpartition` and `dpnp.ndarray.argpartition` to return the indices that would partition an array [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Added implementation of `dpnp.scipy.linalg.solve_triangular` (SciPy-compatible) [#3200](https://github.com/IntelPython/dpnp/pull/3200)
 * Added implementation of `dpnp.scipy.special.ndtri` [#3223](https://github.com/IntelPython/dpnp/pull/3223)
+* Added the continuous distributions of `numpy.random.Generator`, such as `gamma`, `beta` and `vonmises`, to `dpnp.random.Generator` [#3158](https://github.com/IntelPython/dpnp/pull/3158)
 
 ### Changed
 
