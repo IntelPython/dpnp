@@ -77,30 +77,27 @@ inline constexpr int num_engines = 1;
 
 // The conversions of raw bits to uniform floating-point values, for a bit
 // generator `Derived` providing next_uint32() and next_uint64(). They are
-// those of NumPy. They and the BitGen helpers are always inlined, so that a
-// kernel calls the oneMKL Philox internals of its own source, which are
-// static inline (internal MKLD-20542), rather than through a helper the
-// device link took from another source, which carries a second engine copy.
+// those of NumPy.
 template <typename Derived>
 class UniformBits
 {
 public:
     // 24 random bits, uniform on [0, 1)
-    __attribute__((always_inline)) float next_float()
+    float next_float()
     {
         return static_cast<float>(self().next_uint32() >> 8) *
                (1.0f / 16777216.0f);
     }
 
     // 53 random bits, uniform on [0, 1)
-    __attribute__((always_inline)) double next_double()
+    double next_double()
     {
         return static_cast<double>(self().next_uint64() >> 11) *
                (1.0 / 9007199254740992.0);
     }
 
     template <typename T>
-    __attribute__((always_inline)) T next_uniform()
+    T next_uniform()
     {
         if constexpr (std::is_same_v<T, double>) {
             return next_double();
@@ -127,12 +124,12 @@ private:
 public:
     explicit BitGen(const EngineT &engine) : engine_(engine) {}
 
-    __attribute__((always_inline)) std::uint32_t next_uint32()
+    std::uint32_t next_uint32()
     {
         return mkl_rng_dev::generate(bits_, engine_);
     }
 
-    __attribute__((always_inline)) std::uint64_t next_uint64()
+    std::uint64_t next_uint64()
     {
         const std::uint64_t hi = next_uint32();
         const std::uint64_t lo = next_uint32();
