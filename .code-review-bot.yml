@@ -1,0 +1,161 @@
+# .code-review-bot.yml for IntelPython/dpnp (default branch: master).
+# Repository-wide rules are in REVIEW.md; each entry below applies only to the files its path matches.
+
+reviews:
+  enabled: true
+  automatic: true
+  drafts: false                 # drafts are reviewed when someone asks
+  base_branches:
+    - '^master$'
+    - '^maintenance/'           # release branches, e.g. maintenance/0.21.x
+  profile: chill
+
+scope:
+  exclude:
+    - 'dpnp/_version.py'              # versioneer, generated
+    - 'dpnp/tensor/include/dlpack/*'  # vendored DLPack header and its licence
+
+guidance:
+  path_instructions:
+    - path: 'dpnp/libtensor/include/*'
+      instructions: |
+        SYCL kernels and utils (rich_comparisons.hpp, type_utils.hpp). Comparators and sort keys keep NumPy's NaN
+        order and the sign of -0.0, also after a rewrite such as negation. A bool used as a value goes through
+        normalize_bool or a raw-byte read (NumPy treats any non-zero byte as True). A kernel without
+        reqd_sub_group_size does not assume a minimum sub-group size when sizing per-item arrays. Work-group size
+        comes from kernel_device_specific::work_group_size (as in gemm.hpp, radix_select.hpp), not
+        max_work_group_size. A compiler-crash workaround that turns out faster is no longer labelled a workaround.
+    - path: 'dpnp/libtensor/source/*'
+      instructions: |
+        pybind11 bindings. The keep-alive event covers every array the submitted work touches, including a flag or
+        temporary filled before the main kernel. `depends` is `const std::vector<sycl::event> &`, not by value. A
+        function dpnp adds beyond the Array API (minmax.cpp, partition.cpp) goes in a `_dpnp_*_sources` list in
+        source/CMakeLists.txt, which gives it the dpnp FP and coverage flags.
+    - path: 'dpnp/libtensor/extensions/*'
+      instructions: |
+        oneMKL/oneMath extensions. lapack/blas: the *_scratchpad_size call is inside the try that formats oneMKL
+        errors, a nullptr from malloc_device is checked, zero extents return before oneMKL. keep_args_alive covers
+        every object the computation reads (e.g. the FFT DescriptorWrapper), not only in/out. Blocking oneMKL calls
+        run under py::gil_scoped_release. A oneMath build behaves the same or the difference is documented (vm
+        builds empty there). rng: parameter arrays are overlap-checked against the output; draws depend only on
+        engine state and element count, never on device or launch layout (random.rst promises identical uniform
+        floats on every device).
+    - path: 'dpnp/tensor/*'
+      instructions: |
+        Array API namespace: defaults and results follow the spec; NumPy-only behaviour (e.g. minmax) goes in the
+        dpnp layer. `public`/`api` declarations in _usmarray.pyx/.pxd generate the installed
+        dpnp/include/dpnp/tensor/_usmarray*.h, i.e. the C-API extensions build against. A new .pyx copies its
+        neighbours' `# cython:` header (linetrace=True, freethreading_compatible = True); a .pxd with code (cdef
+        inline) also needs linetrace=True.
+    - path: 'dpnp/dpnp_*'
+      instructions: |
+        out= of another dtype: compute into an empty temporary (empty_like) and cast back, not astype(out), which
+        copies out's old contents. order= and out= are honoured on every path, size-0 shortcuts included, and
+        order="K"/"A" results have NumPy's layout.
+    - path: 'dpnp/dpnp_algo/dpnp_elementwise_common.py'
+      instructions: |
+        Wrappers behind every elementwise function: a change reaches all DPNP*Func variants (comparisons and logical
+        functions share the binary path) and both scalar positions; check each.
+    - path: 'dpnp/random/*'
+      instructions: |
+        Generator methods: array parameters go through self._check_queues; host parameters are checked as NumPy
+        does, ranges also in the sampling dtype; device parameters are not checked (it would wait for the device).
+        out= takes F-contiguous arrays where NumPy does. Seeding, spawn, state and random_raw follow NumPy, noting
+        NumPy-version differences.
+    - path: 'dpnp/scipy/*'
+      instructions: |
+        solve_triangular's trans takes 0/1/2 or 'N'/'T'/'C', not a bool. overwrite_*
+        never reuses an operand that overlaps another input (checked against the original, not a copy) or whose
+        USM type differs from the result's (_rhs_f in scipy/linalg/_utils.py). Tests cover empty and strided
+        inputs, including a strided factor.
+    - path: 'dpnp/linalg/*'
+      instructions: |
+        Default tolerances and empty-input results use the _common_type dtype (default float type without fp64).
+        Failures NumPy reports as numpy.linalg.LinAlgError raise dpnp.linalg.LinAlgError, its subclass.
+    - path: 'dpnp/include/*'
+      instructions: |
+        dpnp4pybind11.hpp is installed for third-party extensions: it includes what it uses (e.g. <mutex>), checks
+        an owning C-API return such as UsmNDArray_GetQueueRef_ for NULL before use, and frees that queue copy
+        through UsmNDArray_RemoveQueueRef_ (dpctl's DPCTLQueue_Delete), not delete.
+    - path: '.github/*'
+      instructions: |
+        intel-ci.yml: test jobs that need the build jobs keep
+        `if: ${{ !cancelled() && needs.matrix.result == 'success' }}`, so one failed leg does not skip every test.
+        Only intel-ci.yml, pre-commit.yml and zizmor.yml
+        run on merge_group. miniforge-version agrees across workflows. A change to what reaches dppy/label/dev is
+        announced before merging. .github/scripts fail loudly: no retry of every error (auth is not a race), no
+        green run that did nothing. A pip or conda package pin goes in environments/, where Dependabot sees it, not
+        inline in a workflow (Coverity's Cython pin in coverity.yml is the deliberate exception). sycl-build-deps.env: the
+        oneTBB version agrees across TBB_URL, TBB_INSTALL_DIR and TBB_FN; one unquoted KEY=VALUE per line.
+    - path: 'ci/*'
+      instructions: |
+        Intel CI scripts. Values that follow the matrix (e.g. the Python that runs all integer types) come from
+        conda_build_config.yaml or the pyproject.toml classifiers, not a hardcoded version. hooks.py passes
+        GH_CI_DEVICE and ONEAPI_DEVICE_SELECTOR to test.py, so a GPU runner cannot silently test on CPU. build.py
+        collects only the packages this run built.
+    - path: 'environments/*'
+      instructions: |
+        coverity.txt, os_llvm_sycl_build.txt: one == pin per package, each also in the `build` group of
+        .github/dependabot.yml. No PR job installs coverity.txt, so a change to it (or to the inline pins of
+        coverity.yml) needs a coverity.yml run on the PR branch before merging.
+    - path: 'conda-recipe/*'
+      instructions: |
+        Against master: compiler and oneMKL floors stay separate and the compiler floor does not drop;
+        numpy keeps its lower bound and stays out of ignore_run_exports, which keeps mkl-dpcpp; Windows-only settings
+        (bld.bat, OVERRIDE_INTEL_IPO, .dll) stay Windows-only.
+    - path: '**/CMakeLists.txt'
+      instructions: |
+        An extension whose kernels can exceed INT_MAX work-items passes LARGE_RANGES to build_dpnp_pybind11_ext;
+        hand-built targets (dpnp/libtensor/source, dpnp_backend_c) put -fno-sycl-id-queries-fit-in-int in both
+        compile and link options. Sources instantiating the same kernels get the same FP flags. An option every
+        extension needs goes into build_dpnp_pybind11_ext (dpnp/CMakeLists.txt).
+    - path: 'doc/*'
+      instructions: |
+        doc/reference/*.rst: a new function is listed once, under the right currentmodule; a deprecated one moves to
+        _deprecated.rst; a documented member (property, state) no autosummary lists renders nowhere. Section names
+        follow NumPy/SciPy's reference pages. New words go to doc/known_words.txt.
+    - path: 'dpnp/tests/*'
+      instructions: |
+        dpnp/tests/test_*.py: error cases parametrize over xp in [dpnp, numpy] so both must raise.
+        dpnp/tests/tensor: skip_if_dtype_not_supported. skipped_tests*.tbl: exact node IDs
+        relative to dpnp/ (tests/test_x.py::TestY::test_z[p]), no comments, device- or backend-specific failures
+        only; entries of a renamed or removed test are updated or dropped.
+    - path: 'dpnp/tests/third_party/*'
+      instructions: |
+        Ported CuPy tests mirror upstream: code that does not apply is commented out, not deleted (do not report
+        it), and dpnp-only tests go in dpnp/tests/test_*.py. Flag a removed has_support_aspect64 guard, and a
+        feature that lands while its "is not supported yet" skip or .tbl entry stays.
+
+conversation:
+  ask: true
+  learnings: true
+
+approval:
+  # Off. A conservative policy, ready if the maintainers turn bot approval on.
+  enabled: false
+  classes: [docs]
+  max_changed_lines: 200
+  never_paths:
+    - '.github/*'
+    - 'ci/*'
+    - 'scripts/*'
+    - 'conda-recipe/*'
+    - 'environments/*'
+    - '**/CMakeLists.txt'
+    - '**/*.cmake'
+    - 'pyproject.toml'
+    - 'setup.py'
+    - 'setup.cfg'
+    - 'dpnp/libtensor/*'
+    - 'dpnp/backend/*'
+    - 'dpnp/include/*'
+    - '**/*.pyx'
+    - '**/*.pxd'
+    - 'dpnp/_version.py'
+    - 'doc/conf.py'
+  skip_authors:
+    - 'dependabot[bot]'
+    - 'github-actions[bot]'
+  outside_contributors: false
+  self_resolved_threads: false
+  required_checks: ['Check']
