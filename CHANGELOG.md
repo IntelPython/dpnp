@@ -47,6 +47,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Improved performance of filling an array with a nonzero value on a CPU device, e.g. in `dpnp.full`, `dpnp.tensor.full` and `x[...] = 1` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of `dpnp.ptp`, `dpnp.bincount`, `dpnp.histogram`, `dpnp.histogram_bin_edges`, `dpnp.histogram2d`, `dpnp.histogramdd`, `dpnp.insert`, `dpnp.trim_zeros` and indexing of `dpnp.ndarray.flat` with an integer array by computing the minimum and the maximum in a single pass with `dpnp.minmax` [#3214](https://github.com/IntelPython/dpnp/pull/3214)
 * Reimplemented `dpnp.random.RandomState` and the `dpnp.random` functions on device kernels, drawing on the queue of the generator. `device`, `usm_type` and `sycl_queue` are now keyword-only, `usm_type` defaults to the USM type of the array parameters, `randint(dtype=int)` returns `int64` and `shuffle` requires a `dpnp.ndarray` or `usm_ndarray` [#3162](https://github.com/IntelPython/dpnp/pull/3162)
+* Moved the vendored CMake modules of `IntelSYCL`, `MKL`, `TBB` and `oneDPL` from `dpnp/backend/cmake/Modules` to `cmake/Modules` [#3163](https://github.com/IntelPython/dpnp/pull/3163)
 
 ### Deprecated
 
@@ -54,6 +55,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Deprecated the upcast of `arr` by a Python numeric scalar in `dpnp.append` with `axis=None` (e.g. `int8` array and `1` giving `int64`) [#3125](https://github.com/IntelPython/dpnp/pull/3125)
 * Deprecated `dpnp.isfortran`; use `a.flags.fnc` instead [#3140](https://github.com/IntelPython/dpnp/pull/3140)
 * Deprecated omitting `axis` in `dpnp.tensor.top_k` for an input that is not 1-D, which searches the flattened array; the default will change to `axis=-1` as in the Array API standard, so pass `axis=None` to keep the current behavior [#3133](https://github.com/IntelPython/dpnp/pull/3133)
+* Deprecated the `dpnp.config.__DPNP_ORIGIN__` and `dpnp.config.__DPNP_RAISE_EXCEPION_ON_NUMPY_FALLBACK__` settings, which no longer have any effect since dpnp no longer falls back on NumPy [#3163](https://github.com/IntelPython/dpnp/pull/3163)
 
 ### Removed
 
@@ -62,6 +64,9 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Removed the `USE_GROUP_LOAD_STORE` macro from the libtensor header `utils/sycl_utils.hpp`, so `sub_group_load` and `sub_group_store` always use the `sycl_ext_oneapi_group_load_store` extension; the `sycl::sub_group` member load/store fallback it selected does not compile with DPC++ 2026.0, the minimum supported compiler [#3174](https://github.com/IntelPython/dpnp/pull/3174)
 * Removed the legacy implementation of `dpnp.partition` from the backend [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Removed the Intel channel conda recipe and the `conda-package.yml` workflow; `conda-recipe/` is now the conda-forge recipe that was `conda-recipe-cf/` [#3151](https://github.com/IntelPython/dpnp/pull/3151)
+* Removed the legacy backend implementation of `dpnp.random`, which no longer needs `onemkl-sycl-rng` [#3163](https://github.com/IntelPython/dpnp/pull/3163)
+* Removed the legacy `dpnp_backend_c` library with its GTest suite and the `DPNP_BACKEND_TESTS` CMake option, the Cython module `dpnp.dpnp_algo.dpnp_algo` built on it, and the NumPy fallback helper `call_origin` [#3163](https://github.com/IntelPython/dpnp/pull/3163)
+* Removed `dpnp.get_dpnp_descriptor` [#3163](https://github.com/IntelPython/dpnp/pull/3163)
 
 ### Fixed
 
