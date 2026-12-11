@@ -17,6 +17,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added the `dpnp.random.Generator` API with `default_rng`, `BitGenerator`, `SeedSequence` and the `Philox4x3210` bit generator, sampling on the device with the device RNG API of oneMKL or oneMath [#3157](https://github.com/IntelPython/dpnp/pull/3157)
 * Added `dpnp.argpartition` and `dpnp.ndarray.argpartition` to return the indices that would partition an array [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Added implementation of `dpnp.scipy.linalg.solve_triangular` (SciPy-compatible) [#3200](https://github.com/IntelPython/dpnp/pull/3200)
+* Added implementation of `dpnp.scipy.special.ndtri` [#3223](https://github.com/IntelPython/dpnp/pull/3223)
 
 ### Changed
 
@@ -37,6 +38,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Changed the conda recipe's tests to `pip check`, the import and `python -m dpctl -f`, as in the conda-forge feedstock, so `conda build` and `conda build --test` no longer run the test suites and no longer read `SKIP_TENSOR_TESTS`; run the suites with `ci/hooks.py`, or with `python -m pytest --pyargs dpnp.tests` in an environment with dpnp installed [#3151](https://github.com/IntelPython/dpnp/pull/3151)
 * Changed `dpnp.asarray`, `dpnp.tensor.asarray` and assignment through basic indexing (e.g. `x[0] = 1`, `x[:, 0] = 0`) to fill a scalar or 0-d NumPy array on the device instead of copying it from the host, which waited for all work queued on the device, so binary operators and functions with a Python or NumPy scalar operand (e.g. `2 * x`, `x == 0`, `dpnp.clip(x, 0, 1)`) no longer block the host. Code that reads the memory directly, e.g. with `x.usm_data.copy_to_host()`, must call `x.sycl_queue.wait()` first, and a scalar written through an array on another queue that shares the memory, e.g. from `dpnp.from_dlpack(x)` or `x.to_device(q)`, needs a wait for that queue before it is read through `x` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of filling an array with a nonzero value on a CPU device, e.g. in `dpnp.full`, `dpnp.tensor.full` and `x[...] = 1` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
+* Improved performance of `dpnp.ptp`, `dpnp.bincount`, `dpnp.histogram`, `dpnp.histogram_bin_edges`, `dpnp.histogram2d`, `dpnp.histogramdd`, `dpnp.insert`, `dpnp.trim_zeros` and indexing of `dpnp.ndarray.flat` with an integer array by computing the minimum and the maximum in a single pass with `dpnp.minmax` [#3214](https://github.com/IntelPython/dpnp/pull/3214)
 
 ### Deprecated
 
@@ -82,6 +84,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.ndarray.to_device` and `dpnp.tensor.usm_ndarray.to_device` returning a view on a queue that wasn't ordered after the work queued on the original queue, so a write or read through the view could run before that work [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Fixed `dpnp.nansum`, `dpnp.nanprod`, `dpnp.nancumsum` and `dpnp.nancumprod` keeping the non-NaN part of a complex element whose real or imaginary part is NaN, instead of treating the whole element as NaN as NumPy does [#3234](https://github.com/IntelPython/dpnp/pull/3234)
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
+* Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
 * Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 
 ### Security

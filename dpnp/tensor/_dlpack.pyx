@@ -35,8 +35,11 @@ cdef extern from "numpy/npy_no_deprecated_api.h":
     pass
 
 cimport cpython
+cimport cython
 cimport dpctl as c_dpctl
 cimport dpctl.memory as c_dpmem
+from cpython.exc cimport PyErr_Fetch, PyErr_Restore
+from cpython.ref cimport PyObject
 from dpctl._backend cimport DPCTLSyclUSMRef
 from dpctl._sycl_queue_manager cimport get_device_cached_queue
 from libc cimport stdlib
@@ -155,6 +158,9 @@ def get_build_dlpack_version():
     return (DLPACK_MAJOR_VERSION, DLPACK_MINOR_VERSION)
 
 
+# The deleters can run while an exception is in flight, e.g. when a capsule is
+# released during unwinding, so they keep it and run no trace hooks with it.
+@cython.linetrace(False)
 cdef void _pycapsule_deleter(object dlt_capsule) noexcept:
     cdef DLManagedTensor *dlm_tensor = NULL
     if cpython.PyCapsule_IsValid(dlt_capsule, "dltensor"):
@@ -163,18 +169,25 @@ cdef void _pycapsule_deleter(object dlt_capsule) noexcept:
         dlm_tensor.deleter(dlm_tensor)
 
 
+@cython.linetrace(False)
 cdef void _managed_tensor_deleter(
     DLManagedTensor *dlm_tensor
 ) noexcept with gil:
+    cdef PyObject *exc_type = NULL
+    cdef PyObject *exc_value = NULL
+    cdef PyObject *exc_tb = NULL
     if dlm_tensor is not NULL:
+        PyErr_Fetch(&exc_type, &exc_value, &exc_tb)
         # we only delete shape, because we make single allocation to
         # accommodate both shape and strides if strides are needed
         stdlib.free(dlm_tensor.dl_tensor.shape)
         cpython.Py_DECREF(<object>dlm_tensor.manager_ctx)
         dlm_tensor.manager_ctx = NULL
         stdlib.free(dlm_tensor)
+        PyErr_Restore(exc_type, exc_value, exc_tb)
 
 
+@cython.linetrace(False)
 cdef void _pycapsule_versioned_deleter(object dlt_capsule) noexcept:
     cdef DLManagedTensorVersioned *dlmv_tensor = NULL
     if cpython.PyCapsule_IsValid(dlt_capsule, "dltensor_versioned"):
@@ -183,16 +196,22 @@ cdef void _pycapsule_versioned_deleter(object dlt_capsule) noexcept:
         dlmv_tensor.deleter(dlmv_tensor)
 
 
+@cython.linetrace(False)
 cdef void _managed_tensor_versioned_deleter(
     DLManagedTensorVersioned *dlmv_tensor
 ) noexcept with gil:
+    cdef PyObject *exc_type = NULL
+    cdef PyObject *exc_value = NULL
+    cdef PyObject *exc_tb = NULL
     if dlmv_tensor is not NULL:
+        PyErr_Fetch(&exc_type, &exc_value, &exc_tb)
         # we only delete shape, because we make single allocation to
         # accommodate both shape and strides if strides are needed
         stdlib.free(dlmv_tensor.dl_tensor.shape)
         cpython.Py_DECREF(<object>dlmv_tensor.manager_ctx)
         dlmv_tensor.manager_ctx = NULL
         stdlib.free(dlmv_tensor)
+        PyErr_Restore(exc_type, exc_value, exc_tb)
 
 
 cdef int get_array_dlpack_device_id(
