@@ -71,26 +71,6 @@ inline std::size_t get_work_group_size(const sycl::device &d)
         2048, d.get_info<sycl::info::device::max_work_group_size>() / 2);
 }
 
-// Equality of search reductions, under which all NaNs are equal, so that
-// the index of the first NaN is kept as in NumPy
-template <typename T>
-bool search_equal(const T &x, const T &y)
-{
-    using dpnp::tensor::type_utils::is_complex;
-    if constexpr (is_complex<T>::value) {
-        const bool x_nan = std::isnan(std::real(x)) || std::isnan(std::imag(x));
-        const bool y_nan = std::isnan(std::real(y)) || std::isnan(std::imag(y));
-        return (x_nan && y_nan) || (x == y);
-    }
-    else if constexpr (std::is_floating_point_v<T> ||
-                       std::is_same_v<T, sycl::half>) {
-        return (x == y) || (std::isnan(x) && std::isnan(y));
-    }
-    else {
-        return x == y;
-    }
-}
-
 } // namespace reduction_detail
 
 template <typename ReductionOpT, typename T>
@@ -1931,12 +1911,14 @@ public:
 
         argT red_val(identity_);
         outT idx_val(idx_identity_);
-        for (std::size_t m = 0; m < reduction_max_gid_; ++m) {
+        // backwards, so that of several NaNs, which never compare equal, the
+        // first one is the last to replace the running value
+        for (std::size_t m = reduction_max_gid_; m-- > 0;) {
             const ssize_t inp_reduction_offset = inp_reduced_dims_indexer_(m);
             const ssize_t inp_offset = inp_iter_offset + inp_reduction_offset;
 
             argT val = normalize_bool(inp_[inp_offset]);
-            if (reduction_detail::search_equal(val, red_val)) {
+            if (val == red_val) {
                 idx_val = idx_reduction_op_(idx_val, static_cast<outT>(m));
             }
             else {
@@ -2081,7 +2063,7 @@ public:
                 auto inp_offset = inp_iter_offset + inp_reduction_offset;
 
                 argT val = normalize_bool(inp_[inp_offset]);
-                if (reduction_detail::search_equal(val, local_red_val)) {
+                if (val == local_red_val) {
                     if constexpr (!First) {
                         local_idx =
                             idx_reduction_op_(local_idx, inds_[inp_offset]);
@@ -2230,7 +2212,9 @@ public:
         outT local_idx(idx_identity_);
         std::size_t arg_reduce_gid0 =
             reduction_lid + reduction_batch_id * wg * reductions_per_wi;
-        for (std::size_t m = 0; m < reductions_per_wi; ++m) {
+        // backwards, so that of several NaNs, which never compare equal, the
+        // first one is the last to replace the running value
+        for (std::size_t m = reductions_per_wi; m-- > 0;) {
             std::size_t arg_reduce_gid = arg_reduce_gid0 + m * wg;
 
             if (arg_reduce_gid < reduction_max_gid_) {
@@ -2239,7 +2223,7 @@ public:
                 auto inp_offset = inp_iter_offset + inp_reduction_offset;
 
                 argT val = normalize_bool(inp_[inp_offset]);
-                if (reduction_detail::search_equal(val, local_red_val)) {
+                if (val == local_red_val) {
                     if constexpr (!First) {
                         local_idx =
                             idx_reduction_op_(local_idx, inds_[inp_offset]);
