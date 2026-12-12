@@ -43,7 +43,6 @@
 
 #include <sycl/sycl.hpp>
 
-#include "cabs_impl.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -90,8 +89,9 @@ struct SignFunctor
                 }
                 const realT x = std::real(in);
                 const realT y = std::imag(in);
-                const realT abs_in = detail::cabs(in);
-                if (sycl::isfinite(abs_in)) {
+                // inf for an infinite part, NaN for a NaN one, as cabs
+                const realT abs_in = sycl::hypot(x, y);
+                if (sycl::isfinite(abs_in)) [[likely]] {
                     return resT{x / abs_in, y / abs_in};
                 }
 
