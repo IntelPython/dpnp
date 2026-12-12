@@ -17,6 +17,7 @@ from .helper import (
     generate_random_numpy_array,
     get_abs_array,
     get_all_dtypes,
+    get_complex_dtypes,
     get_float_complex_dtypes,
     get_float_dtypes,
     has_support_aspect16,
@@ -625,6 +626,95 @@ class TestUmath:
         func = func_params["func"]
         a = xp.arange(10)
         assert_raises(TypeError, getattr(xp, func), a, out)
+
+
+@pytest.mark.usefixtures(
+    "suppress_invalid_numpy_warnings",
+    "suppress_overflow_encountered_in_cast_numpy_warnings",
+)
+@pytest.mark.parametrize("dtype", get_complex_dtypes())
+class TestComplexSpecialValues:
+    @staticmethod
+    def _check(func, values, dtype, expected=None):
+        a = numpy.array(values, dtype=dtype)
+        if expected is None:
+            with numpy.errstate(all="ignore"):
+                expected = getattr(numpy, func)(a)
+
+        def assert_parts(result, expected):
+            # assert_allclose compares the other part of a complex infinity
+            # exactly, so the parts are compared one by one
+            assert_dtype_allclose(dpnp.real(result), numpy.real(expected))
+            assert_dtype_allclose(dpnp.imag(result), numpy.imag(expected))
+
+        # strided and 0-d input use the libtensor kernels, not oneMKL VM
+        ia = dpnp.array(numpy.repeat(a, 2))[::2]
+        assert_parts(getattr(dpnp, func)(ia), expected)
+        for i in range(a.size):
+            result = getattr(dpnp, func)(dpnp.array(a[i]))
+            assert_parts(result, expected[i])
+
+    @pytest.mark.parametrize("func", ["cos", "cosh", "sin", "sinh"])
+    def test_overflow(self, func, dtype):
+        # cosh(t) overflows, cosh(t) * cos(1) doesn't
+        t = 711.0 if dtype == numpy.complex128 else 89.5
+        values = [(t, 1), (-t, 2), (t, 0), (-t, -0.0), (2 * t, 1), (0.5, 1)]
+        if func in ("cos", "sin"):
+            values = [(y, x) for x, y in values]
+        self._check(func, [complex(x, y) for x, y in values], dtype)
+
+    @pytest.mark.parametrize(
+        "func",
+        ["log", "log10", "log2", "arccos", "arccosh", "arcsin", "arcsinh"],
+    )
+    def test_large_and_near_one(self, func, dtype):
+        h = 0.75 * numpy.finfo(dtype).max
+        values = [
+            complex(h, h),
+            complex(-h, h),
+            complex(h, -1),
+            complex(1, 1e-4),
+            complex(-1, -1e-4),
+            complex(0.6, 0.8),
+            complex(0.5, -2),
+        ]
+        self._check(func, values, dtype)
+
+    def test_log_special_values(self, dtype):
+        inf, nan = numpy.inf, numpy.nan
+        values = [
+            0j,
+            complex(-0.0, 0),
+            complex(0, -0.0),
+            complex(inf, nan),
+            complex(nan, -inf),
+            complex(-inf, 1),
+            complex(nan, 1),
+            complex(1, nan),
+        ]
+        for func in ["log", "log10", "log2"]:
+            self._check(func, values, dtype)
+
+    def test_sign(self, dtype):
+        inf, nan = numpy.inf, numpy.nan
+        values = [
+            complex(0, inf),
+            complex(-0.0, -inf),
+            complex(inf, 1),
+            complex(-inf, -0.0),
+            complex(inf, inf),
+            complex(1e30, -1e30),
+            complex(3, 4),
+            complex(-0.0, 0),
+            complex(nan, 0),
+        ]
+        self._check("sign", values, dtype)
+
+    def test_sign_nan_and_inf(self, dtype):
+        # NaN as the Array API standard specifies, where NumPy returns 1j
+        nan = numpy.nan
+        expected = numpy.array([complex(nan, nan)], dtype=dtype)
+        self._check("sign", [complex(nan, numpy.inf)], dtype, expected)
 
 
 def test_trigonometric_hyperbolic_aliases():

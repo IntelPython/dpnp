@@ -43,7 +43,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -93,8 +93,7 @@ struct CoshFunctor
              * real and imaginary parts of input are finite.
              */
             if (xfinite && yfinite) {
-                return exprm_ns::cosh(
-                    exprm_ns::complex<realT>(in)); // cosh(in);
+                return complex_math::ccosh_finite(in);
             }
 
             /*
