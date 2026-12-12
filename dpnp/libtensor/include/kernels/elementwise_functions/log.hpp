@@ -41,7 +41,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "complex_math.hpp"
+#include "sycl_complex.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -75,7 +75,8 @@ struct LogFunctor
     resT operator()(const argT &in) const
     {
         if constexpr (is_complex<argT>::value) {
-            return complex_math::clog(in);
+            using realT = typename argT::value_type;
+            return exprm_ns::log(exprm_ns::complex<realT>(in)); // log(in);
         }
         else {
             return sycl::log(in);
