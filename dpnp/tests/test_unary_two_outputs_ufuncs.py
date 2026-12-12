@@ -45,6 +45,21 @@ class TestUnaryTwoOutputs:
         assert_array_equal(res2, exp2)
 
     @pytest.mark.parametrize("dt", ALL_FLOAT_DTYPES)
+    def test_subnormal(self, func, dt):
+        fi = numpy.finfo(dt)
+        sub, tiny = fi.smallest_subnormal, fi.tiny
+
+        a = numpy.array(
+            [sub, 3 * sub, tiny - sub, -sub, -(tiny - sub)], dtype=dt
+        )
+        ia = dpnp.array(a)
+
+        res1, res2 = getattr(dpnp, func)(ia)
+        exp1, exp2 = getattr(numpy, func)(a)
+        assert_array_equal(res1, exp1)
+        assert_array_equal(res2, exp2)
+
+    @pytest.mark.parametrize("dt", ALL_FLOAT_DTYPES)
     def test_out(self, func, dt):
         a = numpy.array(5.7, dtype=dt)
         ia = dpnp.array(a)
