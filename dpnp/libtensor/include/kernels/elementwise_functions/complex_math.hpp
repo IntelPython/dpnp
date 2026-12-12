@@ -66,15 +66,14 @@ T clog(const T &in)
     const realT y = std::imag(in);
     const realT r = sycl::hypot(x, y);
 
-    realT re;
-    if (sycl::isinf(r) && sycl::isfinite(x) && sycl::isfinite(y)) {
-        const realT hi = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
-        const realT lo = sycl::fmin(sycl::fabs(x), sycl::fabs(y));
-        const realT q = lo / hi;
-        re = sycl::log(hi) + sycl::log1p(q * q) / realT(2);
-    }
-    else {
-        re = sycl::log(r);
+    realT re = sycl::log(r);
+    if (sycl::isinf(r)) [[unlikely]] {
+        if (sycl::isfinite(x) && sycl::isfinite(y)) {
+            const realT hi = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
+            const realT lo = sycl::fmin(sycl::fabs(x), sycl::fabs(y));
+            const realT q = lo / hi;
+            re = sycl::log(hi) + sycl::log1p(q * q) / realT(2);
+        }
     }
     return T{re, sycl::atan2(y, x)};
 }
