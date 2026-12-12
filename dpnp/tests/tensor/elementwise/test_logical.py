@@ -40,75 +40,75 @@ from .utils import (
     _compare_dtypes,
 )
 
+_logical_names = ["logical_and", "logical_or", "logical_xor"]
 
+
+@pytest.mark.parametrize("name", _logical_names)
 @pytest.mark.parametrize("op1_dtype", _all_dtypes)
 @pytest.mark.parametrize("op2_dtype", _all_dtypes)
-def test_logical_xor_dtype_matrix(op1_dtype, op2_dtype):
+def test_logical_dtype_matrix(name, op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
     skip_if_dtype_not_supported(op2_dtype, q)
+    dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
     sz = 127
-    ar1_np = np.random.randint(0, 2, sz)
+    rng = np.random.default_rng(42)
+    ar1_np = rng.integers(0, 2, sz)
     ar1 = dpt.asarray(ar1_np, dtype=op1_dtype)
-    ar2_np = np.random.randint(0, 2, sz)
+    ar2_np = rng.integers(0, 2, sz)
     ar2 = dpt.asarray(ar2_np, dtype=op2_dtype)
 
-    r = dpt.logical_xor(ar1, ar2)
+    r = dpt_fn(ar1, ar2)
     assert isinstance(r, dpt.usm_ndarray)
 
-    expected = np.logical_xor(ar1_np, ar2_np)
+    expected = np_fn(ar1_np, ar2_np)
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
     assert r.shape == ar1.shape
     assert (dpt.asnumpy(r) == expected).all()
     assert r.sycl_queue == ar1.sycl_queue
 
     r2 = dpt.empty_like(r, dtype=r.dtype)
-    dpt.logical_xor(ar1, ar2, out=r2)
+    dpt_fn(ar1, ar2, out=r2)
     assert (dpt.asnumpy(r) == dpt.asnumpy(r2)).all()
 
     ar3 = dpt.zeros(sz, dtype=op1_dtype)
     ar4 = dpt.ones(2 * sz, dtype=op2_dtype)
 
-    r = dpt.logical_xor(ar3[::-1], ar4[::2])
+    r = dpt_fn(ar3[::-1], ar4[::2])
     assert isinstance(r, dpt.usm_ndarray)
-    expected = np.logical_xor(
-        np.zeros(1, dtype=op1_dtype), np.ones(1, dtype=op2_dtype)
-    )
+    expected = np_fn(np.zeros(1, dtype=op1_dtype), np.ones(1, dtype=op2_dtype))
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
     assert r.shape == ar3.shape
     assert (dpt.asnumpy(r) == expected).all()
 
     r2 = dpt.empty_like(r, dtype=r.dtype)
-    dpt.logical_xor(ar3[::-1], ar4[::2], out=r2)
+    dpt_fn(ar3[::-1], ar4[::2], out=r2)
     assert (dpt.asnumpy(r) == dpt.asnumpy(r2)).all()
 
 
+@pytest.mark.parametrize("name", _logical_names)
 @pytest.mark.parametrize("op_dtype", ["c8", "c16"])
-def test_logical_xor_complex_matrix(op_dtype):
+def test_logical_complex_matrix(name, op_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op_dtype, q)
+    dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
     sz = 127
-    ar1_np_real = np.random.randint(0, 2, sz)
-    ar1_np_imag = np.random.randint(0, 2, sz)
-    ar1_np = ar1_np_real + 1j * ar1_np_imag
+    rng = np.random.default_rng(42)
+    ar1_np = rng.integers(0, 2, sz) + 1j * rng.integers(0, 2, sz)
     ar1 = dpt.asarray(ar1_np, dtype=op_dtype)
-
-    ar2_np_real = np.random.randint(0, 2, sz)
-    ar2_np_imag = np.random.randint(0, 2, sz)
-    ar2_np = ar2_np_real + 1j * ar2_np_imag
+    ar2_np = rng.integers(0, 2, sz) + 1j * rng.integers(0, 2, sz)
     ar2 = dpt.asarray(ar2_np, dtype=op_dtype)
 
-    r = dpt.logical_xor(ar1, ar2)
-    expected = np.logical_xor(ar1_np, ar2_np)
+    r = dpt_fn(ar1, ar2)
+    expected = np_fn(ar1_np, ar2_np)
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
     assert r.shape == expected.shape
     assert (dpt.asnumpy(r) == expected).all()
 
-    r1 = dpt.logical_xor(ar1[::-2], ar2[::2])
-    expected1 = np.logical_xor(ar1_np[::-2], ar2_np[::2])
-    assert _compare_dtypes(r.dtype, expected1.dtype, sycl_queue=q)
+    r1 = dpt_fn(ar1[::-2], ar2[::2])
+    expected1 = np_fn(ar1_np[::-2], ar2_np[::2])
     assert r1.shape == expected1.shape
     assert (dpt.asnumpy(r1) == expected1).all()
 
@@ -125,37 +125,26 @@ def test_logical_xor_complex_matrix(op_dtype):
         dtype=op_dtype,
     )
     ar4 = dpt.full(ar3.shape, fill_value=1.0 + 2j, dtype=op_dtype)
-
     ar3_np = dpt.asnumpy(ar3)
     ar4_np = dpt.asnumpy(ar4)
 
-    r2 = dpt.logical_xor(ar3, ar4)
     with np.errstate(invalid="ignore"):
-        expected2 = np.logical_xor(ar3_np, ar4_np)
-    assert (dpt.asnumpy(r2) == expected2).all()
-
-    r3 = dpt.logical_xor(ar4, ar4)
-    with np.errstate(invalid="ignore"):
-        expected3 = np.logical_xor(ar4_np, ar4_np)
-    assert (dpt.asnumpy(r3) == expected3).all()
+        assert (dpt.asnumpy(dpt_fn(ar3, ar4)) == np_fn(ar3_np, ar4_np)).all()
+        assert (dpt.asnumpy(dpt_fn(ar4, ar4)) == np_fn(ar4_np, ar4_np)).all()
 
 
-def test_logical_xor_complex_float():
+@pytest.mark.parametrize("name", _logical_names)
+def test_logical_complex_float(name):
     get_queue_or_skip()
+    dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
     ar1 = dpt.asarray([1j, 1.0 + 9j, 2.0 + 0j, 2.0 + 1j], dtype="c8")
     ar2 = dpt.full(ar1.shape, 2, dtype="f4")
-
     ar1_np = dpt.asnumpy(ar1)
-    ar2_np = dpt.asnumpy(ar1)
+    ar2_np = dpt.asnumpy(ar2)
 
-    r = dpt.logical_xor(ar1, ar2)
-    expected = np.logical_xor(ar1_np, ar2_np)
-    assert (dpt.asnumpy(r) == expected).all()
-
-    r1 = dpt.logical_xor(ar2, ar1)
-    expected1 = np.logical_xor(ar2_np, ar1_np)
-    assert (dpt.asnumpy(r1) == expected1).all()
+    assert (dpt.asnumpy(dpt_fn(ar1, ar2)) == np_fn(ar1_np, ar2_np)).all()
+    assert (dpt.asnumpy(dpt_fn(ar2, ar1)) == np_fn(ar2_np, ar1_np)).all()
     with np.errstate(invalid="ignore"):
         for tp in [
             dpt.nan,
@@ -167,10 +156,7 @@ def test_logical_xor_complex_float():
         ]:
             ar3 = dpt.full(ar1.shape, tp)
             ar3_np = dpt.asnumpy(ar3)
-            r2 = dpt.logical_xor(ar1, ar3)
-            expected2 = np.logical_xor(ar1_np, ar3_np)
-            assert (dpt.asnumpy(r2) == expected2).all()
-
-            r3 = dpt.logical_xor(ar3, ar1)
-            expected3 = np.logical_xor(ar3_np, ar1_np)
-            assert (dpt.asnumpy(r3) == expected3).all()
+            r2 = dpt.asnumpy(dpt_fn(ar1, ar3))
+            assert (r2 == np_fn(ar1_np, ar3_np)).all()
+            r3 = dpt.asnumpy(dpt_fn(ar3, ar1))
+            assert (r3 == np_fn(ar3_np, ar1_np)).all()
