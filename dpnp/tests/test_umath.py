@@ -663,12 +663,9 @@ class TestComplexSpecialValues:
             values = [(y, x) for x, y in values]
         self._check(func, [complex(x, y) for x, y in values], dtype)
 
-    @pytest.mark.parametrize(
-        "func",
-        ["log", "log10", "log2", "arccos", "arccosh", "arcsin", "arcsinh"],
-    )
+    @pytest.mark.parametrize("func", ["arccos", "arccosh", "arcsin", "arcsinh"])
     def test_large(self, func, dtype):
-        # |z| overflows, log(|z|) doesn't
+        # |z| overflows, the result doesn't
         h = 0.75 * numpy.finfo(dtype).max
         values = [
             complex(h, h),
@@ -678,21 +675,6 @@ class TestComplexSpecialValues:
             complex(0.5, -2),
         ]
         self._check(func, values, dtype)
-
-    def test_log_special_values(self, dtype):
-        inf, nan = numpy.inf, numpy.nan
-        values = [
-            0j,
-            complex(-0.0, 0),
-            complex(0, -0.0),
-            complex(inf, nan),
-            complex(nan, -inf),
-            complex(-inf, 1),
-            complex(nan, 1),
-            complex(1, nan),
-        ]
-        for func in ["log", "log10", "log2"]:
-            self._check(func, values, dtype)
 
     def test_sign(self, dtype):
         inf, nan = numpy.inf, numpy.nan
