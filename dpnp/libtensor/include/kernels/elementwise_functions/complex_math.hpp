@@ -67,20 +67,16 @@ T clog(const T &in)
     const realT r = sycl::hypot(x, y);
 
     realT re = sycl::log(r);
-    if (sycl::isinf(r)) [[unlikely]] {
-        if (sycl::isfinite(x) && sycl::isfinite(y)) {
-            const realT hi = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
-            const realT lo = sycl::fmin(sycl::fabs(x), sycl::fabs(y));
-            const realT q = lo / hi;
-            re = sycl::log(hi) + sycl::log1p(q * q) / realT(2);
-        }
+    if (sycl::isinf(r) && sycl::isfinite(x) && sycl::isfinite(y)) [[unlikely]] {
+        // halving is exact for these, and |z| / 2 doesn't overflow
+        re = sycl::log(sycl::hypot(x / realT(2), y / realT(2))) + ln2<realT>;
     }
     return T{re, sycl::atan2(y, x)};
 }
 
-// cosh(z) of a finite z. cosh(x) overflows before cosh(x) * cos(y) does, so
-// exp(|x|) is taken as the product of its halves there, and y == 0 avoids
-// the inf * 0 that makes NaN of the imaginary part in exprm_ns::cosh
+// cosh(z) of a finite z, as exprm_ns::cosh computes it, but where cosh(x)
+// overflows: there the result can still be finite, and y == 0 must not make
+// NaN of inf * 0, so exp(|x|) is taken as the product of its halves
 template <typename T>
 T ccosh_finite(const T &in)
 {
@@ -88,19 +84,18 @@ T ccosh_finite(const T &in)
 
     const realT x = std::real(in);
     const realT y = std::imag(in);
-    if (y == realT(0)) {
-        return T{sycl::cosh(x), x * y};
-    }
-
     const realT ch = sycl::cosh(x);
-    if (sycl::isfinite(ch)) {
-        return T{ch * sycl::cos(y), sycl::sinh(x) * sycl::sin(y)};
+    if (!sycl::isfinite(ch)) [[unlikely]] {
+        if (y == realT(0)) {
+            return T{ch, x * y};
+        }
+        // cosh(x) == sinh(|x|) == exp(|x|) / 2 in the working precision
+        const realT h = sycl::exp(sycl::fabs(x) / realT(2));
+        const realT re = (h * (sycl::cos(y) / realT(2))) * h;
+        const realT im = (h * (sycl::sin(y) / realT(2))) * h;
+        return T{re, sycl::copysign(realT(1), x) * im};
     }
-    // cosh(x) == sinh(|x|) == exp(|x|) / 2 in the working precision
-    const realT h = sycl::exp(sycl::fabs(x) / realT(2));
-    const realT re = (h * (sycl::cos(y) / realT(2))) * h;
-    const realT im = (h * (sycl::sin(y) / realT(2))) * h;
-    return T{re, sycl::copysign(realT(1), x) * im};
+    return T{ch * sycl::cos(y), sycl::sinh(x) * sycl::sin(y)};
 }
 
 // sinh(z) of a finite z, computed as ccosh_finite
@@ -111,18 +106,17 @@ T csinh_finite(const T &in)
 
     const realT x = std::real(in);
     const realT y = std::imag(in);
-    if (y == realT(0)) {
-        return T{sycl::sinh(x), y};
-    }
-
     const realT ch = sycl::cosh(x);
-    if (sycl::isfinite(ch)) {
-        return T{sycl::sinh(x) * sycl::cos(y), ch * sycl::sin(y)};
+    if (!sycl::isfinite(ch)) [[unlikely]] {
+        if (y == realT(0)) {
+            return T{sycl::sinh(x), y};
+        }
+        const realT h = sycl::exp(sycl::fabs(x) / realT(2));
+        const realT re = (h * (sycl::cos(y) / realT(2))) * h;
+        const realT im = (h * (sycl::sin(y) / realT(2))) * h;
+        return T{sycl::copysign(realT(1), x) * re, im};
     }
-    const realT h = sycl::exp(sycl::fabs(x) / realT(2));
-    const realT re = (h * (sycl::cos(y) / realT(2))) * h;
-    const realT im = (h * (sycl::sin(y) / realT(2))) * h;
-    return T{sycl::copysign(realT(1), x) * re, im};
+    return T{sycl::sinh(x) * sycl::cos(y), ch * sycl::sin(y)};
 }
 
 // cos(z) == cosh(I * z) of a finite z
