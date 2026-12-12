@@ -86,6 +86,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
 * Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
 * Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
+* Fixed `dpnp.cos`, `dpnp.cosh`, `dpnp.sin`, `dpnp.sinh`, `dpnp.arccos`, `dpnp.arccosh`, `dpnp.arcsin`, `dpnp.arcsinh` and the matching `dpnp.tensor` functions returning an infinity or NaN for a large complex argument with a finite result, and `dpnp.sign` and `dpnp.tensor.sign` returning NaN for a complex number with an infinite part [#3256](https://github.com/IntelPython/dpnp/pull/3256)
 
 ### Security
 

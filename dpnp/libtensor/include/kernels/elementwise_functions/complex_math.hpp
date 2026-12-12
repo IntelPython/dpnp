@@ -55,6 +55,86 @@ static constexpr realT inv_eps =
 template <typename realT>
 static constexpr realT q_nan = std::numeric_limits<realT>::quiet_NaN();
 
+// log(z) without the overflow of log(abs(z)) in exprm_ns::log for |z|
+// above the largest finite value, for the large arguments of cacos and
+// casinh
+template <typename T>
+T clog(const T &in)
+{
+    using realT = typename T::value_type;
+
+    const realT x = std::real(in);
+    const realT y = std::imag(in);
+    const realT r = sycl::hypot(x, y);
+
+    realT re = sycl::log(r);
+    if (sycl::isinf(r) && sycl::isfinite(x) && sycl::isfinite(y)) [[unlikely]] {
+        // halving is exact for these, and |z| / 2 doesn't overflow
+        re = sycl::log(sycl::hypot(x / realT(2), y / realT(2))) + ln2<realT>;
+    }
+    return T{re, sycl::atan2(y, x)};
+}
+
+// cosh(z) of a finite z, as exprm_ns::cosh computes it, but where cosh(x)
+// overflows: there the result can still be finite, and y == 0 must not make
+// NaN of inf * 0, so exp(|x|) is taken as the product of its halves
+template <typename T>
+T ccosh_finite(const T &in)
+{
+    using realT = typename T::value_type;
+
+    const realT x = std::real(in);
+    const realT y = std::imag(in);
+    const realT ch = sycl::cosh(x);
+    if (!sycl::isfinite(ch)) [[unlikely]] {
+        if (y == realT(0)) {
+            return T{ch, x * y};
+        }
+        // cosh(x) == sinh(|x|) == exp(|x|) / 2 in the working precision
+        const realT h = sycl::exp(sycl::fabs(x) / realT(2));
+        const realT re = (h * (sycl::cos(y) / realT(2))) * h;
+        const realT im = (h * (sycl::sin(y) / realT(2))) * h;
+        return T{re, sycl::copysign(realT(1), x) * im};
+    }
+    return T{ch * sycl::cos(y), sycl::sinh(x) * sycl::sin(y)};
+}
+
+// sinh(z) of a finite z, computed as ccosh_finite
+template <typename T>
+T csinh_finite(const T &in)
+{
+    using realT = typename T::value_type;
+
+    const realT x = std::real(in);
+    const realT y = std::imag(in);
+    const realT ch = sycl::cosh(x);
+    if (!sycl::isfinite(ch)) [[unlikely]] {
+        if (y == realT(0)) {
+            return T{sycl::sinh(x), y};
+        }
+        const realT h = sycl::exp(sycl::fabs(x) / realT(2));
+        const realT re = (h * (sycl::cos(y) / realT(2))) * h;
+        const realT im = (h * (sycl::sin(y) / realT(2))) * h;
+        return T{sycl::copysign(realT(1), x) * re, im};
+    }
+    return T{sycl::sinh(x) * sycl::cos(y), ch * sycl::sin(y)};
+}
+
+// cos(z) == cosh(I * z) of a finite z
+template <typename T>
+T ccos_finite(const T &in)
+{
+    return ccosh_finite(T{-std::imag(in), std::real(in)});
+}
+
+// sin(z) == -I * sinh(I * z) of a finite z
+template <typename T>
+T csin_finite(const T &in)
+{
+    const T w = csinh_finite(T{-std::imag(in), std::real(in)});
+    return T{std::imag(w), -std::real(w)};
+}
+
 template <typename T>
 T cacos(const T &in)
 {
@@ -97,10 +177,10 @@ T cacos(const T &in)
      */
     const realT r_eps = sycl::sqrt(inv_eps<realT>) / 2;
     if (sycl::fabs(x) > r_eps || sycl::fabs(y) > r_eps) {
-        sycl_complexT log_in = exprm_ns::log(sycl_complexT(in));
+        const T log_in = clog(in);
 
-        const realT wx = log_in.real();
-        const realT wy = log_in.imag();
+        const realT wx = std::real(log_in);
+        const realT wy = std::imag(log_in);
         const realT rx = sycl::fabs(wy);
 
         realT ry = wx + ln2<realT>;
@@ -154,11 +234,9 @@ T casinh(const T &in)
      */
     const realT r_eps = sycl::sqrt(inv_eps<realT>) / 2;
     if (sycl::fabs(x) > r_eps || sycl::fabs(y) > r_eps) {
-        sycl_complexT log_in = (sycl::signbit(x))
-                                   ? exprm_ns::log(sycl_complexT(-in))
-                                   : exprm_ns::log(sycl_complexT(in));
-        realT wx = log_in.real() + ln2<realT>;
-        realT wy = log_in.imag();
+        const T log_in = (sycl::signbit(x)) ? clog(T(-in)) : clog(in);
+        realT wx = std::real(log_in) + ln2<realT>;
+        realT wy = std::imag(log_in);
 
         const realT res_re = sycl::copysign(wx, x);
         const realT res_im = sycl::copysign(wy, y);

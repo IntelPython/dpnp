@@ -43,7 +43,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -93,7 +93,7 @@ struct CosFunctor
              * real and imaginary parts of input are finite.
              */
             if (in_re_finite && in_im_finite) {
-                return exprm_ns::cos(exprm_ns::complex<realT>(in)); // cos(in);
+                return complex_math::ccos_finite(in);
             }
 
             /*
