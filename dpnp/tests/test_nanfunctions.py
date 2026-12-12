@@ -112,9 +112,7 @@ class TestNanCumSumProd:
 
         result = getattr(dpnp, func)(ia)
         expected = getattr(numpy, func)(a)
-        # for "0d" case, dpnp returns 0D array, numpy returns 1D array
-        # Array API indicates that the behavior is unspecified
-        assert_dtype_allclose(result, expected, check_shape=False)
+        assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize("axis", [None, 0, 1, 2])
