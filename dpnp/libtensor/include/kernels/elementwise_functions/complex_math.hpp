@@ -56,7 +56,8 @@ template <typename realT>
 static constexpr realT q_nan = std::numeric_limits<realT>::quiet_NaN();
 
 // log(z) without the overflow of log(abs(z)) in exprm_ns::log for |z|
-// above the largest finite value, which costs a branch elsewhere
+// above the largest finite value, for the large arguments of cacos and
+// casinh
 template <typename T>
 T clog(const T &in)
 {
