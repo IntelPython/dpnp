@@ -43,6 +43,7 @@
 
 #include <sycl/sycl.hpp>
 
+#include "cabs_impl.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -83,11 +84,20 @@ struct SignFunctor
         else {
             if constexpr (is_complex<argT>::value) {
                 using realT = typename argT::value_type;
-                static constexpr realT q_nan =
-                    std::numeric_limits<realT>::quiet_NaN();
 
+                if (in == argT(0)) {
+                    return resT(0);
+                }
                 const realT x = std::real(in);
                 const realT y = std::imag(in);
+                const realT abs_in = detail::cabs(in);
+                if (sycl::isfinite(abs_in)) {
+                    return resT{x / abs_in, y / abs_in};
+                }
+
+                // a NaN or infinite part, or |z| above the largest value
+                static constexpr realT q_nan =
+                    std::numeric_limits<realT>::quiet_NaN();
                 // NaN for a NaN part, as the Array API standard specifies,
                 // where NumPy returns the unit for NaN and an infinity
                 if (std::isnan(x) || std::isnan(y)) {
@@ -102,10 +112,6 @@ struct SignFunctor
                                ? resT{sycl::copysign(realT(1), x), realT(0)}
                                : resT{realT(0), sycl::copysign(realT(1), y)};
                 }
-                if (x == realT(0) && y == realT(0)) {
-                    return resT(0);
-                }
-                // scaled by the larger part, so |z| doesn't overflow
                 const realT scale = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
                 const realT xs = x / scale;
                 const realT ys = y / scale;

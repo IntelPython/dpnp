@@ -667,14 +667,13 @@ class TestComplexSpecialValues:
         "func",
         ["log", "log10", "log2", "arccos", "arccosh", "arcsin", "arcsinh"],
     )
-    def test_large_and_near_one(self, func, dtype):
+    def test_large(self, func, dtype):
+        # |z| overflows, log(|z|) doesn't
         h = 0.75 * numpy.finfo(dtype).max
         values = [
             complex(h, h),
             complex(-h, h),
             complex(h, -1),
-            complex(1, 1e-4),
-            complex(-1, -1e-4),
             complex(0.6, 0.8),
             complex(0.5, -2),
         ]

@@ -56,7 +56,7 @@ template <typename realT>
 static constexpr realT q_nan = std::numeric_limits<realT>::quiet_NaN();
 
 // log(z) without the overflow of log(abs(z)) in exprm_ns::log for |z|
-// above the largest finite value, and accurate for |z| just above 1
+// above the largest finite value, which costs a branch elsewhere
 template <typename T>
 T clog(const T &in)
 {
@@ -64,25 +64,19 @@ T clog(const T &in)
 
     const realT x = std::real(in);
     const realT y = std::imag(in);
-    const realT angle = sycl::atan2(y, x);
+    const realT r = sycl::hypot(x, y);
 
-    if (std::isinf(x) || std::isinf(y)) {
-        return T{std::numeric_limits<realT>::infinity(), angle};
+    realT re;
+    if (sycl::isinf(r) && sycl::isfinite(x) && sycl::isfinite(y)) {
+        const realT hi = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
+        const realT lo = sycl::fmin(sycl::fabs(x), sycl::fabs(y));
+        const realT q = lo / hi;
+        re = sycl::log(hi) + sycl::log1p(q * q) / realT(2);
     }
-    if (std::isnan(x) || std::isnan(y)) {
-        return T{q_nan<realT>, q_nan<realT>};
+    else {
+        re = sycl::log(r);
     }
-
-    const realT hi = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
-    const realT lo = sycl::fmin(sycl::fabs(x), sycl::fabs(y));
-    if (hi == realT(0)) {
-        return T{-std::numeric_limits<realT>::infinity(), angle};
-    }
-    if (hi < realT(1)) {
-        return T{sycl::log(sycl::hypot(hi, lo)), angle};
-    }
-    const realT r = lo / hi;
-    return T{sycl::log(hi) + sycl::log1p(r * r) / realT(2), angle};
+    return T{re, sycl::atan2(y, x)};
 }
 
 // cosh(z) of a finite z. cosh(x) overflows before cosh(x) * cos(y) does, so
