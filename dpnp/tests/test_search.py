@@ -8,6 +8,7 @@ import dpnp.tensor as dpt
 from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
+    get_float_complex_dtypes,
 )
 from .third_party.cupy import testing
 
@@ -67,6 +68,42 @@ class TestArgmaxArgmin:
         else:
             assert_raises(TypeError, getattr(numpy, func), a, out=out, axis=1)
             assert_raises(TypeError, getattr(dpnp, func), ia, out=iout, axis=1)
+
+    @pytest.mark.parametrize(
+        "dtype", get_float_complex_dtypes(no_float16=False)
+    )
+    @pytest.mark.parametrize("size", [4, 1000, 100_000])
+    @pytest.mark.parametrize("first", [0, 0.5, 1])
+    def test_nan_first_occurrence(self, func, dtype, size, first):
+        # many NaNs per work-item, and enough elements for several passes
+        k = int(first * (size - 1))
+        a = numpy.zeros(size, dtype=dtype)
+        a[k::3] = numpy.nan
+        if numpy.issubdtype(dtype, numpy.complexfloating):
+            a[k] = complex(0, numpy.nan)
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(a)
+        result = getattr(dpnp, func)(ia)
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype", get_float_complex_dtypes(no_float16=False)
+    )
+    @pytest.mark.parametrize("axis", [0, 1])
+    @pytest.mark.parametrize("transpose", [False, True])
+    def test_nan_first_occurrence_axis(self, func, dtype, axis, transpose):
+        a = generate_random_numpy_array((6, 300), dtype=dtype)
+        for i in range(a.shape[0]):
+            a[i, 7 * i :: 5] = numpy.nan
+        a[:, 290:] = numpy.nan
+        if transpose:
+            a = a.T
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(a, axis=axis)
+        result = getattr(dpnp, func)(ia, axis=axis)
+        assert_array_equal(result, expected)
 
     @pytest.mark.parametrize("axis", [None, 0, 1, -1])
     @pytest.mark.parametrize("keepdims", [False, True])

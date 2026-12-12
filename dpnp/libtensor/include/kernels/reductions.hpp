@@ -1911,7 +1911,9 @@ public:
 
         argT red_val(identity_);
         outT idx_val(idx_identity_);
-        for (std::size_t m = 0; m < reduction_max_gid_; ++m) {
+        // backwards, so that of several NaNs, which never compare equal, the
+        // first one is the last to replace the running value
+        for (std::size_t m = reduction_max_gid_; m-- > 0;) {
             const ssize_t inp_reduction_offset = inp_reduced_dims_indexer_(m);
             const ssize_t inp_offset = inp_iter_offset + inp_reduction_offset;
 
@@ -2210,7 +2212,9 @@ public:
         outT local_idx(idx_identity_);
         std::size_t arg_reduce_gid0 =
             reduction_lid + reduction_batch_id * wg * reductions_per_wi;
-        for (std::size_t m = 0; m < reductions_per_wi; ++m) {
+        // backwards, so that of several NaNs, which never compare equal, the
+        // first one is the last to replace the running value
+        for (std::size_t m = reductions_per_wi; m-- > 0;) {
             std::size_t arg_reduce_gid = arg_reduce_gid0 + m * wg;
 
             if (arg_reduce_gid < reduction_max_gid_) {
