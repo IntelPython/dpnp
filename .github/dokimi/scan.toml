@@ -1,0 +1,16 @@
+# dokimi `repo scan` settings, see .github/workflows/agent-guidance.yml
+# A path a tracked .gitignore ignores is a build output, so count it as ignored rather than unresolved
+gitignored = "ignore"
+# A backticked name that no tracked non-doc file has (a renamed function or module) is a failed
+# claim, not an unresolved one; a name from outside this repository needs an [[ignore]] entry.
+identifiers = "fail"
+
+[[ignore]]
+kind = "path"
+pattern = "dppy/label/dev"
+reason = "the dppy/label/dev channel on anaconda.org, not a path"
+
+[[ignore]]
+kind = "path"
+pattern = "conda-recipe-cf/"
+reason = "a recipe directory the ci/ scripts support and this repository does not use, as ci/README.md says"

@@ -54,6 +54,7 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | oneMath build, open-source LLVM SYCL build | `check-onemath.yaml`, `os-llvm-sycl-build.yml` | no |
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
 | Coverage (Coveralls) | `generate_coverage.yaml` | no |
+| Agent guidance check, dokimi (`repo scan` of the agent instruction files, every `AGENTS.md` today, and of the docs the manifest lists to scan as well: fails on a failed claim, a backticked name that no tracked file has included, lists the unresolved ones in the job summary) | `agent-guidance.yml`, manifest `.github/dokimi/repo.yaml`, settings `.github/dokimi/scan.toml` | no |
 
 Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit. The required check names carry Python versions, so a pull request that changes the oldest or newest declared Python needs the ruleset's required checks changed with it, or the queue waits for checks that never report.
 
