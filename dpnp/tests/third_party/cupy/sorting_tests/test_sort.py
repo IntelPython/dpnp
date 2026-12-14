@@ -7,7 +7,7 @@ import pytest
 
 import dpnp as cupy
 from dpnp.exceptions import AxisError
-from dpnp.tests.helper import has_support_aspect64
+from dpnp.tests.helper import has_support_aspect16, has_support_aspect64
 from dpnp.tests.third_party.cupy import testing
 
 
@@ -570,6 +570,8 @@ class TestArgsort(unittest.TestCase):
 #     reason="NaN-last radix sort is only implemented for CUDA",
 # )
 def test_sort_signed_nans_bits(dtype, uint_dtype, descending, size):
+    if dtype == numpy.float16 and not has_support_aspect16():
+        pytest.skip("No fp16 support by device")
     if dtype == numpy.float64 and not has_support_aspect64():
         pytest.skip("fp64 is not supported")
 
