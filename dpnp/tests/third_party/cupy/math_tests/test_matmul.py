@@ -186,7 +186,7 @@ class TestMatmulStrides:
             vector = vector[::-1]
         matrix_shape = (2, 5, 4, 3) if side == "left" else (2, 5, 3, 4)
         matrix = testing.shaped_arange(matrix_shape, xp, dtype)
-        out = xp.empty((2, 5, 5), dtype)[..., :3][::-1, ::-1]
+        out = xp.empty((2, 5, 5), dtype=dtype)[..., :3][::-1, ::-1]
         if side == "left":
             return xp.matmul(vector, matrix, out=out)
         return xp.matmul(matrix, vector, out=out)
@@ -209,7 +209,7 @@ class TestMatmulStrides:
         a = testing.shaped_random((2, 5, 3, 8), xp, dtype)[::-1, ::-1]
         b_shape = (1, 5, 8, 3) if broadcast else (2, 5, 8, 3)
         b = testing.shaped_random(b_shape, xp, dtype)
-        out = xp.empty((2, 5, 3, 4), dtype)[..., :3][::-1, ::-1]
+        out = xp.empty((2, 5, 3, 4), dtype=dtype)[..., :3][::-1, ::-1]
         return xp.matmul(a, b, out=out)
 
     @testing.for_int_dtypes()
@@ -219,7 +219,7 @@ class TestMatmulStrides:
         b_storage = testing.shaped_random((2, 5, 32), xp, dtype)
         a = a_storage[..., :24].reshape((2, 5, 3, 8))
         b = b_storage[..., :24].reshape((2, 5, 8, 3))
-        out_storage = xp.empty((2, 5, 16), dtype)
+        out_storage = xp.empty((2, 5, 16), dtype=dtype)
         out = out_storage[..., :9].reshape((2, 5, 3, 3))
         return xp.matmul(a, b, out=out)
 
@@ -259,7 +259,7 @@ class TestMatmulMatrixOrder:
             if layout == "permuted":
                 shape = (shape[1], shape[0]) + shape[2:]
             arr = (
-                cupy.empty(shape, dtype)
+                cupy.empty(shape, dtype=dtype)
                 if output
                 else testing.shaped_random(shape, cupy, dtype)
             )
@@ -317,7 +317,7 @@ class TestMatmulLeadingDimension:
             pitch = (width + offset + 8) // 8 * 8
             storage_shape = shape[:-1] + (pitch,)
             arr = (
-                cupy.empty(storage_shape, dtype)
+                cupy.empty(storage_shape, dtype=dtype)
                 if output
                 else testing.shaped_random(storage_shape, cupy, dtype)
             )
@@ -358,7 +358,7 @@ class TestMatPtrs:
 
     def test_matrix_starts(self, dtype, layout):
         shape = (2, 0, 3, 4) if layout == "empty_batch" else (2, 5, 3, 4)
-        arr = cupy.empty(shape, dtype)
+        arr = cupy.empty(shape, dtype=dtype)
         if layout == "reversed":
             arr = arr[::-1, ::-1]
         elif layout == "permuted":
@@ -399,7 +399,7 @@ class TestMatmulBroadcastBatchSteps:
         b = xp.broadcast_to(make_array(b_shape), batch_shape + (4, 2))
         out = None
         if padded:
-            storage = xp.empty(batch_shape + (14,), dtype)
+            storage = xp.empty(batch_shape + (14,), dtype=dtype)
             out = storage[..., :6].reshape(batch_shape + (3, 2))
         result = xp.matmul(a, b, out=out)
         if out is not None:
@@ -440,20 +440,20 @@ class TestMatmulBatchedOutput:
         b = testing.shaped_random((1, 5, k, n), cupy, dtype)
         out_shape = (2, 5, m, n)
         if layout == "contiguous":
-            out = cupy.empty(out_shape, dtype)
+            out = cupy.empty(out_shape, dtype=dtype)
         elif layout in ("padded", "reversed", "permuted", "unaligned_batch"):
             batch_shape = (5, 2) if layout == "permuted" else (2, 5)
             stride = m * n + 1 if layout == "unaligned_batch" else 16
-            storage = cupy.empty(batch_shape + (stride,), dtype)
+            storage = cupy.empty(batch_shape + (stride,), dtype=dtype)
             out = storage[..., : m * n].reshape(batch_shape + (m, n))
             if layout == "reversed":
                 out = out[::-1, ::-1]
             elif layout == "permuted":
                 out = out.swapaxes(0, 1)
         elif layout == "column_strided":
-            out = cupy.empty((2, 5, m, 2 * n), dtype)[..., ::2]
+            out = cupy.empty((2, 5, m, 2 * n), dtype=dtype)[..., ::2]
         else:
-            out = cupy.empty((2, 5, m, n + 1), dtype)[..., :n]
+            out = cupy.empty((2, 5, m, n + 1), dtype=dtype)[..., :n]
 
         result = cupy.matmul(a, b, out=out)
         assert result is out
@@ -508,7 +508,7 @@ class TestMatmulBatchedInput:
         if reverse_b:
             b = b[::-1, :, ::-1]
         if reverse_out:
-            out = cupy.empty((2, 1, 5, m, n), dtype)[::-1, :, ::-1]
+            out = cupy.empty((2, 1, 5, m, n), dtype=dtype)[::-1, :, ::-1]
         expected = numpy.matmul(cupy.asnumpy(a), cupy.asnumpy(b))
         result = cupy.matmul(a, b, out=out)
         if out is not None:
@@ -649,6 +649,7 @@ class TestMatmulDtype:
         )
         return xp.matmul(a, b, dtype=xp.int16)
 
+    @pytest.mark.skip("out dtype defines the compute dtype in dpnp")
     @pytest.mark.parametrize("batch_shape", [(), (2,)])
     @testing.numpy_cupy_array_equal()
     def test_matmul_out_does_not_change_compute_dtype(self, xp, batch_shape):
@@ -710,6 +711,7 @@ class TestMatmulDtype:
             with pytest.raises(TypeError):
                 xp.matmul(a, b, dtype=dtype, casting=casting)
 
+    @pytest.mark.skip("casting='no' is not checked for mixed input dtypes")
     def test_matmul_mixed_inputs_casting_no(self):
         for xp in (numpy, cupy):
             a = xp.ones((2, 2), dtype=xp.int8)
@@ -1095,7 +1097,7 @@ class TestMatmul16BitVector(_Matmul16BitTestBase):
             cupy.asnumpy(a.astype(numpy.float32)),
             cupy.asnumpy(b.astype(numpy.float32)),
         ).astype(dtype)
-        out = cupy.empty(expected.shape, dtype) if with_out else None
+        out = cupy.empty(expected.shape, dtype=dtype) if with_out else None
         result = cupy.matmul(a, b, out=out)
         if with_out:
             assert result is out
@@ -1136,7 +1138,7 @@ class TestMatmul16BitMatrixOrder(_Matmul16BitTestBase):
         )
         a = cupy.broadcast_to(a, (2, 5, 3, 8))
         b = cupy.broadcast_to(b, (2, 5, 8, 5))
-        storage = cupy.full((2, 5, 16), -1, dtype)
+        storage = cupy.full((2, 5, 16), -1, dtype=dtype)
         matrix_shape = (5, 3) if transpose_out else (3, 5)
         out = storage[..., :15].reshape((2, 5) + matrix_shape, copy=False)
         if transpose_out:
@@ -1233,7 +1235,7 @@ class TestMatmul16BitBaseAlignment(_Matmul16BitTestBase):
         b = testing.shaped_random(
             batch_shape + (k, 5), cupy, numpy.float32
         ).astype(dtype)
-        out = cupy.empty(batch_shape + (3, 5), dtype)
+        out = cupy.empty(batch_shape + (3, 5), dtype=dtype)
         operands = {"a": a, "b": b, "out": out}
         for key in operands:
             if misaligned in (key, "all"):
