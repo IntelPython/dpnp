@@ -71,3 +71,15 @@ and compiler versions, dropped support) come from the `summary` fragments, so
 the pull request that changes one of these adds a `summary` fragment, e.g.
 `3173.summary.md`, and the release adds the rest as fragments before the
 build.
+
+### Release branches
+
+A minor release, e.g. 0.22.0, is built on `master` before
+`maintenance/0.22.x` is cut from it, so the maintenance branch starts with no
+fragments.
+
+A patch release, e.g. 0.22.1, is built on `maintenance/0.22.x`, from the
+fragments that came with the backported pull requests. `master` still has
+those fragments, so a pull request to `master` then copies the new
+`## [0.22.1]` section of `CHANGELOG.md` from the maintenance branch and
+`git rm`s the fragments it lists, or the next minor release lists them again.
