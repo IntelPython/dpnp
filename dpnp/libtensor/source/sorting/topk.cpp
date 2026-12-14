@@ -251,9 +251,17 @@ std::pair<sycl::event, sycl::event>
     if (is_src_c_contig && is_vals_c_contig && is_inds_c_contig) {
         auto fn = topk_dispatch_vector[src_typeid];
 
-        sycl::event comp_ev =
-            fn(exec_q, iter_nelems, axis_nelems, k, largest, src.get_data(),
-               vals.get_data(), inds.get_data(), depends);
+        sycl::event comp_ev;
+        try {
+            comp_ev =
+                fn(exec_q, iter_nelems, axis_nelems, k, largest, src.get_data(),
+                   vals.get_data(), inds.get_data(), depends);
+        } catch (...) {
+            // kernels submitted before the throw may still use the arrays
+            py::gil_scoped_release release;
+            exec_q.wait();
+            throw;
+        }
 
         sycl::event keep_args_alive_ev =
             dpnp::utils::keep_args_alive(exec_q, {src, vals, inds}, {comp_ev});
