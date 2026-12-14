@@ -41,7 +41,7 @@ The build needs the packages in `environments/build_with_oneapi.yml`, `environme
 Added support for the `"nuc"` (nuclear) norm in `dpnp.linalg.cond`
 ```
 
-Preview with `towncrier build --draft --version dev` (`pip install -r environments/towncrier.txt`); release steps are in `changelog.d/README.md`.
+Preview with `python scripts/towncrier_build.py build --draft --version dev` (`pip install -r environments/towncrier.txt`); release steps are in `changelog.d/README.md`.
 
 ### Where the checks live
 

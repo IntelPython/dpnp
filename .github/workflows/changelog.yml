@@ -6,6 +6,7 @@ on:
       - 'changelog.d/**'
       - 'pyproject.toml'
       - 'environments/towncrier.txt'
+      - 'scripts/towncrier_build.py'
       - '.github/workflows/changelog.yml'
 
 permissions:
@@ -38,4 +39,4 @@ jobs:
 
       # Fails on a fragment with an unknown type
       - name: Render the changelog
-        run: towncrier build --draft --version dev
+        run: python scripts/towncrier_build.py build --draft --version dev

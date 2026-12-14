@@ -46,8 +46,11 @@ towncrier create 3141.fixed.md --content 'Fixed ...'
 or write the file by hand. Preview the rendered changelog with:
 
 ```bash
-towncrier build --draft --version dev
+python scripts/towncrier_build.py build --draft --version dev
 ```
+
+`scripts/towncrier_build.py` runs towncrier, keeping the entries of each pull
+request in the order of their numbers, which `towncrier build` doesn't.
 
 Reviewers check that a fragment was added where needed. The `Changelog`
 workflow renders the draft on pull requests that touch `changelog.d/` and fails
@@ -60,7 +63,7 @@ Render the fragments into `CHANGELOG.md`, which also deletes them with
 `git rm`:
 
 ```bash
-towncrier build --version 0.22.0 --date 2027-01-15
+python scripts/towncrier_build.py build --version 0.22.0 --date 2027-01-15
 ```
 
 and commit. The summary lines under the new heading (supported Python, NumPy
