@@ -9,7 +9,7 @@ import dpnp as cupy
 
 # from cupy._core import _routines_linalg as _linalg
 # from cupy.cuda import runtime
-from dpnp.tests.helper import has_support_aspect64
+from dpnp.tests.helper import has_support_aspect16, has_support_aspect64
 from dpnp.tests.third_party.cupy import testing
 
 
@@ -250,6 +250,9 @@ class TestMatmulMatrixOrder:
     def test_matrix_order(
         self, dtype, transpose_a, transpose_b, transpose_out, broadcast, layout
     ):
+        if dtype == numpy.float16 and not has_support_aspect16():
+            pytest.skip("No fp16 support by device")
+
         def make_array(shape, transpose, output=False):
             if transpose:
                 shape = shape[:-2] + (shape[-1], shape[-2])
@@ -299,6 +302,8 @@ class TestMatmulLeadingDimension:
         ],
     )
     def test_padded_cores(self, dtype, orders, broadcast, offset):
+        if dtype == numpy.float16 and not has_support_aspect16():
+            pytest.skip("No fp16 support by device")
         if not has_support_aspect64() and dtype in (
             numpy.float64,
             numpy.complex128,
@@ -428,6 +433,9 @@ class TestMatmulBroadcastBatchSteps:
 class TestMatmulBatchedOutput:
 
     def test_output_layout(self, dtype, k, m, n, layout):
+        if dtype == numpy.float16 and not has_support_aspect16():
+            pytest.skip("No fp16 support by device")
+
         a = testing.shaped_random((2, 1, m, k), cupy, dtype)
         b = testing.shaped_random((1, 5, k, n), cupy, dtype)
         out_shape = (2, 5, m, n)
@@ -480,6 +488,9 @@ class TestMatmulBatchedInput:
     def test_batch_strides(
         self, dtype, layout, m, k, n, reverse_b, reverse_out
     ):
+        if dtype == numpy.float16 and not has_support_aspect16():
+            pytest.skip("No fp16 support by device")
+
         if layout in ("padded", "unaligned_batch"):
             stride = m * k + (1 if layout == "unaligned_batch" else 8)
             storage = testing.shaped_random((2, 1, 5, stride), cupy, dtype)
@@ -667,6 +678,9 @@ class TestMatmulDtype:
         assert res is out
         return res
 
+    @pytest.mark.skipif(
+        not has_support_aspect16(), reason="No fp16 support by device"
+    )
     @pytest.mark.parametrize("batch_shape", [(), (2,)])
     @testing.numpy_cupy_allclose()
     def test_matmul_dtype_float16_to_float32(self, xp, batch_shape):
@@ -1043,6 +1057,8 @@ class _Matmul16BitTestBase:
             #     pytest.skip("bfloat16 is not supported")
             # ml_dtypes = pytest.importorskip("ml_dtypes")
             # return numpy.dtype(ml_dtypes.bfloat16)
+        if not has_support_aspect16():
+            pytest.skip("No fp16 support by device")
         return numpy.dtype(numpy.float16)
 
     @staticmethod
