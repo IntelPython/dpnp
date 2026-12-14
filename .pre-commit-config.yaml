@@ -142,6 +142,7 @@ repos:
     -   id: changelog-fragment-names
         name: changelog fragment names
         language: fail
-        entry: changelog fragments must be named <PR>.<type>[.<n>].md
+        entry: changelog fragments must be named <PR>.<type>[.<n>].md with a type of [tool.towncrier] and n > 0
         files: ^changelog\.d/
-        exclude: ^changelog\.d/(\d+\.[a-z]+(\.\d+)?\.md|README\.md|_template\.md)$
+        # The types of [tool.towncrier] in pyproject.toml; no .0, which towncrier reads as the unnumbered name
+        exclude: ^changelog\.d/(\d+\.(summary|added|changed|deprecated|removed|fixed|security)(\.[1-9]\d*)?\.md|README\.md|_template\.md)$

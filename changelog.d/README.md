@@ -52,10 +52,11 @@ python scripts/towncrier_build.py build --draft --version dev
 `scripts/towncrier_build.py` runs towncrier, keeping the entries of each pull
 request in the order of their numbers, which `towncrier build` doesn't.
 
-Reviewers check that a fragment was added where needed. The `Changelog`
-workflow renders the draft on pull requests that touch `changelog.d/` and fails
-on fragments with an unknown type. Malformed names fail the
-`changelog-fragment-names` pre-commit hook.
+Reviewers check that a fragment was added where needed. Malformed names, an
+unknown type and a number of `0` or with a leading zero fail the
+`changelog-fragment-names` pre-commit hook. The `Changelog` workflow renders
+the draft on pull requests that touch `changelog.d/`, `pyproject.toml` or the
+towncrier pin.
 
 ## Releasing
 
