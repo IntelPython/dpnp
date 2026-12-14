@@ -273,6 +273,12 @@ start_string = "<!-- towncrier release notes start -->\n"
 template = "changelog.d/_template.md"
 title_format = "## [{version}] - {project_date}"
 
+# Lines printed under the version heading, without a heading or link
+[[tool.towncrier.type]]
+directory = "summary"
+name = "Summary"
+showcontent = true
+
 [[tool.towncrier.type]]
 directory = "added"
 name = "Added"

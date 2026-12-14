@@ -35,7 +35,7 @@ The build needs the packages in `environments/build_with_oneapi.yml`, `environme
 
 ### Changelog format
 
-`CHANGELOG.md` is rendered by towncrier at release from fragments named `changelog.d/<PR number>.<type>.md`, `<type>` one of `added`, `changed`, `deprecated`, `removed`, `fixed`, `security`; number several of one type (`3138.fixed.1.md`, `3138.fixed.2.md`). A fragment holds one entry without the leading `*` and the PR link, which towncrier adds. Past tense, code in backticks, no trailing period, e.g. `3084.added.md`:
+`CHANGELOG.md` is rendered by towncrier at release from fragments named `changelog.d/<PR number>.<type>.md`, `<type>` one of `added`, `changed`, `deprecated`, `removed`, `fixed`, `security`, or `summary` for a release summary line such as a dropped Python version; number several of one type (`3138.fixed.1.md`, `3138.fixed.2.md`). A fragment holds one entry without the leading `*` and the PR link, which towncrier adds. Past tense, code in backticks, no trailing period, e.g. `3084.added.md`:
 
 ```
 Added support for the `"nuc"` (nuclear) norm in `dpnp.linalg.cond`

@@ -21,12 +21,15 @@ file name. Open the pull request first to get its number. The types are:
 | `removed`    | Removed    |
 | `fixed`      | Fixed      |
 | `security`   | Security   |
+| `summary`    | none, a plain line under the version heading |
 
 For several entries of one type, number them: `3138.fixed.1.md`,
 `3138.fixed.2.md`. Fragments of different PRs with the same text become one
 entry listing both PRs.
 
-Write the entry in the past tense, with code in backticks and no trailing
+A `summary` fragment is a full sentence with its period, e.g.
+`This release drops support for Python 3.10.`, and gets no PR link. Write any
+other entry in the past tense, with code in backticks and no trailing
 period, e.g. `3141.fixed.md`:
 
 ```
@@ -60,5 +63,8 @@ Render the fragments into `CHANGELOG.md`, which also deletes them with
 towncrier build --version 0.22.0 --date 2027-01-15
 ```
 
-then add the release summary paragraphs (supported Python, NumPy and compiler
-versions, dropped support) under the new heading and commit.
+and commit. The summary lines under the new heading (supported Python, NumPy
+and compiler versions, dropped support) come from the `summary` fragments, so
+the pull request that changes one of these adds a `summary` fragment, e.g.
+`3173.summary.md`, and the release adds the rest as fragments before the
+build.
