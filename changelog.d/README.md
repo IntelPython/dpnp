@@ -1,7 +1,8 @@
 # Changelog fragments
 
 A pull request with a user-visible change adds a fragment here describing it.
-Test-only, docs-only and similar pull requests need none.
+Pull requests that change only tests or CI, and not how dpnp is built,
+packaged or used, need none.
 [towncrier](https://towncrier.readthedocs.io/) collects them into
 `CHANGELOG.md` at release time. Do not edit `CHANGELOG.md` for unreleased
 changes.
