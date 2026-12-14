@@ -4,7 +4,8 @@
 - `conf.py`: Sphinx config (numpydoc, autosummary, furo). It registers the dpnp `Limitations` docstring section, documents the `DPNP*Func` wrapper objects as functions, and regenerates `reference/comparison_table.rst.inc` from `comparison_generator.py` on every build
 - `reference/<category>.rst`: `.. autosummary::` lists under `.. currentmodule::` (`dpnp` or the subpackage); stubs are generated into `reference/generated/`
 - `known_words.txt`: spelling allow-list
-- `quick_start_guide.rst`: install and build-from-source instructions
+- `quick_start_guide.rst`: installation and first steps
+- `building_from_source.rst`: Conda, editable, and custom-target builds
 
 ## Rules for Changes
 - A new public function goes in the autosummary block of the matching `reference/<category>.rst`; ufuncs also go in `reference/ufunc.rst`, `ndarray` members in `reference/ndarray.rst`. These pages already list many NumPy names that dpnp lacks, so check before adding a duplicate.

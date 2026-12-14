@@ -11,6 +11,7 @@ broadcastable
 broadcasted
 byteorder
 cardinalis
+CodePlay
 Cholesky
 combinatorially
 conda
