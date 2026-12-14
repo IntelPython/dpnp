@@ -54,7 +54,9 @@ request in the order of their numbers, which `towncrier build` doesn't.
 
 Reviewers check that a fragment was added where needed. Malformed names, an
 unknown type and a number of `0` or with a leading zero fail the
-`changelog-fragment-names` pre-commit hook. The `Changelog` workflow renders
+`changelog-fragment-names` pre-commit hook, and a `CHANGELOG.md` without the
+`<!-- towncrier release notes start -->` line, after which towncrier inserts
+each release, fails `changelog-start-string`. The `Changelog` workflow renders
 the draft on pull requests that touch `changelog.d/`, `pyproject.toml` or the
 towncrier pin.
 

@@ -146,3 +146,9 @@ repos:
         files: ^changelog\.d/
         # The types of [tool.towncrier] in pyproject.toml; no .0, which towncrier reads as the unnumbered name
         exclude: ^changelog\.d/(\d+\.(summary|added|changed|deprecated|removed|fixed|security)(\.[1-9]\d*)?\.md|README\.md|_template\.md)$
+    -   id: changelog-start-string
+        name: changelog start string
+        language: pygrep
+        entry: '^<!-- towncrier release notes start -->$'
+        args: [--negate]
+        files: ^CHANGELOG\.md$
