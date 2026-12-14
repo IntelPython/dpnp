@@ -28,6 +28,8 @@
 
 import collections
 import ctypes
+import subprocess
+import sys
 
 import dpctl
 import numpy as np
@@ -158,6 +160,43 @@ def test_dlpack_exporter_stream():
     cap1 = X.__dlpack__(stream=q1)
     cap2 = X.__dlpack__(stream=q2)
     assert type(cap1) is type(cap2)
+
+
+_RELEASE_WITH_EXCEPTION_TRACED = """
+import sys
+import dpnp.tensor as dpt
+
+def tracer(frame, event, arg):
+    return tracer
+
+def release_with_exception(x, max_version):
+    # the capsule is released while the ValueError unwinds
+    (x.__dlpack__(max_version=max_version), int("a"))
+
+x = dpt.arange(5)
+sys.settrace(tracer)
+try:
+    release_with_exception(x, {max_version!r})
+except ValueError:
+    print("ok")
+"""
+
+
+@pytest.mark.parametrize("max_version", [None, (1, 0)])
+def test_dlpack_capsule_released_with_exception_traced(max_version):
+    get_queue_or_skip()
+    # a subprocess, as losing the exception can crash the interpreter
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _RELEASE_WITH_EXCEPTION_TRACED.format(max_version=max_version),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "ok", res.stderr
 
 
 @pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])

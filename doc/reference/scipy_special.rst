@@ -17,3 +17,12 @@ Error function and Fresnel integrals
    erfcx
    erfinv
    erfcinv
+
+Raw statistical functions
+-------------------------
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   ndtri

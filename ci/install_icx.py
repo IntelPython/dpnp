@@ -31,7 +31,7 @@ Installs Intel's icx and the oneAPI libraries for dpnp's wheel builds.
 
 cibuildwheel runs this before the builds, as pyproject.toml says. It fetches
 micromamba, checked against its published sha256, and creates PREFIX with
-conda-forge's oneMKL, oneDPL and oneTBB development packages the wheels build
+conda-forge's oneMKL and oneTBB development packages the wheels build
 against. On Windows PREFIX also gets conda-forge's dpcpp_win-64, the compiler
 the conda recipe builds with. On Linux, in the manylinux container, icpx comes
 from Intel's yum repository and is linked at COMPILER_LINK, and conda-forge's
@@ -61,7 +61,7 @@ LINUX = sys.platform.startswith("linux")
 # The compiler: Intel's yum package version on Linux, conda-forge's on Windows
 LINUX_COMPILER = "2026.2"
 WINDOWS_COMPILER = "dpcpp_win-64=2026.2.0"
-LIBRARIES = ["mkl-devel-dpcpp>=2026.0,<2027", "onedpl-devel", "tbb-devel"]
+LIBRARIES = ["mkl-devel-dpcpp>=2026.0,<2027", "tbb-devel"]
 # The micromamba build per platform, and the sha256 its release publishes
 MICROMAMBA_RELEASE = (
     "https://github.com/mamba-org/micromamba-releases/releases/download/"

@@ -150,7 +150,7 @@ PIP_EXTRA_INDEX_URL = "https://pypi.anaconda.org/dppy/label/dev/simple"
 PIP_RETRIES = "10"
 
 [tool.cibuildwheel.windows]
-# Intel's icx, and oneMKL, oneDPL and oneTBB, from conda-forge; DLLs come from wheels at run time, see [tool.gh-ci]
+# Intel's icx, and oneMKL and oneTBB, from conda-forge; DLLs come from wheels at run time, see [tool.gh-ci]
 before-all = "python {project}/ci/install_icx.py C:/sdk"
 # The DLLs come from wheels at run time, so there is nothing to bundle
 repair-wheel-command = ""
@@ -162,7 +162,6 @@ CMAKE_BUILD_PARALLEL_LEVEL = "4"
 CMAKE_GENERATOR = "Ninja"
 CMAKE_PREFIX_PATH = "C:/sdk/Library"
 CXX = "C:/sdk/Library/bin/icx.exe"
-DPL_ROOT_HINT = "C:/sdk/Library"
 INCLUDE = "C:/sdk/Library/include;$INCLUDE"
 LIB = "C:/sdk/Library/lib;$LIB"
 MKLROOT = "C:/sdk/Library"

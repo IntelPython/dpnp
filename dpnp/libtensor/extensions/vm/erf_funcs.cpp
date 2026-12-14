@@ -138,6 +138,7 @@ MACRO_DEFINE_IMPL(erfc, Erfc);
 MACRO_DEFINE_IMPL(erfcx, Erfcx);
 MACRO_DEFINE_IMPL(erfinv, Erfinv);
 MACRO_DEFINE_IMPL(erfcinv, Erfcinv);
+MACRO_DEFINE_IMPL(cdfnorminv, Cdfnorminv);
 
 template <template <typename fnT, typename T> typename factoryT>
 static void populate(py::module_ m,
@@ -210,5 +211,12 @@ void init_erf_funcs(py::module_ m)
         "Call `erfcinv` function from OneMKL VM library to compute the inverse "
         "of the complementary error function value of vector elements",
         impl::erfcinv_contig_dispatch_vector);
+
+    impl::populate<impl::CdfnorminvContigFactory>(
+        m, "_ndtri",
+        "Call `cdfnorminv` function from OneMKL VM library to compute the "
+        "inverse of the standard normal cumulative distribution function value "
+        "of vector elements",
+        impl::cdfnorminv_contig_dispatch_vector);
 }
 } // namespace dpnp::extensions::vm

@@ -57,6 +57,7 @@ from dpnp.tensor import get_coerced_usm_type, get_execution_queue
 
 # pylint: disable=no-name-in-module
 from .dpnp_utils import get_usm_allocations
+from .dpnp_utils.dpnp_utils_statistics import get_minmax_scalars
 
 # range is a keyword argument to many functions, so save the builtin so they can
 # use it.
@@ -135,7 +136,7 @@ def _get_outer_edges(a, range):
         first_edge, last_edge = 0, 1
 
     else:
-        first_edge, last_edge = a.min(), a.max()
+        first_edge, last_edge = dpnp.minmax(a)
         if not (_is_finite(first_edge) and _is_finite(last_edge)):
             raise ValueError(
                 f"autodetected range of [{first_edge}, {last_edge}] "
@@ -258,13 +259,12 @@ def _bincount_run_native(
 ):
     queue = x_casted.sycl_queue
 
-    max_v = dpnp.max(x_casted)
-    min_v = dpnp.min(x_casted)
+    min_v, max_v = get_minmax_scalars(x_casted)
 
     if min_v < 0:
         raise ValueError("x argument must have no negative arguments")
 
-    size = max(int(max_v) + 1, minlength)
+    size = max(max_v + 1, minlength)
 
     # bincount implementation uses atomics, but atomics doesn't work with
     # host usm memory
@@ -287,8 +287,8 @@ def _bincount_run_native(
 
     mem_ev, bc_ev = statistics_ext.bincount(
         x_usm,
-        min_v.item(),
-        max_v.item(),
+        min_v,
+        max_v,
         weights_usm,
         n_usm,
         depends=_manager.submitted_events,
