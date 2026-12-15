@@ -1170,7 +1170,9 @@ parameters, or <code class="docutils literal notranslate"><span class="pre">&quo
 </dd>
 </dl>
 <p class="rubric">Limitations</p>
-<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature.</p>
+<p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature. Unlike NumPy,
+the samples are near <cite>nonc</cite> also for <cite>df</cite> at most 1 and <cite>nonc</cite> of at
+least <code class="docutils literal notranslate"><span class="pre">2**64</span></code>, where NumPy's Poisson draw of the mixture overflows.</p>
 </dd></dl>
 
 </section>

@@ -3064,7 +3064,8 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
 <span class="sd">        the samples are inside [`left`, `right`] also where NumPy's products</span>
-<span class="sd">        with ``right - left`` overflow or underflow.</span>
+<span class="sd">        with ``right - left`` overflow or underflow, and NaN where</span>
+<span class="sd">        ``right - left`` itself overflows in `dtype`.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -3404,7 +3405,9 @@
 
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
-<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature.</span>
+<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
+<span class="sd">        the samples are near `nonc` also for `df` at most 1 and `nonc` of at</span>
+<span class="sd">        least ``2**64``, where NumPy's Poisson draw of the mixture overflows.</span>
 
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
@@ -3597,7 +3600,9 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
 <span class="sd">        precision, positive `dfnum` and `dfden` on the host below the</span>
-<span class="sd">        smallest normal ``float32`` value are raised to it.</span>
+<span class="sd">        smallest normal ``float32`` value are raised to it. As in</span>
+<span class="sd">        :meth:`noncentral_chisquare`, unlike NumPy, the numerator is near</span>
+<span class="sd">        `nonc` also for `dfnum` at most 1 and `nonc` of at least ``2**64``.</span>
 
 <span class="sd">        """</span>
         <span class="n">kernel_params</span> <span class="o">=</span> <span class="kc">None</span>
@@ -3984,7 +3989,11 @@
 <span class="sd">        `usm_type` is not in NumPy's signature. The samples follow the Zipf</span>
 <span class="sd">        distribution truncated to the largest ``int64``, while NumPy's</span>
 <span class="sd">        rejection test rounds to accepting every sample above ``2**53``,</span>
-<span class="sd">        which makes its tail too heavy for `a` close to 1.</span>
+<span class="sd">        which makes its tail too heavy for `a` close to 1. For `a` within a</span>
+<span class="sd">        few ulp of 1, NumPy's samples take only about 90 values, as its</span>
+<span class="sd">        uniform draw rounds near 1, and its ``2**(a - 1) - 1`` rounds so far</span>
+<span class="sd">        that every proposal is accepted; here the samples keep every random</span>
+<span class="sd">        bit and follow the Zipf distribution.</span>
 
 <span class="sd">        """</span>
 
@@ -4078,7 +4087,9 @@
 <span class="sd">        drawn from the logarithms of gamma variates, so that small</span>
 <span class="sd">        components are 0 only where they underflow; in single precision this</span>
 <span class="sd">        is also done for a sum of `alpha` below 1. In single precision,</span>
-<span class="sd">        `alpha` below the smallest ``float32`` value is 0.</span>
+<span class="sd">        `alpha` below the smallest ``float32`` value is 0. Unlike NumPy, a</span>
+<span class="sd">        sum of `alpha` near the largest value of `dtype` still gives rows</span>
+<span class="sd">        that sum to 1, where NumPy's sum of the gamma variates overflows.</span>
 
 <span class="sd">        """</span>
 
@@ -4121,6 +4132,9 @@
                 <span class="s2">"dirichlet"</span><span class="p">,</span>
                 <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">alpha</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">max</span> <span class="o">/</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="c1"># the gamma variates follow alpha, and their sum overflows</span>
+                <span class="n">res</span> <span class="o">/=</span> <span class="n">res</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">res</span> <span class="o">/=</span> <span class="n">res</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">res</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dirichlet_log_gamma</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">)</span></div>
@@ -4790,12 +4804,15 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pop_size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">shape</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># The Efraimidis-Spirakis keys: taking the smallest ones gives</span>
-            <span class="c1"># the successive weighted draws of NumPy, in the order drawn</span>
-            <span class="n">keys</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">standard_exponential</span><span class="p">(</span><span class="n">pop_size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">)</span>
-                <span class="o">/</span> <span class="n">p_dev</span>
+            <span class="c1"># The Efraimidis-Spirakis keys E / p: taking the smallest ones</span>
+            <span class="c1"># gives the successive weighted draws of NumPy, in the order</span>
+            <span class="c1"># drawn. They are compared as logarithms, since E / p overflows</span>
+            <span class="c1"># for a tiny p to the inf of a zero one.</span>
+            <span class="n">keys</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">standard_exponential</span><span class="p">(</span>
+                <span class="n">pop_size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span>
             <span class="p">)</span>
+            <span class="n">dpnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">keys</span><span class="p">)</span>
+            <span class="n">keys</span> <span class="o">-=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p_dev</span><span class="p">)</span>
             <span class="n">idx</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">keys</span><span class="p">)[:</span><span class="n">n</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">idx</span> <span class="o">=</span> <span class="kc">None</span>
@@ -4921,7 +4938,7 @@
             <span class="n">lo_lim</span><span class="p">,</span> <span class="n">hi_lim</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">min</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
         <span class="n">dt_name</span> <span class="o">=</span> <span class="s2">"bool"</span> <span class="k">if</span> <span class="n">dtype</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">_check_bounds</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_check_limits</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
             <span class="c1"># the checks of NumPy, for host bounds only</span>
             <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">lo_lim</span><span class="p">)):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"low is out of bounds for </span><span class="si">{</span><span class="n">dt_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -4929,6 +4946,9 @@
                 <span class="n">numpy</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="n">hi_lim</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="n">hi_lim</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"high is out of bounds for </span><span class="si">{</span><span class="n">dt_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_check_order</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
+            <span class="c1"># on the truncated bounds, compared exactly</span>
             <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">high</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span>
             <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
@@ -4956,29 +4976,31 @@
                 <span class="c1"># bounds on the device are not checked</span>
                 <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">else</span> <span class="n">x</span>
 
-            <span class="n">_check_bounds</span><span class="p">(</span>
-                <span class="o">*</span><span class="p">(</span>
-                    <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-                    <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_on_host</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
-                <span class="p">)</span>
-            <span class="p">)</span>
+            <span class="n">host</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_on_host</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
+            <span class="c1"># exact integers, truncated as in NumPy, since max + 1 fits the</span>
+            <span class="c1"># wide type only after the shift</span>
+            <span class="n">host</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frompyfunc</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)(</span><span class="n">x</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">host</span>
+            <span class="p">]</span>
+            <span class="n">_check_order</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
 
-            <span class="k">def</span><span class="w"> </span><span class="nf">_to_bound</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">shift</span><span class="p">):</span>
+            <span class="k">def</span><span class="w"> </span><span class="nf">_to_bound</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exact</span><span class="p">,</span> <span class="n">shift</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
                     <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">wide</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
                     <span class="k">return</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">shift</span> <span class="k">if</span> <span class="n">shift</span> <span class="k">else</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
-                    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">-</span> <span class="n">shift</span>
-                <span class="c1"># exact integers, truncated as in NumPy, since max + 1 fits</span>
-                <span class="c1"># the wide type only after the shift</span>
-                <span class="n">x</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frompyfunc</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)(</span><span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="o">-</span> <span class="n">shift</span>
-                <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                    <span class="n">x</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">wide</span><span class="p">),</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span>
-                <span class="p">)</span>
+                    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">exact</span><span class="p">)</span> <span class="o">-</span> <span class="n">shift</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">exact</span> <span class="o">-</span> <span class="n">shift</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">wide</span><span class="p">)</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
                 <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
 
-            <span class="n">low</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-            <span class="n">high</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">low</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">high</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span>
                 <span class="n">ri</span><span class="o">.</span><span class="n">_integers</span><span class="p">,</span>
                 <span class="n">params</span><span class="p">,</span>
@@ -4990,7 +5012,8 @@
 
         <span class="n">low</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">low</span><span class="p">)</span>
         <span class="n">high</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">high</span><span class="p">)</span>
-        <span class="n">_check_bounds</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="n">_check_limits</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="n">_check_order</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">endpoint</span><span class="p">:</span>
             <span class="n">high</span> <span class="o">-=</span> <span class="mi">1</span>
 
