@@ -140,4 +140,17 @@ public:
         }
     }
 };
+
+// Runs KernelT, a kernel of the work-item id, for an nd_range launch
+template <typename KernelT>
+class NdRangeKernel
+{
+private:
+    KernelT kernel_;
+
+public:
+    explicit NdRangeKernel(const KernelT &kernel) : kernel_(kernel) {}
+
+    void operator()(sycl::nd_item<1> it) const { kernel_(it.get_global_id()); }
+};
 } // namespace dpnp::kernels::rng

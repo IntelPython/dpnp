@@ -30,6 +30,7 @@
 
 #include <cstddef>
 #include <tuple>
+#include <type_traits>
 
 #include <sycl/sycl.hpp>
 
@@ -50,6 +51,11 @@ namespace dpnp::kernels::rng
 // work-item, if that number is fixed whatever the parameters and the
 // draws, and 0 otherwise. A rejection loop, even one that almost never
 // repeats, makes it 0.
+//
+// `scalar_on_cpu` is set where CPU devices run the sampler faster in
+// work-groups of one work-item, which they don't vectorize across
+// work-items, mostly where the lanes of a vector would wait for the longest
+// rejection loop.
 template <typename ResT, typename... ParamTs>
 struct SamplerBase
 {
@@ -57,6 +63,7 @@ struct SamplerBase
     using param_types = std::tuple<ParamTs...>;
 
     static constexpr unsigned words_per_item = 0;
+    static constexpr bool scalar_on_cpu = false;
 };
 
 // The number of 32-bit words one uniform value of type T takes
@@ -211,6 +218,9 @@ public:
     // one normal and one uniform value per element
     static constexpr unsigned words_per_item = 2 * uniform_words<T>;
 
+    // not in float32, where it's slower on CPUs
+    static constexpr bool scalar_on_cpu = std::is_same_v<T, double>;
+
     WaldSampler(const Param<T> &mean, const Param<T> &scale)
         : mean_(mean), scale_(scale)
     {
@@ -346,6 +356,9 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    // not in float32, where it's slower on some CPUs
+    static constexpr bool scalar_on_cpu = std::is_same_v<T, double>;
+
     GammaSampler(const Param<T> &shape, const Param<T> &scale)
         : shape_(shape), scale_(scale)
     {
@@ -368,6 +381,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     BetaSampler(const Param<T> &a, const Param<T> &b) : a_(a), b_(b) {}
 
     template <typename BitGenT, typename IndexT>
@@ -386,6 +401,9 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    // not in float32, where it's slower on some CPUs
+    static constexpr bool scalar_on_cpu = std::is_same_v<T, double>;
+
     explicit ChisquareSampler(const Param<T> &df) : df_(df) {}
 
     template <typename BitGenT, typename IndexT>
@@ -404,6 +422,9 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    // not in float32, where it's slower on some CPUs
+    static constexpr bool scalar_on_cpu = std::is_same_v<T, double>;
+
     explicit StandardTSampler(const Param<T> &df) : df_(df) {}
 
     template <typename BitGenT, typename IndexT>
@@ -423,6 +444,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     FSampler(const Param<T> &dfnum, const Param<T> &dfden)
         : dfnum_(dfnum), dfden_(dfden)
     {
@@ -535,6 +558,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     VonmisesSampler(const Param<T> &mu, const Param<T> &kappa)
         : mu_(mu), kappa_(kappa)
     {

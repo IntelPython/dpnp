@@ -749,6 +749,16 @@ class TestFloatMethods:
             res = rng.vonmises(mu, 1e7, size=10**4, dtype=dtype)
             assert (numpy.abs(dpnp.asnumpy(res)) <= numpy.pi).all()
 
+    @pytest.mark.parametrize("size", [1000, 10**4 + 3])
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    def test_gamma_one_is_exponential(self, size, dtype):
+        # on CPU devices float64 gamma launches in work-groups of one and
+        # exponential doesn't; the elements must draw the same words either way
+        res = default_rng(0).standard_gamma(1.0, size=size, dtype=dtype)
+        exp = default_rng(0).standard_exponential(size=size, dtype=dtype)
+        rtol = 8 * numpy.finfo(dtype).eps
+        assert_allclose(dpnp.asnumpy(res), dpnp.asnumpy(exp), rtol=rtol)
+
     @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
     def test_beta_tiny_float64(self):
         # the shortcut for tiny a and b in double precision
