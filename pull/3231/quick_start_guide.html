@@ -1037,6 +1037,7 @@
 <li class="toctree-l4"><a class="reference internal" href="reference/generated/dpnp.scipy.special.erfcx.html">dpnp.scipy.special.erfcx</a></li>
 <li class="toctree-l4"><a class="reference internal" href="reference/generated/dpnp.scipy.special.erfinv.html">dpnp.scipy.special.erfinv</a></li>
 <li class="toctree-l4"><a class="reference internal" href="reference/generated/dpnp.scipy.special.erfcinv.html">dpnp.scipy.special.erfcinv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="reference/generated/dpnp.scipy.special.ndtri.html">dpnp.scipy.special.ndtri</a></li>
 </ul>
 </li>
 </ul>
@@ -1162,14 +1163,14 @@ with <code class="docutils literal notranslate"><span class="pre">scikit-build-c
 environment by command below depending on hosting OS.</p>
 <p>On Linux:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>cython-cmake<span class="w"> </span>dpcpp_linux-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>onedpl-devel<span class="w"> </span>cmake<span class="w"> </span>scikit-build-core<span class="w"> </span>setuptools-scm<span class="w"> </span>ninja<span class="w"> </span>pytest<span class="w"> </span>ocl-icd-system<span class="w">        </span><span class="se">\</span>
+<span class="w">      </span>cmake<span class="w"> </span>scikit-build-core<span class="w"> </span>setuptools-scm<span class="w"> </span>ninja<span class="w"> </span>pytest<span class="w"> </span>ocl-icd-system<span class="w">                     </span><span class="se">\</span>
 <span class="w">      </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
 conda<span class="w"> </span>activate<span class="w"> </span>build-env
 </pre></div>
 </div>
 <p>On Windows:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>cython-cmake<span class="w"> </span>dpcpp_win-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w">   </span><span class="se">\</span>
-<span class="w">      </span>onedpl-devel<span class="w"> </span>cmake<span class="w"> </span>scikit-build-core<span class="w"> </span>setuptools-scm<span class="w"> </span>ninja<span class="w"> </span>pytest<span class="w">                       </span><span class="se">\</span>
+<span class="w">      </span>cmake<span class="w"> </span>scikit-build-core<span class="w"> </span>setuptools-scm<span class="w"> </span>ninja<span class="w"> </span>pytest<span class="w">                                    </span><span class="se">\</span>
 <span class="w">      </span>khronos-opencl-icd-loader<span class="w"> </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
 conda<span class="w"> </span>activate<span class="w"> </span>build-env
 </pre></div>
