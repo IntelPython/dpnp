@@ -502,7 +502,8 @@ def is_old_gpu_driver(build, device=None):
     """
     Return True if a test is running on an Intel GPU device whose Compute
     Runtime build is older than `build` (e.g. 40734 for 26.44.40734),
-    False otherwise.
+    False otherwise. An OpenCL GPU device on Windows always counts as old,
+    as its driver version has no Compute Runtime build.
     """
     dev = dpctl.select_default_device() if device is None else device
     if not dev.has_aspect_gpu or dev.backend not in (
@@ -510,6 +511,10 @@ def is_old_gpu_driver(build, device=None):
         dpctl.backend_type.opencl,
     ):
         return False
+
+    # the graphics driver version there, e.g. "32.0.101.9175"
+    if is_win_platform() and dev.backend == dpctl.backend_type.opencl:
+        return True
 
     # the build is the third field: "1.15.39122+14" (L0), "26.27.39122.14"
     m = re.match(r"\d+\.\d+\.(\d+)", dev.driver_version)

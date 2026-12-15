@@ -744,16 +744,17 @@ class TestNextafter:
         reason="GSD-13906: fixed in IGC 2.43.9 (Compute Runtime 26.44)",
         strict=False,
     )
+    @pytest.mark.parametrize("stride", [1, 2], ids=["contig", "strided"])
     @pytest.mark.parametrize("dt", get_float_dtypes(no_float16=False))
-    def test_subnormal_to_zero(self, dt):
+    def test_subnormal_to_zero(self, dt, stride):
         sub = numpy.finfo(dt).smallest_subnormal
 
-        a = numpy.array([sub, sub, -sub, -sub], dtype=dt)
-        b = numpy.array([0, -1, 0, 1], dtype=dt)
+        a = numpy.array([sub, sub, -sub, -sub], dtype=dt).repeat(stride)
+        b = numpy.array([0, -1, 0, 1], dtype=dt).repeat(stride)
         ia, ib = dpnp.array(a), dpnp.array(b)
 
-        result = dpnp.nextafter(ia, ib)
-        expected = numpy.nextafter(a, b)
+        result = dpnp.nextafter(ia[::stride], ib[::stride])
+        expected = numpy.nextafter(a[::stride], b[::stride])
         assert_equal(result, expected)
         assert_equal(dpnp.signbit(result), numpy.signbit(expected))
 
