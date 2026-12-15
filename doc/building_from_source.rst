@@ -154,4 +154,10 @@ The build script can enable CUDA and AMD targets together:
         --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
         --target-cuda --target-hip=gfx90a
 
+Either custom target enables oneMath. You can also pass ``--onemath`` to
+enable its interfaces for an Intel-target build. By default, CMake fetches the
+version pinned by dpnp (oneMath v0.9); pass ``--onemath-dir=<path>`` to use a
+local oneMath checkout instead. CUDA builds enable cuBLAS, cuSOLVER, cuFFT,
+and cuSPARSE. HIP builds enable rocBLAS, rocSOLVER, and rocFFT.
+
 For test commands, see the :doc:`quick start guide <quick_start_guide>`.
