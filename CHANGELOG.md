@@ -18,6 +18,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added `dpnp.argpartition` and `dpnp.ndarray.argpartition` to return the indices that would partition an array [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Added implementation of `dpnp.scipy.linalg.solve_triangular` (SciPy-compatible) [#3200](https://github.com/IntelPython/dpnp/pull/3200)
 * Added implementation of `dpnp.scipy.special.ndtri` [#3223](https://github.com/IntelPython/dpnp/pull/3223)
+* Added the continuous distributions of `numpy.random.Generator`, such as `gamma`, `beta` and `vonmises`, to `dpnp.random.Generator` [#3158](https://github.com/IntelPython/dpnp/pull/3158)
 * Added a guide to build `dpnp` from source for Conda, editable, and custom SYCL target configurations [#3259](https://github.com/IntelPython/dpnp/pull/3259)
 
 ### Changed
@@ -87,6 +88,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed `dpnp.scipy.special.erfinv`, `erfcinv` and `erfcx` in builds without the Intel math extension (the open source DPC++ compiler, CUDA and HIP targets), which needed fp64 for `float32` input, and `erfinv`, which lost precision near 0 and ±1 [#3228](https://github.com/IntelPython/dpnp/pull/3228)
 * Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
 * Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
+* Released the GIL while `dpnp.repeat` and `dpnp.tensor.repeat` with an array of repeats, and `dpnp.linalg.solve` and `dpnp.linalg.inv` of a singular matrix, wait for the device, which blocked other Python threads and could deadlock on an in-order queue [#3227](https://github.com/IntelPython/dpnp/pull/3227)
 
 ### Security
 
