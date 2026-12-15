@@ -105,7 +105,8 @@ jobs:
       matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
     defaults:
       run:
-        shell: bash -el {0}
+        # Git for Windows 2.56's bash crashes now and then (0x80000004) running the login profile; ci/hooks.py needs no activated base
+        shell: ${{ matrix.platform == 'windows' && 'bash' || 'bash -el {0}' }}
     steps:
       # The suites use more memory than a runner has; without swap it is shut down.
       - uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
@@ -187,7 +188,8 @@ jobs:
       matrix: ${{ fromJSON(needs.matrix.outputs.wheel) }}
     defaults:
       run:
-        shell: bash -el {0}
+        # Git for Windows 2.56's bash crashes now and then (0x80000004) running the login profile; ci/hooks.py needs no activated base
+        shell: ${{ matrix.platform == 'windows' && 'bash' || 'bash -el {0}' }}
     steps:
       # The suites use more memory than a runner has; without swap it is shut down.
       - uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
