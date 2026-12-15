@@ -133,11 +133,7 @@ jobs:
           path: ${{ env.dpctl-repo-path }}
 
       - name: Install dpnp dependencies
-        # scikit-build, setuptools and versioneer build dpctl, scikit-build-core, setuptools-scm and cython-cmake build dpnp
-        # TODO: lift the scikit-build cap when dpctl, which this job builds from source, moves to scikit-build-core (https://github.com/IntelPython/dpctl/pull/2345); 1.0 dropped the classic backend
-        run: |
-          pip install numpy cython setuptools"<80" pytest "scikit-build<1.0" cmake ninja versioneer[toml]==0.29 \
-              scikit-build-core setuptools-scm cython-cmake mkl-devel-dpcpp onedpl-devel
+        run: pip install -r environments/os_llvm_sycl_build.txt
 
       - name: Create set_allvars.sh
         run: |
@@ -150,19 +146,10 @@ jobs:
           export LD_LIBRARY_PATH=${SYCL_BUNDLE_FOLDER}/${TBB_INSTALL_DIR}/lib/intel64/gcc4.8:${LD_LIBRARY_PATH}
           export OCL_ICD_VENDORS=
           export OCL_ICD_FILENAMES=libintelocl.so
-          # Help CMake find MKL/oneDPL/TBB shipped in the Python environment.
+          # Help CMake find MKL/TBB shipped in the Python environment.
           PYTHON_PREFIX=$(python -c "import sys, os; print(os.path.dirname(os.path.dirname(sys.executable)))")
           export MKLROOT=${PYTHON_PREFIX}
-          export oneDPL_ROOT=${PYTHON_PREFIX}
           export TBBROOT=${SYCL_BUNDLE_FOLDER}/${TBB_INSTALL_DIR}
-          # The open source DPC++ compiler does not bundle oneDPL/MKL headers.
-          # dpnp extensions include e.g. <oneapi/dpl/numeric> without linking the
-          # oneDPL target, so expose the pip package headers on the default
-          # compiler include path. Use the *_INCLUDE_PATH vars (treated as
-          # -isystem) rather than CPATH (-I) so deprecation warnings from these
-          # headers stay suppressed.
-          export C_INCLUDE_PATH=${PYTHON_PREFIX}/include:${C_INCLUDE_PATH}
-          export CPLUS_INCLUDE_PATH=${PYTHON_PREFIX}/include:${CPLUS_INCLUDE_PATH}
           EOF
           chmod +x set_allvars.sh
           cat set_allvars.sh
@@ -183,7 +170,7 @@ jobs:
           # Build dpctl from source with the same nightly so both
           # share one SYCL runtime.
           #
-          # Install non-editable so scikit-build runs CMake's install step and
+          # Install non-editable so scikit-build-core runs CMake's install step and
           # produces a proper package layout (include/, resources/cmake with the
           # config) that dpnp's find_package(Dpctl) needs. --no-deps avoids
           # pulling intel-sycl-rt from PyPI, which would reintroduce the

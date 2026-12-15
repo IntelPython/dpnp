@@ -659,6 +659,19 @@ def test_put_basic(data_dt, ind_dt):
     ).all()
 
 
+@pytest.mark.parametrize("mode", [0, 1])
+def test_take_put_non_integer_indices(mode):
+    q = get_queue_or_skip()
+
+    x = dpt.arange(10, dtype="i4", sycl_queue=q)
+    ind = dpt.zeros(3, dtype="f4", sycl_queue=q)
+    vals = dpt.ones(3, dtype="i4", sycl_queue=q)
+    with pytest.raises(RuntimeError, match="Indices must be integer type"):
+        ti._take(x, (ind,), vals, 0, 1, mode, q)
+    with pytest.raises(RuntimeError, match="Indices must be integer type"):
+        ti._put(x, (ind,), vals, 0, 1, mode, q)
+
+
 def test_take_basic_axis():
     get_queue_or_skip()
 

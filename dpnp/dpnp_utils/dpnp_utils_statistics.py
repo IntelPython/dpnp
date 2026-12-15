@@ -44,7 +44,7 @@ from dpnp.dpnp_array import dpnp_array
 from dpnp.exceptions import ExecutionPlacementError
 from dpnp.tensor._numpy_helper import normalize_axis_tuple
 
-__all__ = ["dpnp_cov", "dpnp_median", "dpnp_minmax"]
+__all__ = ["dpnp_cov", "dpnp_median", "dpnp_minmax", "get_minmax_scalars"]
 
 
 def _calc_median(a, axis, out=None):
@@ -565,3 +565,32 @@ def dpnp_minmax(x, /, *, axis=None, keepdims=False, out=None):
             for res in out
         ]
     return tuple(out)
+
+
+def get_minmax_scalars(x):
+    """
+    Return the minimum and the maximum of all elements of `x` as Python
+    scalars, computed in a single pass and read on the host without a copy.
+
+    Args:
+        x (dpnp.ndarray, usm_ndarray):
+            input array, not empty.
+
+    Returns:
+        List[scalar, scalar]:
+            the minimum and the maximum of `x`.
+    """
+
+    usm_x = dpnp.get_usm_ndarray(x)
+    exec_q = usm_x.sycl_queue
+
+    # read in place, without the staging copy of asnumpy; the kernel writes
+    # with plain stores, so host USM works also without host USM atomics
+    usm_buf = dpt.empty(
+        2, dtype=usm_x.dtype, usm_type="host", sycl_queue=exec_q
+    )
+    dpnp_minmax(usm_x, out=(usm_buf[0], usm_buf[1]))
+
+    dpu.SequentialOrderManager[exec_q].wait()
+    host_buf = numpy.frombuffer(usm_buf.usm_data, dtype=usm_x.dtype, count=2)
+    return host_buf.tolist()

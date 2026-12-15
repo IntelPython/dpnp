@@ -2311,8 +2311,8 @@ class dpnp_array:
             :class:`dpctl.SyclQueue`, or a :class:`dpnp.tensor.Device` object
             returned by :attr:`dpnp.ndarray.device`.
         stream : {SyclQueue, None}, optional
-            Execution queue to synchronize with. If ``None``, synchronization
-            is not performed.
+            Execution queue to synchronize with. If ``None`` and a view is
+            returned, the queue of the view is synchronized with.
 
             Default: ``None``.
 

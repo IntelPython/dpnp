@@ -212,8 +212,6 @@ def main():
     print("[build_locally] Building and installing dpnp...")
 
     env = os.environ.copy()
-    if args.oneapi and "DPL_ROOT" in env:
-        env["DPL_ROOT_HINT"] = env["DPL_ROOT"]
 
     build_and_install(
         setup_dir,

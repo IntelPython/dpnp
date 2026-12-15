@@ -51,7 +51,6 @@ requirements:
     - setuptools-scm>=8
     # Do not use pyproject.toml for setting dependencies on OneAPI packages
     - mkl-devel-dpcpp >=${{ required_mkl_version }},<${{ max_compiler_and_mkl_version }}
-    - onedpl-devel
     - tbb-devel
     - if: win
       then: opencl-headers >=2025.06.13

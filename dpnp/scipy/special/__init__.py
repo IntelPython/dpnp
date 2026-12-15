@@ -47,6 +47,7 @@ from ._erf import (
     erfcinv,
     erfcx,
     erfinv,
+    ndtri,
 )
 
 __all__ = [
@@ -55,4 +56,5 @@ __all__ = [
     "erfcinv",
     "erfcx",
     "erfinv",
+    "ndtri",
 ]

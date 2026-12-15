@@ -55,6 +55,7 @@ from .dpnp_array import dpnp_array
 # pylint: disable=no-name-in-module
 from .dpnp_utils import get_usm_allocations
 from .dpnp_utils.dpnp_utils_pad import dpnp_pad
+from .dpnp_utils.dpnp_utils_statistics import get_minmax_scalars
 from .exceptions import AxisError
 from .tensor._manipulation_functions import _broadcast_shapes
 from .tensor._numpy_helper import (
@@ -256,7 +257,7 @@ def _check_index_bounds(obj, indices, n, axis):
         return
 
     if dpnp.is_supported_array_type(obj):
-        min_idx, max_idx = dpnp.stack([indices.min(), indices.max()]).asnumpy()
+        min_idx, max_idx = get_minmax_scalars(indices)
     else:
         host_obj = numpy.asarray(obj)
         if host_obj.dtype == dpnp.bool:
@@ -4347,16 +4348,16 @@ def trim_zeros(filt, trim="fb", axis=None):
         # then the resulting slice will be empty
         start = stop = dpnp.zeros_like(filt, shape=nd, dtype=dpnp.intp)
     else:
-        if "f" in trim:
+        start = stop = (None,) * nd
+        if "f" in trim and "b" in trim:
+            start, stop = dpnp.minmax(non_zero, axis=0)
+        elif "f" in trim:
             start = non_zero.min(axis=0)
         else:
-            start = (None,) * nd
+            stop = non_zero.max(axis=0)
 
         if "b" in trim:
-            stop = non_zero.max(axis=0)
             stop += 1  # Adjust for slicing
-        else:
-            stop = (None,) * nd
 
     sl = tuple(
         slice(start[ax], stop[ax]) if ax in axis else slice(None)

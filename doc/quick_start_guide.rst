@@ -95,7 +95,7 @@ On Linux:
 .. code-block:: bash
 
     conda create -n build-env dpctl cython cython-cmake dpcpp_linux-64 mkl-devel-dpcpp tbb-devel \
-          onedpl-devel cmake scikit-build-core setuptools-scm ninja pytest ocl-icd-system        \
+          cmake scikit-build-core setuptools-scm ninja pytest ocl-icd-system                     \
           -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
@@ -104,7 +104,7 @@ On Windows:
 .. code-block:: bash
 
     conda create -n build-env dpctl cython cython-cmake dpcpp_win-64 mkl-devel-dpcpp tbb-devel   \
-          onedpl-devel cmake scikit-build-core setuptools-scm ninja pytest                       \
+          cmake scikit-build-core setuptools-scm ninja pytest                                    \
           khronos-opencl-icd-loader -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 

@@ -28,6 +28,8 @@
 
 import collections
 import ctypes
+import subprocess
+import sys
 
 import dpctl
 import numpy as np
@@ -39,6 +41,7 @@ import dpnp.tensor._usmarray as dpt_arr
 
 from .helper import (
     get_queue_or_skip,
+    queue_long_kernel,
     skip_if_dtype_not_supported,
 )
 from .helper._dlpack_ctypes import (
@@ -157,6 +160,43 @@ def test_dlpack_exporter_stream():
     cap1 = X.__dlpack__(stream=q1)
     cap2 = X.__dlpack__(stream=q2)
     assert type(cap1) is type(cap2)
+
+
+_RELEASE_WITH_EXCEPTION_TRACED = """
+import sys
+import dpnp.tensor as dpt
+
+def tracer(frame, event, arg):
+    return tracer
+
+def release_with_exception(x, max_version):
+    # the capsule is released while the ValueError unwinds
+    (x.__dlpack__(max_version=max_version), int("a"))
+
+x = dpt.arange(5)
+sys.settrace(tracer)
+try:
+    release_with_exception(x, {max_version!r})
+except ValueError:
+    print("ok")
+"""
+
+
+@pytest.mark.parametrize("max_version", [None, (1, 0)])
+def test_dlpack_capsule_released_with_exception_traced(max_version):
+    get_queue_or_skip()
+    # a subprocess, as losing the exception can crash the interpreter
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _RELEASE_WITH_EXCEPTION_TRACED.format(max_version=max_version),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "ok", res.stderr
 
 
 @pytest.mark.parametrize("shape", [tuple(), (2,), (3, 0, 1), (2, 2, 2)])
@@ -381,7 +421,28 @@ def test_from_dlpack_0d_view_is_writable():
 
     y = dpt.from_dlpack(x)
     y[...] = 7
+    # reading through x waits only for the queue of x
+    y.sycl_queue.wait()
     assert int(x) == 7
+
+
+@pytest.mark.parametrize("access", ["write", "copy"])
+def test_from_dlpack_orders_import_after_exporter(access):
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 5
+
+    y = dpt.from_dlpack(x)
+    assert y.sycl_queue != x.sycl_queue
+    if access == "write":
+        y[...] = 7
+        y.sycl_queue.wait()
+        assert np.array_equal(dpt.asnumpy(x), np.full(4, 7, dtype="i4"))
+    else:
+        # a USM copy skips a pending barrier (internal CMPLRLLVM-80464)
+        z = dpt.copy(y)
+        assert np.array_equal(dpt.asnumpy(z), np.full(4, 5, dtype="i4"))
 
 
 @pytest.mark.parametrize(
@@ -500,6 +561,17 @@ def test_from_dlpack_kwargs():
 
     z = dpt.from_dlpack(x, device=x.sycl_device)
     assert z._pointer == x._pointer
+
+
+def test_from_dlpack_copy_waits_for_fill():
+    q = get_queue_or_skip()
+    x = dpt.zeros(4, dtype="i4", sycl_queue=q)
+    queue_long_kernel(q)
+    x[...] = 7
+
+    y = dpt.from_dlpack(x, copy=True)
+    assert x._pointer != y._pointer
+    assert np.array_equal(dpt.asnumpy(y), np.full(4, 7, dtype="i4"))
 
 
 def test_dlpack_deleters():

@@ -12,7 +12,7 @@ These come from recurring maintainer review comments. Directory-specific rules a
 - Compute follows data: allocate results and temporaries on the inputs' SYCL queue with their coerced USM type, and raise when inputs computed together are on different queues (`get_usm_allocations` raises `ValueError`, `dpnp.tensor` raises `ExecutionPlacementError`). Never move inputs silently.
 - Avoid hidden host transfers and queue syncs: `int()`/`bool()` on device arrays, `.wait()`, `asnumpy`, redundant full-size copies.
 - Accept both `dpnp.ndarray` and `usm_ndarray`; validate and unwrap with `dpnp.check_supported_arrays_type` and `dpnp.get_usm_ndarray`, not ad-hoc `isinstance` or method calls.
-- Every user-visible change, including build, recipe and C-API changes, gets a one-line `CHANGELOG.md` entry (format below).
+- Every user-visible change, including build, recipe and C-API changes, gets a one-line `CHANGELOG.md` entry (format below). A change only to tests or CI that doesn't change how dpnp is built, packaged or used, such as a pin in `environments/os_llvm_sycl_build.txt`, gets none.
 - A new public function needs an export in `dpnp/__init__.py` (or in its subpackage's `__init__.py`), a numpydoc docstring, an entry in `doc/reference/*.rst`, tests (including `test_sycl_queue.py` and `test_usm_type.py`) and a changelog entry. Don't export names that NumPy/SciPy don't.
 - Deprecate before removing: keep the old API for at least one release with a `DeprecationWarning`, and add a `Deprecated` changelog entry and a test for the warning. Removing something NumPy itself has removed can land directly with a `Removed` entry.
 - A removal, rename or version bump also updates every other place that names or relies on the old thing: grep the whole repository, workflows and recipes included. A site kept on purpose gets a `TODO`, unless a directory `AGENTS.md` says to keep it. Past `CHANGELOG.md` entries stay.
@@ -46,13 +46,16 @@ Append to the end of the matching `### Added` / `Changed` / `Deprecated` / `Remo
 | Check | Workflow | Required on master |
 | --- | --- | --- |
 | pre-commit (`Check`) | `.github/workflows/pre-commit.yml` | yes |
-| conda packages and wheels built and tested, Linux and Windows (`Test <Platform> Python <version>`, `Test <Platform> Wheels Python <version>`): a pull request runs the oldest and newest regular Python and the newest free-threaded one, a push to `master` or a tag every version in `conda-recipe/conda_build_config.yaml` (conda) and in the Python classifiers of `pyproject.toml` (wheels); see `ci/README.md` | `intel-ci.yml` | yes |
-| Internal Jenkins (`jenkins-test-dpnp-3.13-linux-dev`, `...-3.14-...`) | external | yes |
-| Array API conformance of `dpnp`, not yet `dpnp.tensor` (array-api-tests; never fails, results posted as a PR comment on non-fork PRs) | `intel-ci.yml` | no |
+| conda packages and wheels built and tested, Linux and Windows (`Test <Platform> Python <version>`, `Test <Platform> Wheels Python <version>`): a pull request and a merge queue group run the oldest and newest regular Python and the newest free-threaded one, a push to `master` or a tag every version in `conda-recipe/conda_build_config.yaml` (conda) and in the Python classifiers of `pyproject.toml` (wheels); see `ci/README.md` | `intel-ci.yml` | conda packages of the oldest and newest regular Python only: `Test Linux Python 3.11`, `Test Linux Python 3.15`, `Test Windows Python 3.11`, `Test Windows Python 3.15` |
+| Array API conformance of `dpnp`, not yet `dpnp.tensor` (`Array API conformity`; array-api-tests, never fails, results posted as a PR comment on non-fork PRs) | `intel-ci.yml` | yes |
+| zizmor (`Scan GitHub Actions workflows`) | `zizmor.yml` | yes |
+| Internal Jenkins (`jenkins-test-dpnp-3.13-linux-dev`, `...-3.14-...`) | external | no |
 | pybind11 examples | `intel-ci.yml` | no |
 | oneMath build, open-source LLVM SYCL build | `check-onemath.yaml`, `os-llvm-sycl-build.yml` | no |
 | Sphinx docs (`make spelling`, `make html`) | `build-sphinx.yml` | no |
-| Coverage (Coveralls), zizmor | `generate_coverage.yaml`, `zizmor.yml` | no |
+| Coverage (Coveralls) | `generate_coverage.yaml` | no |
+
+Pull requests merge into `master` through a merge queue, which squashes each one and runs the required checks again on the `merge_group` event, with the pull requests ahead of it in the queue applied; `master` then moves to exactly that commit. The required check names carry Python versions, so a pull request that changes the oldest or newest declared Python needs the ruleset's required checks changed with it, or the queue waits for checks that never report.
 
 GitHub-hosted runners have no GPU, so tests there run on a CPU device: a green run says nothing about GPUs or devices without fp64.
 

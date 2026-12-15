@@ -540,6 +540,14 @@ std::pair<sycl::event, sycl::event>
     detail::process_index_arrays(ind, exec_q, k, ind_nd, ind_shape, ind_type_id,
                                  dst, ind_ptrs, ind_offsets, ind_sh_sts);
 
+    auto fn = mode ? take_clip_dispatch_table[src_type_id][ind_type_id]
+                   : take_wrap_dispatch_table[src_type_id][ind_type_id];
+
+    if (fn == nullptr) {
+        throw std::runtime_error("Indices must be integer type, got " +
+                                 std::to_string(ind_type_id));
+    }
+
     int orthog_sh_elems = std::max<int>(src_nd - k, 1);
 
     auto packed_ind_ptrs_owner =
@@ -587,15 +595,6 @@ std::pair<sycl::event, sycl::event>
     all_deps.insert(std::end(all_deps), std::begin(pack_deps),
                     std::end(pack_deps));
     all_deps.insert(std::end(all_deps), std::begin(depends), std::end(depends));
-
-    auto fn = mode ? take_clip_dispatch_table[src_type_id][ind_type_id]
-                   : take_wrap_dispatch_table[src_type_id][ind_type_id];
-
-    if (fn == nullptr) {
-        sycl::event::wait(host_task_events);
-        throw std::runtime_error("Indices must be integer type, got " +
-                                 std::to_string(ind_type_id));
-    }
 
     static constexpr py::ssize_t zero_offset(0);
     sycl::event take_generic_ev =
@@ -707,6 +706,14 @@ std::pair<sycl::event, sycl::event>
     detail::process_index_arrays(ind, exec_q, k, ind_nd, ind_shape, ind_type_id,
                                  dst, ind_ptrs, ind_offsets, ind_sh_sts);
 
+    auto fn = mode ? put_clip_dispatch_table[dst_type_id][ind_type_id]
+                   : put_wrap_dispatch_table[dst_type_id][ind_type_id];
+
+    if (fn == nullptr) {
+        throw std::runtime_error("Indices must be integer type, got " +
+                                 std::to_string(ind_type_id));
+    }
+
     int orthog_sh_elems = std::max<int>(dst_nd - k, 1);
 
     auto packed_ind_ptrs_owner =
@@ -754,15 +761,6 @@ std::pair<sycl::event, sycl::event>
     all_deps.insert(std::end(all_deps), std::begin(pack_deps),
                     std::end(pack_deps));
     all_deps.insert(std::end(all_deps), std::begin(depends), std::end(depends));
-
-    auto fn = mode ? put_clip_dispatch_table[dst_type_id][ind_type_id]
-                   : put_wrap_dispatch_table[dst_type_id][ind_type_id];
-
-    if (fn == nullptr) {
-        sycl::event::wait(host_task_events);
-        throw std::runtime_error("Indices must be integer type, got " +
-                                 std::to_string(ind_type_id));
-    }
 
     static constexpr py::ssize_t zero_offset(0);
     sycl::event put_generic_ev =

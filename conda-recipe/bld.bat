@@ -8,7 +8,6 @@ if exist build rmdir /s /q build
 
 set "MKLROOT=%PREFIX%/Library"
 set "TBB_ROOT_HINT=%PREFIX%/Library"
-set "DPL_ROOT_HINT=%PREFIX%/Library"
 :: useful for building in resources constrained VMs (public CI)
 set "CMAKE_ARGS=%CMAKE_ARGS% -DCMAKE_INTERPROCEDURAL_OPTIMIZATION:BOOL=FALSE"
 
