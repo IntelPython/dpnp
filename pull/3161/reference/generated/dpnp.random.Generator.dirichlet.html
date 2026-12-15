@@ -1154,7 +1154,9 @@ a stick when all of <cite>alpha</cite> is less than 0.1, the samples are then
 drawn from the logarithms of gamma variates, so that small
 components are 0 only where they underflow; in single precision this
 is also done for a sum of <cite>alpha</cite> below 1. In single precision,
-<cite>alpha</cite> below the smallest <code class="docutils literal notranslate"><span class="pre">float32</span></code> value is 0.</p>
+<cite>alpha</cite> below the smallest <code class="docutils literal notranslate"><span class="pre">float32</span></code> value is 0. Unlike NumPy, a
+sum of <cite>alpha</cite> near the largest value of <cite>dtype</cite> still gives rows
+that sum to 1, where NumPy's sum of the gamma variates overflows.</p>
 </dd></dl>
 
 </section>
