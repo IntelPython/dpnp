@@ -506,7 +506,9 @@ def is_old_gpu_driver(build, device=None):
     as its driver version has no Compute Runtime build.
     """
     dev = dpctl.select_default_device() if device is None else device
-    if not dev.has_aspect_gpu or dev.backend not in (
+    if not dev.has_aspect_gpu or "Intel" not in dev.vendor:
+        return False
+    if dev.backend not in (
         dpctl.backend_type.level_zero,
         dpctl.backend_type.opencl,
     ):
