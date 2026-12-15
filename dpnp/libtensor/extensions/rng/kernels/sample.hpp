@@ -105,9 +105,9 @@ public:
     {
     }
 
-    void operator()(sycl::nd_item<1> it) const
+    void operator()(sycl::id<1> id) const
     {
-        const std::size_t w = it.get_global_id(0);
+        const std::size_t w = id[0];
         if (w >= n_wi_) {
             return;
         }

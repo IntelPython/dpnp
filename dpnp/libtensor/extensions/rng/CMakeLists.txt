@@ -48,6 +48,10 @@ build_dpnp_pybind11_ext(
     LARGE_RANGES
 )
 
+# the launches round their global size up to a multiple of 256, so the
+# rounded-range copy DPC++ makes of every kernel would never run
+target_compile_options(${python_module_name} PRIVATE -fsycl-range-rounding=disable)
+
 # the samplers rely on IEEE rounding, which reassociation would change
 if(WIN32)
     target_compile_options(${python_module_name} PRIVATE /clang:-fno-fast-math)
