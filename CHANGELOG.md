@@ -10,7 +10,6 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 
 ### Added
 
-* Added a guide to build `dpnp` from source for Conda, editable, and custom SYCL target configurations [#3252](https://github.com/IntelPython/dpnp/issues/3252)
 * Added support for boolean input in `dpnp.positive` and the `+` operator of `dpnp.ndarray` [#3128](https://github.com/IntelPython/dpnp/pull/3128)
 * Added `dpnp.top_k` to return the `k` largest or smallest elements and their indices along an axis, with a `sorted` keyword to return them in sorted order [#3133](https://github.com/IntelPython/dpnp/pull/3133)
 * Added implementation of `dpnp.minmax`, computing the minimum and the maximum of an array in a single pass by a new fused reduction kernel [#3135](https://github.com/IntelPython/dpnp/pull/3135)
@@ -19,6 +18,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Added `dpnp.argpartition` and `dpnp.ndarray.argpartition` to return the indices that would partition an array [#3138](https://github.com/IntelPython/dpnp/pull/3138)
 * Added implementation of `dpnp.scipy.linalg.solve_triangular` (SciPy-compatible) [#3200](https://github.com/IntelPython/dpnp/pull/3200)
 * Added implementation of `dpnp.scipy.special.ndtri` [#3223](https://github.com/IntelPython/dpnp/pull/3223)
+* Added a guide to build `dpnp` from source for Conda, editable, and custom SYCL target configurations [#3259](https://github.com/IntelPython/dpnp/pull/3259)
 
 ### Changed
 

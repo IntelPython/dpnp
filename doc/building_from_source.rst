@@ -6,7 +6,7 @@ Building dpnp from Source
 =========================
 
 This guide covers building a Conda package, installing an editable build for
-development, and enabling non-Intel SYCL targets. For a prebuilt package, see
+development, and enabling non-Intel SYCL targets. For a released package, see
 the :doc:`quick start guide <quick_start_guide>`.
 
 Prerequisites
@@ -62,10 +62,10 @@ Linux
 Windows
 -------
 
-.. code-block:: bash
+.. code-block:: bat
 
-    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                \
-          cmake "scikit-build<1.0" ninja versioneer pytest khronos-opencl-icd-loader             \
+    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                ^
+          cmake "scikit-build<1.0" ninja versioneer pytest khronos-opencl-icd-loader             ^
           -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
@@ -94,17 +94,15 @@ Build for custom SYCL targets
 
 The default build supports Intel devices. NVIDIA and AMD targets use the
 open-source Intel LLVM SYCL compiler; its nightly builds include CUDA support,
-while the HIP backend requires a source build. Install the matching CodePlay
-plugin when required by the target, and build ``dpctl`` with support for the
+while the HIP backend requires a source build. Build ``dpctl`` with support for the
 same target. See the ``dpctl`` documentation for `building from source
 <https://intelpython.github.io/dpctl/latest/contributor_guides/building.html>`_
 and `building for custom SYCL targets
 <https://intelpython.github.io/dpctl/latest/beginners_guides/installation.html#building-for-custom-sycl-targets>`_.
 
-The following CodePlay plugins are supported:
-
-* `oneAPI for NVIDIA GPUs <https://developer.codeplay.com/products/oneapi/nvidia/>`_
-* `oneAPI for AMD GPUs <https://developer.codeplay.com/products/oneapi/amd/>`_
+Run the examples from the repository root. Set ``SYCL_ROOT`` to the directory
+containing the open-source compiler's ``bin`` directory. Select that compiler
+explicitly to override the default ``icx`` and ``icpx``.
 
 CUDA
 ----
@@ -114,7 +112,10 @@ architecture, such as ``sm_80``, pass it explicitly:
 
 .. code-block:: bash
 
-    python scripts/build_locally.py --target-cuda=sm_80
+    python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
+        --compiler-root="$SYCL_ROOT/bin" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --target-cuda=sm_80
 
 Without an architecture, the build uses ``sm_50``. That target supports a wider
 range of NVIDIA GPUs but cannot use newer CUDA features. See NVIDIA's
@@ -124,8 +125,8 @@ GPU model to its architecture.
 AMD
 ---
 
-Use ``--target-hip=<arch>`` to build for AMD GPUs. The CodePlay AMD plugin
-requires one architecture at a time. To find the architecture name for an
+Use ``--target-hip=<arch>`` to build for AMD GPUs. The build takes
+one architecture at a time. To find the architecture name for an
 installed GPU, run:
 
 .. code-block:: bash
@@ -136,7 +137,10 @@ Then pass one of the reported names, such as ``gfx90a``:
 
 .. code-block:: bash
 
-    python scripts/build_locally.py --target-hip=gfx90a
+    python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
+        --compiler-root="$SYCL_ROOT/bin" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --target-hip=gfx90a
 
 Multiple targets
 ----------------
@@ -145,6 +149,9 @@ The build script can enable CUDA and AMD targets together:
 
 .. code-block:: bash
 
-    python scripts/build_locally.py --target-cuda --target-hip=gfx90a
+    python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
+        --compiler-root="$SYCL_ROOT/bin" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --target-cuda --target-hip=gfx90a
 
 For test commands, see the :doc:`quick start guide <quick_start_guide>`.
