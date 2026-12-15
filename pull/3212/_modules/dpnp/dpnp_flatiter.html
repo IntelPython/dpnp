@@ -14,7 +14,7 @@
     <link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>dpnp.dpnp_flatiter - Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</title>
+        <title>dpnp.dpnp_flatiter - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -172,7 +172,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</div></a>
+      <a href="../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev3 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -1036,6 +1036,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcx.html">dpnp.scipy.special.erfcx</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfinv.html">dpnp.scipy.special.erfinv</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.erfcinv.html">dpnp.scipy.special.erfcinv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/dpnp.scipy.special.ndtri.html">dpnp.scipy.special.ndtri</a></li>
 </ul>
 </li>
 </ul>
@@ -1124,6 +1125,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">dpnp.tensor</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dpt</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_array</span><span class="w"> </span><span class="kn">import</span> <span class="n">dpnp_array</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dpnp_utils.dpnp_utils_statistics</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_minmax_scalars</span>
 
 
 <div class="viewcode-block" id="flatiter">
@@ -1233,7 +1235,11 @@
 
         <span class="c1"># fancy int indices wrap instead of raising, so bounds-check</span>
         <span class="n">size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>
-        <span class="n">hi</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">get_minmax_scalars</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">hi</span> <span class="o">&gt;=</span> <span class="n">size</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"index </span><span class="si">{</span><span class="n">hi</span><span class="si">}</span><span class="s2"> is out of bounds for size </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">size</span><span class="p">:</span>
@@ -1393,7 +1399,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9ddb784c"></script>
+</div><script src="../../_static/documentation_options.js?v=5652e881"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
