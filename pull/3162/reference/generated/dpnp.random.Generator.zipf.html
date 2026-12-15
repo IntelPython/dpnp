@@ -1175,7 +1175,11 @@ parameters, or <code class="docutils literal notranslate"><span class="pre">&quo
 <p><cite>usm_type</cite> is not in NumPy's signature. The samples follow the Zipf
 distribution truncated to the largest <code class="docutils literal notranslate"><span class="pre">int64</span></code>, while NumPy's
 rejection test rounds to accepting every sample above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>,
-which makes its tail too heavy for <cite>a</cite> close to 1.</p>
+which makes its tail too heavy for <cite>a</cite> close to 1. For <cite>a</cite> within a
+few ulp of 1, NumPy's samples take only about 90 values, as its
+uniform draw rounds near 1, and its <code class="docutils literal notranslate"><span class="pre">2**(a</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">-</span> <span class="pre">1</span></code> rounds so far
+that every proposal is accepted; here the samples keep every random
+bit and follow the Zipf distribution.</p>
 </dd></dl>
 
 </section>
