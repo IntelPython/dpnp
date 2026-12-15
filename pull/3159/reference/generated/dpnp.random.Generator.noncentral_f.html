@@ -1166,7 +1166,9 @@ parameters, or <code class="docutils literal notranslate"><span class="pre">&quo
 <p class="rubric">Limitations</p>
 <p><cite>dtype</cite> and <cite>usm_type</cite> are not in NumPy's signature. In single
 precision, positive <cite>dfnum</cite> and <cite>dfden</cite> on the host below the
-smallest normal <code class="docutils literal notranslate"><span class="pre">float32</span></code> value are raised to it.</p>
+smallest normal <code class="docutils literal notranslate"><span class="pre">float32</span></code> value are raised to it. As in
+<a class="reference internal" href="dpnp.random.noncentral_chisquare.html#dpnp.random.noncentral_chisquare" title="dpnp.random.noncentral_chisquare"><code class="xref py py-meth docutils literal notranslate"><span class="pre">noncentral_chisquare()</span></code></a>, unlike NumPy, the numerator is near
+<cite>nonc</cite> also for <cite>dfnum</cite> at most 1 and <cite>nonc</cite> of at least <code class="docutils literal notranslate"><span class="pre">2**64</span></code>.</p>
 </dd></dl>
 
 </section>
