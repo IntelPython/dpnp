@@ -9,7 +9,11 @@ import dpnp as cupy
 
 # from cupy._core import _routines_linalg as _linalg
 # from cupy.cuda import runtime
-from dpnp.tests.helper import has_support_aspect16, has_support_aspect64
+from dpnp.tests.helper import (
+    has_support_aspect16,
+    has_support_aspect64,
+    is_cpu_device,
+)
 from dpnp.tests.third_party.cupy import testing
 
 
@@ -1149,7 +1153,12 @@ class TestMatmul16BitMatrixOrder(_Matmul16BitTestBase):
         ).astype(dtype)
         result = cupy.matmul(a, b, out=out)
         assert result is out
-        testing.assert_array_equal(storage[..., 15].astype(numpy.float32), -1)
+        # oneMKL fp16 gemm_batch on CPU writes the gaps between C matrices
+        # (internal MKLD-20571)
+        if not is_cpu_device():
+            testing.assert_array_equal(
+                storage[..., 15].astype(numpy.float32), -1
+            )
         testing.assert_allclose(
             result.astype(numpy.float32),
             expected.astype(numpy.float32),
