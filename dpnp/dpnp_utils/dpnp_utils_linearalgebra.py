@@ -53,56 +53,63 @@ __all__ = [
 ]
 
 
-def _compute_res_dtype(*arrays, dtype=None, out=None, casting="no"):
+def _compute_res_dtype(
+    *arrays, func, dtype=None, out=None, casting="same_kind"
+):
     """
-    Determines the output array data type.
-    If `dtype` and `out` are ``None``, the output array data type of the
-    operation is determined based on the Promotion Type Rule and device
-    capabilities. if `out` is given, its data type is used as the output
-    array dtypes. Otherwise, `dtype` is used as output array dtype.
-    If input arrays cannot be cast to the determined output array dtype,
-    a ``TypeError`` is raised.
+    Determines the data type in which the operation is computed.
+
+    As for a NumPy ufunc, it is `dtype` if given, and otherwise the result
+    type of the input arrays. The input arrays are cast to it, and the
+    result is cast from it to the data type of `out`, if `out` is given.
+    A ``TypeError`` is raised if any of these casts is not allowed by
+    `casting`.
 
     Parameters
     ----------
     *arrays : {dpnp.ndarray, usm_ndarray}
         Input arrays.
-    dtype : dtype
-        If not ``None`` and `out` is not defined, data type of the output array.
-    out : {None, dpnp.ndarray, usm_ndarray}
-        If not ``None``, data type of the output array.
+    func : str
+        Name of the function, used in the error message.
+    dtype : {None, str, dtype object}, optional
+        If not ``None``, data type in which the operation is computed.
+
+        Default: ``None``.
+    out : {None, dpnp.ndarray, usm_ndarray}, optional
+        If not ``None``, the output array.
+
+        Default: ``None``.
     casting : {"no", "equiv", "safe", "same_kind", "unsafe"}, optional
         Controls what kind of data casting may occur.
 
-        Default: ``"no"``.
+        Default: ``"same_kind"``.
 
     Returns
     -------
     res_dtype : dtype
-        `res_dtype` is the output data type. When the result is obtained,
-        it is cast to `res_dtype`.
+        The data type in which the operation is computed.
 
     """
 
-    res_dtype = dpnp.result_type(*arrays)
+    if dtype is None:
+        res_dtype = dpnp.result_type(*arrays)
+    else:
+        res_dtype = dpnp.dtype(dtype)
 
-    # If inputs are boolean and `out` is given and it is not boolean, the
-    # calculation should be performed in boolean and at the end the result
-    # is cast to out dtype. It is different than general case where the inputs
-    # are cast to out dtype and then calculation is performed. Even when inputs
-    # are boolean and `dtype` is given, the casting is done first and then the
-    # calculation is performed.
-    if out is not None and res_dtype != dpnp.bool:
-        # out dtype is prioritized over a given dtype
-        dtype = out.dtype
-
-    if dtype is not None:
-        if dpnp.can_cast(res_dtype, dtype, casting=casting):
-            res_dtype = dtype
-        else:
+    for i, x in enumerate(arrays):
+        if not dpnp.can_cast(x.dtype, res_dtype, casting=casting):
             raise TypeError(
-                f"Cannot cast from dtype({res_dtype}) to dtype({dtype}) with casting rule {casting}"
+                f"Cannot cast ufunc '{func}' input {i} from {x.dtype!r} to "
+                f"{res_dtype!r} with casting rule '{casting}'"
             )
+
+    if out is not None and not dpnp.can_cast(
+        res_dtype, out.dtype, casting=casting
+    ):
+        raise TypeError(
+            f"Cannot cast ufunc '{func}' output from {res_dtype!r} to "
+            f"{out.dtype!r} with casting rule '{casting}'"
+        )
 
     return res_dtype
 
@@ -756,8 +763,15 @@ def dpnp_dot(a, b, /, out=None, *, casting="same_kind", conjugate=False):
     res_usm_type, exec_q = get_usm_allocations([a, b])
     _validate_out_array(out, exec_q)
 
-    # Determine the appropriate data types
-    res_dtype = _compute_res_dtype(a, b, out=out, casting=casting)
+    # computed in the result type of the inputs and then cast to `out`
+    res_dtype = dpnp.result_type(a, b)
+    if out is not None and not dpnp.can_cast(
+        res_dtype, out.dtype, casting=casting
+    ):
+        raise TypeError(
+            f"Cannot cast from dtype({res_dtype}) to dtype({out.dtype}) "
+            f"with casting rule {casting}"
+        )
 
     result = _create_result_array(
         a, b, out, (), res_dtype, res_usm_type, exec_q
@@ -908,7 +922,7 @@ def dpnp_multiplication(
 
     # Determine the appropriate data types
     res_dtype = _compute_res_dtype(
-        x1, x2, dtype=dtype, out=out, casting=casting
+        x1, x2, func=func, dtype=dtype, out=out, casting=casting
     )
 
     call_flag = None
@@ -988,6 +1002,11 @@ def dpnp_multiplication(
         call_flag = "gemm_batch"
         res_shape = result_shape
 
+    if call_flag in ["multiply", "dot"]:
+        # both compute in the result type of their inputs
+        x1 = _copy_array(x1, dtype=res_dtype)
+        x2 = _copy_array(x2, dtype=res_dtype)
+
     # dispatch to proper function call
     if call_flag == "multiply":
         result = dpnp.multiply(x1, x2)
@@ -996,7 +1015,7 @@ def dpnp_multiplication(
         if out is not None and out.shape != ():
             result = dpnp_dot(x1, x2)
         else:
-            result = dpnp_dot(x1, x2, out=out)
+            result = dpnp_dot(x1, x2, out=out, casting=casting)
         res_shape = result.shape
     else:
         x1_contig_flag, _, x1_f = _define_contig_flag(x1)
@@ -1249,7 +1268,7 @@ def dpnp_vecdot(
 
     # Determine the appropriate data types
     res_dtype = _compute_res_dtype(
-        x1, x2, dtype=dtype, out=out, casting=casting
+        x1, x2, func="vecdot", dtype=dtype, out=out, casting=casting
     )
 
     _, x1_is_1D, _ = _define_dim_flags(x1, axis=-1)
@@ -1265,6 +1284,11 @@ def dpnp_vecdot(
     else:
         # TODO: if a batch version of MKL dot is implemented, can be used here
         call_flag = "vecdot"
+
+    if call_flag != "trivial":
+        # both compute in the result type of their inputs
+        x1 = _copy_array(x1, dtype=res_dtype)
+        x2 = _copy_array(x2, dtype=res_dtype)
 
     # dispatch to proper function call
     if call_flag == "trivial":
@@ -1284,7 +1308,7 @@ def dpnp_vecdot(
         if out is not None and out.shape != ():
             result = dpnp_dot(x1, x2, out=None, conjugate=True)
         else:
-            result = dpnp_dot(x1, x2, out=out, conjugate=True)
+            result = dpnp_dot(x1, x2, out=out, casting=casting, conjugate=True)
     else:  # call_flag == "vecdot"
         assert call_flag == "vecdot"
         x1_usm = dpnp.get_usm_ndarray(x1)
