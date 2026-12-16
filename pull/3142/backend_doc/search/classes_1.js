@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['are_5fsame_0',['are_same',['../structare__same.html',1,'']]],
-  ['atomicop_1',['AtomicOp',['../structext_1_1common_1_1_atomic_op.html',1,'ext::common']]]
+  ['dpnpc_5fptr_5fadapter_0',['DPNPC_ptr_adapter',['../class_d_p_n_p_c__ptr__adapter.html',1,'']]],
+  ['dpnpfuncdata_1',['DPNPFuncData',['../struct_d_p_n_p_func_data.html',1,'']]]
 ];
