@@ -345,16 +345,29 @@ def _gemm_matmul(exec_q, x1, x2, res):
     return res
 
 
-def _gemm_special_case(x1, x2, res_dtype, call_flag):
+def _gemm_special_case(x1, x2, res_dtype, res_shape, call_flag):
     """
     `gemm` and `gemm_batch` support these special cases of data types
     while `gemv` or `syrk` do not.
+
+    An int8 result is computed in int32 and then cast to int8, which wraps
+    it as the int8 product does while the int32 sums can't overflow.
 
     """
 
     is_int8 = x1.dtype == dpnp.int8 and x2.dtype == dpnp.int8
     is_int32_or_f32 = res_dtype in [dpnp.int32, dpnp.float32]
-    flag = is_int8 and is_int32_or_f32 and call_flag in ["gemm", "gemm_batch"]
+    # each int8 product is at most 2**14 in magnitude
+    is_int8_res = res_dtype == dpnp.int8 and x1.shape[-1] < 2**17
+    if is_int8_res and x1.sycl_device.is_cpu:
+        # on CPU, oneMKL int8 gemm costs about 3 ms a call, which only pays
+        # off for large products
+        is_int8_res = numpy.prod(res_shape) * x1.shape[-1] >= 2**27
+    flag = (
+        is_int8
+        and (is_int32_or_f32 or is_int8_res)
+        and call_flag in ["gemm", "gemm_batch"]
+    )
 
     # onemath does not support these data types
     onemath = bi._using_onemath()
@@ -1044,18 +1057,35 @@ def dpnp_multiplication(
         elif x1.size == 0 or x2.size == 0:
             result.fill(0)
         else:
-            if _gemm_special_case(x1, x2, res_dtype, call_flag):
+            if _gemm_special_case(x1, x2, res_dtype, res_shape, call_flag):
                 x1 = _copy_array(
                     x1, copy_flag=not x1_contig_flag, order=res_order
                 )
                 x2 = _copy_array(
                     x2, copy_flag=not x2_contig_flag, order=res_order
                 )
+                if res_dtype == dpnp.int8:
+                    res = _create_result_array(
+                        x1,
+                        x2,
+                        None,
+                        res_shape,
+                        dpnp.int32,
+                        res_usm_type,
+                        exec_q,
+                        res_order,
+                    )
+                else:
+                    res = result
                 if call_flag == "gemm":
-                    result = _gemm_matmul(exec_q, x1, x2, result)
+                    res = _gemm_matmul(exec_q, x1, x2, res)
                 else:
                     assert call_flag == "gemm_batch"
-                    result = _gemm_batch_matmul(exec_q, x1, x2, result)
+                    res = _gemm_batch_matmul(exec_q, x1, x2, res)
+                if res_dtype == dpnp.int8:
+                    dpnp.copyto(result, res, casting="unsafe")
+                else:
+                    result = res
             elif dpnp.issubdtype(res_dtype, dpnp.inexact):
                 # copying is needed if dtypes of input arrays are different or
                 # their base (last 2-dimensions) is not c-contiguous or f-contiguous

@@ -1255,6 +1255,27 @@ class TestMatmul:
         expected = numpy.matmul(a, b, out=out)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize(
+        "shape1, shape2",
+        [
+            ((2, 4), (4, 3)),
+            ((4, 2, 3), (4, 3, 5)),
+            ((512, 512), (512, 512)),
+            ((2, 2**17), (2**17, 2)),
+        ],
+        ids=["gemm", "gemm_batch", "large", "large_k"],
+    )
+    def test_special_case_int8(self, shape1, shape2):
+        # gemm computes in int32 and the result wraps to int8, unless the
+        # int32 sums could overflow or, on CPU, the product is small
+        a = generate_random_numpy_array(shape1, numpy.int8, low=-99, high=99)
+        b = generate_random_numpy_array(shape2, numpy.int8, low=-99, high=99)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = dpnp.matmul(ia, ib)
+        expected = numpy.matmul(a, b)
+        assert_array_equal(result, expected, strict=True)
+
     @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     def test_syrk(self, dt):
         a = generate_random_numpy_array((6, 9), dtype=dt, low=-5, high=5)
