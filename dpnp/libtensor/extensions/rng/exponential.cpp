@@ -1,5 +1,5 @@
 //*****************************************************************************
-// Copyright (c) 2016, Intel Corporation
+// Copyright (c) 2026, Intel Corporation
 // All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
@@ -25,36 +25,41 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
+#include <pybind11/pybind11.h>
 
-/*
- * This header file contains PSTL headers used in the project
- *
- * Please use this header instead directly PSTL headers inclusion
- *
- * Clang++ or DPCPP compilers have a lot of mistakes in these headers
- * need to suppress warnings about it in our local project
- *
- * Need to remove warning deprecation pragmas and this file in future
- */
+#include "common.hpp"
+#include "distributions.hpp"
 
-#pragma once
-#ifndef BACKEND_PSTL_H // Cython compatibility
-#define BACKEND_PSTL_H
+namespace dpnp::extensions::rng
+{
+static sample_dispatch_table_t exponential_dispatch_table;
+static sample_dispatch_table_t pareto_dispatch_table;
+static sample_dispatch_table_t weibull_dispatch_table;
+static sample_dispatch_table_t power_dispatch_table;
+static sample_dispatch_table_t rayleigh_dispatch_table;
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#pragma clang diagnostic ignored "-Wreorder-ctor"
-#pragma clang diagnostic ignored "-Wshadow"
-#pragma clang diagnostic ignored "-Wsign-compare"
-#pragma clang diagnostic ignored "-Wunknown-pragmas"
-#pragma clang diagnostic ignored "-Wunused-local-typedef"
-#pragma clang diagnostic ignored "-Wunused-parameter"
-#pragma clang diagnostic ignored "-Wunused-variable"
+void init_exponential(py::module_ m)
+{
+    def_sampler<rng_ns::ExponentialSampler, RealTypes>(
+        m, "_exponential",
+        "Fill the result with exponential samples of scale scale",
+        exponential_dispatch_table);
 
-#include <oneapi/dpl/algorithm>
-#include <oneapi/dpl/execution>
-#include <oneapi/dpl/numeric>
+    def_sampler<rng_ns::ParetoSampler, RealTypes>(
+        m, "_pareto", "Fill the result with Pareto II samples of shape a",
+        pareto_dispatch_table);
 
-#pragma clang diagnostic pop
+    def_sampler<rng_ns::WeibullSampler, RealTypes>(
+        m, "_weibull", "Fill the result with Weibull samples of shape a",
+        weibull_dispatch_table);
 
-#endif // BACKEND_PSTL_H
+    def_sampler<rng_ns::PowerSampler, RealTypes>(
+        m, "_power",
+        "Fill the result with power distribution samples of exponent a - 1",
+        power_dispatch_table);
+
+    def_sampler<rng_ns::RayleighSampler, RealTypes>(
+        m, "_rayleigh", "Fill the result with Rayleigh samples of mode scale",
+        rayleigh_dispatch_table);
+}
+} // namespace dpnp::extensions::rng

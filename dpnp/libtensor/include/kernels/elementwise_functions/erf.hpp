@@ -97,4 +97,10 @@ MACRO_DEFINE_FUNCTOR(sycl::erfc, Erfc);
 MACRO_DEFINE_FUNCTOR(erfcx, Erfcx);
 MACRO_DEFINE_FUNCTOR(erfinv, Erfinv);
 MACRO_DEFINE_FUNCTOR(erfcinv, Erfcinv);
+#if defined(__SYCL_EXT_INTEL_MATH_SUPPORT)
+// the Intel math extension names the inverse of the normal CDF normcdfinv
+MACRO_DEFINE_FUNCTOR(normcdfinv, Ndtri);
+#else
+MACRO_DEFINE_FUNCTOR(ndtri, Ndtri);
+#endif
 } // namespace dpnp::tensor::kernels::erfs

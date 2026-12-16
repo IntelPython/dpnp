@@ -29,10 +29,16 @@
 
 set(python_module_name _rng_impl)
 set(_module_src
+    # normal.cpp first: oneMKL's Philox helpers are static inline (internal
+    # MKLD-20542), and the device link takes the inline engine helpers from the
+    # first source, so later sources' kernels carry two engine copies (slow on
+    # the OpenCL CPU)
     ${CMAKE_CURRENT_SOURCE_DIR}/normal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rng_py.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/uniform.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/exponential.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/gamma.cpp
 )
 
 # a launch takes one work-item per 8 elements, which can exceed INT_MAX
@@ -41,6 +47,10 @@ build_dpnp_pybind11_ext(
     SOURCES ${_module_src}
     LARGE_RANGES
 )
+
+# the launches round their global size up to a multiple of 256, so the
+# rounded-range copy DPC++ makes of every kernel would never run
+target_compile_options(${python_module_name} PRIVATE -fsycl-range-rounding=disable)
 
 # the samplers rely on IEEE rounding, which reassociation would change
 if(WIN32)

@@ -28,8 +28,11 @@
 
 #pragma once
 
-#include <oneapi/dpl/numeric>
+#include <type_traits>
+
 #include <sycl/sycl.hpp>
+
+#include "utils/math_utils.hpp"
 
 namespace dpnp::tensor::kernels::lcm
 {
@@ -47,16 +50,20 @@ struct LcmFunctor
         if (in1 == 0 || in2 == 0)
             return 0;
 
-        resT res = in1 / oneapi::dpl::gcd(in1, in2) * in2;
+        // Unsigned, at least unsigned int wide: the product wraps as in NumPy.
+        // IGC miscompiles the signed forms on Intel GPUs at -O2+:
+        // https://jira.devtools.intel.com/browse/GSD-14629
+        using uT =
+            std::common_type_t<std::make_unsigned_t<argT1>, unsigned int>;
+        const uT q =
+            static_cast<uT>(in1 / dpnp::tensor::math_utils::gcd(in1, in2));
+        uT res = q * static_cast<uT>(in2);
         if constexpr (std::is_signed_v<argT1>) {
-            if (res < 0) {
-                return -res;
+            if ((in1 < 0) != (in2 < 0)) {
+                res = uT(0) - res;
             }
         }
-        return res;
-
-        // TODO: undo the w/a once ONEDPL-1320 is resolved
-        // return oneapi::dpl::lcm(in1, in2);
+        return static_cast<resT>(res);
     }
 };
 } // namespace dpnp::tensor::kernels::lcm

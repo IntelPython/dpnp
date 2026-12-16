@@ -216,6 +216,16 @@ static std::pair<std::uintptr_t, sycl::event>
 // Per-type init implementation (oneMKL)
 // ---------------------------------------------------------------------------
 
+/*! @brief Releases the handle of a failed init, after `depends`, and waits for
+ * it with the GIL released */
+static void release_handle_blocking(sycl::queue &exec_q,
+                                    mkl_sparse::matrix_handle_t *spmat,
+                                    const std::vector<sycl::event> &depends)
+{
+    py::gil_scoped_release release;
+    mkl_sparse::release_matrix_handle(exec_q, spmat, depends).wait();
+}
+
 template <typename Tv, typename Ti>
 static std::pair<std::uintptr_t, sycl::event>
     gemv_init_impl(sycl::queue &exec_q,
@@ -256,12 +266,12 @@ static std::pair<std::uintptr_t, sycl::event>
             const_cast<Ti *>(row_ptr), const_cast<Ti *>(col_ind),
             const_cast<Tv *>(values), depends);
     } catch (mkl::exception const &e) {
-        mkl_sparse::release_matrix_handle(exec_q, &spmat, {}).wait();
+        release_handle_blocking(exec_q, &spmat, {});
         throw std::runtime_error(
             std::string("sparse_gemv_init: MKL exception in set_csr_data: ") +
             e.what());
     } catch (sycl::exception const &e) {
-        mkl_sparse::release_matrix_handle(exec_q, &spmat, {}).wait();
+        release_handle_blocking(exec_q, &spmat, {});
         throw std::runtime_error(
             std::string("sparse_gemv_init: SYCL exception in set_csr_data: ") +
             e.what());
@@ -271,12 +281,12 @@ static std::pair<std::uintptr_t, sycl::event>
     try {
         ev_opt = mkl_sparse::optimize_gemv(exec_q, mkl_trans, spmat, {ev_set});
     } catch (mkl::exception const &e) {
-        mkl_sparse::release_matrix_handle(exec_q, &spmat, {ev_set}).wait();
+        release_handle_blocking(exec_q, &spmat, {ev_set});
         throw std::runtime_error(
             std::string("sparse_gemv_init: MKL exception in optimize_gemv: ") +
             e.what());
     } catch (sycl::exception const &e) {
-        mkl_sparse::release_matrix_handle(exec_q, &spmat, {ev_set}).wait();
+        release_handle_blocking(exec_q, &spmat, {ev_set});
         throw std::runtime_error(
             std::string("sparse_gemv_init: SYCL exception in optimize_gemv: ") +
             e.what());
