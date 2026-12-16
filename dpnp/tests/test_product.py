@@ -1644,6 +1644,16 @@ class TestComputeDtype:
         expected = getattr(numpy, func)(a, b, dtype=dt)
         assert_array_equal(result, expected, strict=True)
 
+    def test_casting_safe(self, func, shape1, shape2):
+        # a device without fp64 promotes int32 and float32 to float32
+        a = generate_random_numpy_array(shape1, numpy.int32, low=-5, high=5)
+        b = generate_random_numpy_array(shape2, numpy.float32, low=-5, high=5)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = getattr(dpnp, func)(ia, ib, casting="safe")
+        expected = getattr(numpy, func)(a, b, casting="safe")
+        assert_dtype_allclose(result, expected)
+
     @pytest.mark.parametrize("xp", [numpy, dpnp])
     def test_casting_no(self, func, shape1, shape2, xp):
         # int8 input must be cast to int16

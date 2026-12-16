@@ -96,12 +96,16 @@ def _compute_res_dtype(
     else:
         res_dtype = dpnp.dtype(dtype)
 
-    for i, x in enumerate(arrays):
-        if not dpnp.can_cast(x.dtype, res_dtype, casting=casting):
-            raise TypeError(
-                f"Cannot cast ufunc '{func}' input {i} from {x.dtype!r} to "
-                f"{res_dtype!r} with casting rule '{casting}'"
-            )
+    # an input can always be cast to the result type, even when a device
+    # without fp64 makes it less precise than NumPy's, unless no cast is
+    # allowed at all
+    if dtype is not None or casting in ["no", "equiv"]:
+        for i, x in enumerate(arrays):
+            if not dpnp.can_cast(x.dtype, res_dtype, casting=casting):
+                raise TypeError(
+                    f"Cannot cast ufunc '{func}' input {i} from {x.dtype!r} "
+                    f"to {res_dtype!r} with casting rule '{casting}'"
+                )
 
     if out is not None and not dpnp.can_cast(
         res_dtype, out.dtype, casting=casting
