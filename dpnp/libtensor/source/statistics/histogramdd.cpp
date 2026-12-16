@@ -47,6 +47,8 @@ template <typename DataStorage, typename EdgesCountStorage>
 struct EdgesDd
 {
     static constexpr bool const sync_after_init = true;
+    // get_bin clamps every sample to a bin, NaN and out-of-range ones included
+    static constexpr bool const clamped_bins = true;
     using EdgesT = typename DataStorage::value_type;
     using EdgesCountT = typename EdgesCountStorage::value_type;
     using ncT = typename std::remove_const<EdgesT>::type;

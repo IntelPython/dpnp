@@ -30,11 +30,24 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 #include <sycl/sycl.hpp>
 
 namespace dpnp::tensor::kernels::histogram
 {
+// set by Edges whose get_bin returns a valid bin for any sample
+template <typename Edges, typename = void>
+struct has_clamped_bins : std::false_type
+{
+};
+
+template <typename Edges>
+struct has_clamped_bins<Edges, std::void_t<decltype(Edges::clamped_bins)>>
+    : std::bool_constant<Edges::clamped_bins>
+{
+};
+
 template <typename T, typename HistImpl, typename Edges, typename Weights>
 class HistogramFunctor
 {
@@ -81,7 +94,16 @@ public:
             if (data_idx < size) {
                 auto *d = &in[data_idx * dims];
 
-                if (edges.in_bounds(d, bounds)) {
+                if constexpr (has_clamped_bins<Edges>::value) {
+                    // IGC's emulated fp64 SLM atomic hangs inside a
+                    // data-dependent branch on Xe3 (internal GSD-14727)
+                    const bool in_bounds = edges.in_bounds(d, bounds);
+                    const auto bin = edges.get_bin(item, d, bounds);
+                    const auto weight = weights.get(data_idx);
+                    hist.add(item, bin,
+                             in_bounds ? weight : decltype(weight)(0));
+                }
+                else if (edges.in_bounds(d, bounds)) {
                     auto bin = edges.get_bin(item, d, bounds);
                     auto weight = weights.get(data_idx);
                     hist.add(item, bin, weight);

@@ -89,6 +89,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
 * Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 * Released the GIL while `dpnp.repeat` and `dpnp.tensor.repeat` with an array of repeats, and `dpnp.linalg.solve` and `dpnp.linalg.inv` of a singular matrix, wait for the device, which blocked other Python threads and could deadlock on an in-order queue [#3227](https://github.com/IntelPython/dpnp/pull/3227)
+* Fixed a GPU hang in `dpnp.histogramdd` on an Intel Arc B390 (Panther Lake) GPU, where the float64 atomic add to the work-group-local histogram inside a data-dependent branch could never finish [#3263](https://github.com/IntelPython/dpnp/pull/3263)
 
 ### Security
 
