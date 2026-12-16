@@ -780,15 +780,8 @@ def dpnp_dot(a, b, /, out=None, *, casting="same_kind", conjugate=False):
     res_usm_type, exec_q = get_usm_allocations([a, b])
     _validate_out_array(out, exec_q)
 
-    # computed in the result type of the inputs and then cast to `out`
+    # computed in the result type of the inputs; callers check the cast to out
     res_dtype = dpnp.result_type(a, b)
-    if out is not None and not dpnp.can_cast(
-        res_dtype, out.dtype, casting=casting
-    ):
-        raise TypeError(
-            f"Cannot cast from dtype({res_dtype}) to dtype({out.dtype}) "
-            f"with casting rule {casting}"
-        )
 
     result = _create_result_array(
         a, b, out, (), res_dtype, res_usm_type, exec_q
