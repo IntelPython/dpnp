@@ -115,8 +115,6 @@ target-version = ['py311', 'py312', 'py313', 'py314', 'py315']
 
 [tool.cibuildwheel]
 build-verbosity = 1
-# TODO: build cp315t once dpctl's dev wheels have it: https://github.com/IntelPython/dpctl/pull/2409
-skip = "cp315t-*"
 
 [tool.cibuildwheel.linux]
 # git describe gives the version, and root doesn't own the copied checkout
