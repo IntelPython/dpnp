@@ -14,9 +14,14 @@ cardinalis
 cauchy
 chisquare
 Cholesky
+CMake
 combinatorially
 conda
 cubically
+cuBLAS
+cuFFT
+cuSOLVER
+cuSPARSE
 Decompositions
 diag
 dimensionality
@@ -81,6 +86,7 @@ nx
 ny
 Nyquist
 oneAPI
+oneMath
 ord
 orthonormal
 pareto
@@ -98,6 +104,9 @@ reentrant
 representable
 resampling
 rng
+rocBLAS
+rocFFT
+rocSOLVER
 runtimes
 scikit
 se
