@@ -9,11 +9,7 @@ import dpnp as cupy
 
 # from cupy._core import _routines_linalg as _linalg
 # from cupy.cuda import runtime
-from dpnp.tests.helper import (
-    has_support_aspect16,
-    has_support_aspect64,
-    is_cpu_device,
-)
+from dpnp.tests.helper import has_support_aspect16, has_support_aspect64
 from dpnp.tests.third_party.cupy import testing
 
 
@@ -653,7 +649,6 @@ class TestMatmulDtype:
         )
         return xp.matmul(a, b, dtype=xp.int16)
 
-    @pytest.mark.skip("out dtype defines the compute dtype in dpnp")
     @pytest.mark.parametrize("batch_shape", [(), (2,)])
     @testing.numpy_cupy_array_equal()
     def test_matmul_out_does_not_change_compute_dtype(self, xp, batch_shape):
@@ -715,7 +710,6 @@ class TestMatmulDtype:
             with pytest.raises(TypeError):
                 xp.matmul(a, b, dtype=dtype, casting=casting)
 
-    @pytest.mark.skip("casting='no' is not checked for mixed input dtypes")
     def test_matmul_mixed_inputs_casting_no(self):
         for xp in (numpy, cupy):
             a = xp.ones((2, 2), dtype=xp.int8)
@@ -1153,12 +1147,7 @@ class TestMatmul16BitMatrixOrder(_Matmul16BitTestBase):
         ).astype(dtype)
         result = cupy.matmul(a, b, out=out)
         assert result is out
-        # oneMKL fp16 gemm_batch on CPU writes the gaps between C matrices
-        # (internal MKLD-20571)
-        if not is_cpu_device():
-            testing.assert_array_equal(
-                storage[..., 15].astype(numpy.float32), -1
-            )
+        testing.assert_array_equal(storage[..., 15].astype(numpy.float32), -1)
         testing.assert_allclose(
             result.astype(numpy.float32),
             expected.astype(numpy.float32),
