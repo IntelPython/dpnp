@@ -78,5 +78,5 @@ Read the `AGENTS.md` nearest the files you change. When editing these files, eve
 
 ## Further Reading
 
-- `doc/quick_start_guide.rst`: build from source, CUDA/HIP targets
+- `doc/building_from_source.rst`: build from source, CUDA/HIP targets
 - `.github/pull_request_template.md`: the PR checklist

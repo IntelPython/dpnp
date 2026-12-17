@@ -133,14 +133,32 @@ sycl::event submit_sample(sycl::queue &exec_q,
 {
     const std::size_t n_wi = rng_ns::num_work_items<EngineTraitsT>(nelems);
 
+    using SampleKernel =
+        rng_ns::SampleFunctor<EngineTraitsT, SamplerT, L, Cyclic>;
+    const SampleKernel kernel(state, sampler, res, nelems, n_wi);
+
+    // see SamplerBase
+    if constexpr (L == rng_ns::Layout::strided && SamplerT::scalar_on_cpu) {
+        if (exec_q.get_device().is_cpu()) {
+            using ScalarKernel = rng_ns::NdRangeKernel<SampleKernel>;
+            return exec_q.submit([&](sycl::handler &cgh) {
+                cgh.depends_on(depends);
+                cgh.parallel_for<ScalarKernel>(
+                    sycl::nd_range<1>(sycl::range<1>(n_wi), sycl::range<1>(1)),
+                    ScalarKernel(kernel));
+            });
+        }
+    }
+
+    // with a global size of n_wi, the work-group size is one of its divisors,
+    // which can be as small as one work-item, so it is rounded up to let the
+    // runtime pick a large one
+    constexpr std::size_t m = 256;
+    const std::size_t gws = ((n_wi + m - 1) / m) * m;
+
     return exec_q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
-
-        using SampleKernel =
-            rng_ns::SampleFunctor<EngineTraitsT, SamplerT, L, Cyclic>;
-        cgh.parallel_for<SampleKernel>(
-            sycl::range<1>(n_wi),
-            SampleKernel(state, sampler, res, nelems, n_wi));
+        cgh.parallel_for<SampleKernel>(sycl::range<1>(gws), kernel);
     });
 }
 

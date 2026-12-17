@@ -855,6 +855,20 @@ class TestMaxMin:
         with pytest.raises(NotImplementedError):
             getattr(dpnp, func)(ia, initial=6)
 
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    def test_subnormal(self, func, axis, dtype):
+        sub = numpy.finfo(dtype).smallest_subnormal
+        # a permutation of -5000..4999, so the extremes are not at the ends
+        n = 10**4
+        a = ((numpy.arange(n) * 7919 + 1) % n - n // 2).astype(dtype) * sub
+        a = a.reshape(100, 100)
+        ia = dpnp.array(a)
+
+        result = getattr(dpnp, func)(ia, axis=axis)
+        expected = getattr(numpy, func)(a, axis=axis)
+        assert_array_equal(result, expected)
+
 
 class TestMinMax:
     @pytest.mark.parametrize("axis", [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)])
