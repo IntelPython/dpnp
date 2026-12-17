@@ -31,7 +31,7 @@ requirements:
     - {{ stdlib('c') }}
     - {{ compiler('dpcpp') }} >={{ required_compiler_version }},<{{ max_compiler_and_mkl_version }}
     - ninja >=1.11.1
-    - cmake >=3.31.6
+    - cmake >=3.27
   host:
     - python
     - pip >=25.0

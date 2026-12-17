@@ -3,4 +3,5 @@ cython-cmake==0.3.0
 ninja==1.13.2
 numpy==2.5.5
 scikit-build-core==1.1.2
+setuptools==84.2.1
 setuptools-scm==10.3.4

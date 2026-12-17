@@ -264,7 +264,6 @@ generated-members = ["numpy.*", "finfo.*", "iinfo.*"]
 [tool.scikit-build]
 # persistent, for incremental rebuilds
 build-dir = "build/{wheel_tag}"
-cmake.version = ">=3.31.6"
 minimum-version = "build-system.requires"
 ninja.version = ">=1.11.1"
 # the package files the wheel had with setup.py: no build scripts, no Cython

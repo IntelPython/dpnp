@@ -36,6 +36,10 @@ project(
     DESCRIPTION "NumPy-like API accelerated by SYCL."
 )
 
+# The depfiles of icpx -fsycl links list temporary objects that icpx deletes,
+# so Ninja would relink every SYCL module on each build
+set(CMAKE_LINK_DEPENDS_USE_LINKER OFF)
+
 option(DPNP_GENERATE_COVERAGE "Enable build DPNP with coverage instrumentation" OFF)
 option(
     DPNP_TENSOR_GENERATE_COVERAGE_FOR_PYBIND11_EXTENSIONS

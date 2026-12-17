@@ -28,12 +28,6 @@ updates:
       default-days: 7
     rebase-strategy: "disabled"
     labels: ["autoupdate"]
-    ignore:
-      # TODO: drop when dpctl, which os_llvm_sycl_build.txt builds from source, moves to scikit-build-core (https://github.com/IntelPython/dpctl/pull/2345); 1.0 dropped the classic backend
-      - dependency-name: "scikit-build"
-        versions: [">=1.0"]
-      # Pinned to match dpctl's [build-system].requires (os_llvm_sycl_build.txt builds dpctl from source)
-      - dependency-name: "versioneer"
     groups:
       # os_llvm_sycl_build.txt, coverity.txt: a bump that breaks a build blocks no other pin
       # (an update joins the first group it matches, so keep this before "pip")
@@ -46,13 +40,10 @@ updates:
           - "ninja"
           - "numpy"
           - "pytest"
-          - "scikit-build"
           - "scikit-build-core"
           - "scipy"
           - "setuptools"
           - "setuptools-scm"
-          - "versioneer"
-          - "wheel"
       pip:
         patterns: ["*"]
 
