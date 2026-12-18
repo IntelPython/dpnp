@@ -206,6 +206,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quick_start_guide.html">Quick Start Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../building_from_source.html">Building dpnp from Source</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2 has-children"><a class="reference internal" href="ndarray.html">The N-dimensional array (<code class="xref py py-class docutils literal notranslate"><span class="pre">ndarray</span></code>)</a><input aria-label="Toggle navigation of The N-dimensional array (ndarray)" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="generated/dpnp.ndarray.html">dpnp.ndarray</a></li>
@@ -882,9 +883,29 @@
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.sycl_device.html">dpnp.random.Generator.sycl_device</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.sycl_queue.html">dpnp.random.Generator.sycl_queue</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.random.html">dpnp.random.Generator.random</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.beta.html">dpnp.random.Generator.beta</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.chisquare.html">dpnp.random.Generator.chisquare</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.exponential.html">dpnp.random.Generator.exponential</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.f.html">dpnp.random.Generator.f</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.gamma.html">dpnp.random.Generator.gamma</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.gumbel.html">dpnp.random.Generator.gumbel</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.laplace.html">dpnp.random.Generator.laplace</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.logistic.html">dpnp.random.Generator.logistic</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.lognormal.html">dpnp.random.Generator.lognormal</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.normal.html">dpnp.random.Generator.normal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.pareto.html">dpnp.random.Generator.pareto</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.power.html">dpnp.random.Generator.power</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.rayleigh.html">dpnp.random.Generator.rayleigh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.standard_cauchy.html">dpnp.random.Generator.standard_cauchy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.standard_exponential.html">dpnp.random.Generator.standard_exponential</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.standard_gamma.html">dpnp.random.Generator.standard_gamma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.standard_normal.html">dpnp.random.Generator.standard_normal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.standard_t.html">dpnp.random.Generator.standard_t</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.triangular.html">dpnp.random.Generator.triangular</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.uniform.html">dpnp.random.Generator.uniform</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.vonmises.html">dpnp.random.Generator.vonmises</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.wald.html">dpnp.random.Generator.wald</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.Generator.weibull.html">dpnp.random.Generator.weibull</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.BitGenerator.html">dpnp.random.BitGenerator</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.BitGenerator.lock.html">dpnp.random.BitGenerator.lock</a></li>
 <li class="toctree-l4"><a class="reference internal" href="generated/dpnp.random.BitGenerator.random_raw.html">dpnp.random.BitGenerator.random_raw</a></li>
@@ -1120,8 +1141,12 @@ module-level functions still use the host-side oneMKL RNG.</p>
 <h2>Differences from NumPy<a class="headerlink" href="#differences-from-numpy" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>The streams differ from NumPy's. For a given seed, output size and data
-type, the raw bits and the uniform floats are the same on every device,
-while the normal samples agree to a few ULP.</p></li>
+type, the raw bits and the uniform floats are the same on every device.
+The other distributions use transcendental functions, which may round
+differently on another device: their samples agree to a few ULP where
+the formula is well conditioned and more loosely where it isn't, and
+where a rejection sampler takes another candidate on one device, some
+of the later samples differ too.</p></li>
 <li><p>The values depend on the output size: a draw is not a prefix of a
 larger one, and two draws of <code class="docutils literal notranslate"><span class="pre">n</span></code> values differ from one draw of
 <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">n</span></code>. Code splitting its draws into chunks gets other values.</p></li>
@@ -1135,7 +1160,8 @@ default, the samples take the USM type of the array parameters, or
 <li><p>Parameters on the host (Python scalars, lists and NumPy arrays) are
 checked as in NumPy. Parameters in <a class="reference internal" href="generated/dpnp.ndarray.html#dpnp.ndarray" title="dpnp.ndarray"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpnp.ndarray</span></code></a> are
 not, since that would wait for the device.
-Invalid ones give undefined values, such as NaN.</p></li>
+Invalid ones give undefined values, such as NaN, but the kernels handle
+them safely: they never loop without end or access memory out of bounds.</p></li>
 <li><p>Parameters given as lists or NumPy arrays are copied to the device first,
 which waits for the work already submitted to the queue. Scalars and
 <a class="reference internal" href="generated/dpnp.ndarray.html#dpnp.ndarray" title="dpnp.ndarray"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpnp.ndarray</span></code></a> parameters don't wait.</p></li>
@@ -1195,14 +1221,74 @@ bit generators have no <code class="docutils literal notranslate"><span class="p
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.normal.html#dpnp.random.Generator.normal" title="dpnp.random.Generator.normal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.normal</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.beta.html#dpnp.random.Generator.beta" title="dpnp.random.Generator.beta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.beta</span></code></a></p></td>
+<td><p>Draw samples from a beta distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.chisquare.html#dpnp.random.Generator.chisquare" title="dpnp.random.Generator.chisquare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.chisquare</span></code></a></p></td>
+<td><p>Draw samples from a chi-square distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.exponential.html#dpnp.random.Generator.exponential" title="dpnp.random.Generator.exponential"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.exponential</span></code></a></p></td>
+<td><p>Draw samples from an exponential distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.f.html#dpnp.random.Generator.f" title="dpnp.random.Generator.f"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.f</span></code></a></p></td>
+<td><p>Draw samples from an F distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.gamma.html#dpnp.random.Generator.gamma" title="dpnp.random.Generator.gamma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.gamma</span></code></a></p></td>
+<td><p>Draw samples from a gamma distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.gumbel.html#dpnp.random.Generator.gumbel" title="dpnp.random.Generator.gumbel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.gumbel</span></code></a></p></td>
+<td><p>Draw samples from a Gumbel distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.laplace.html#dpnp.random.Generator.laplace" title="dpnp.random.Generator.laplace"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.laplace</span></code></a></p></td>
+<td><p>Draw samples from the Laplace or double exponential distribution with specified location (or mean) and scale (decay).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.logistic.html#dpnp.random.Generator.logistic" title="dpnp.random.Generator.logistic"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.logistic</span></code></a></p></td>
+<td><p>Draw samples from a logistic distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.lognormal.html#dpnp.random.Generator.lognormal" title="dpnp.random.Generator.lognormal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.lognormal</span></code></a></p></td>
+<td><p>Draw samples from a log-normal distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.normal.html#dpnp.random.Generator.normal" title="dpnp.random.Generator.normal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.normal</span></code></a></p></td>
 <td><p>Draw samples from a normal (Gaussian) distribution.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_normal.html#dpnp.random.Generator.standard_normal" title="dpnp.random.Generator.standard_normal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_normal</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.pareto.html#dpnp.random.Generator.pareto" title="dpnp.random.Generator.pareto"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.pareto</span></code></a></p></td>
+<td><p>Draw samples from a Pareto II (AKA Lomax) distribution with the specified shape.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.power.html#dpnp.random.Generator.power" title="dpnp.random.Generator.power"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.power</span></code></a></p></td>
+<td><p>Draw samples in [0, 1] from a power distribution with positive exponent <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">-</span> <span class="pre">1</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.rayleigh.html#dpnp.random.Generator.rayleigh" title="dpnp.random.Generator.rayleigh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.rayleigh</span></code></a></p></td>
+<td><p>Draw samples from a Rayleigh distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_cauchy.html#dpnp.random.Generator.standard_cauchy" title="dpnp.random.Generator.standard_cauchy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_cauchy</span></code></a></p></td>
+<td><p>Draw samples from a standard Cauchy distribution with mode = 0.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_exponential.html#dpnp.random.Generator.standard_exponential" title="dpnp.random.Generator.standard_exponential"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_exponential</span></code></a></p></td>
+<td><p>Draw samples from the standard exponential distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_gamma.html#dpnp.random.Generator.standard_gamma" title="dpnp.random.Generator.standard_gamma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_gamma</span></code></a></p></td>
+<td><p>Draw samples from a standard gamma distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_normal.html#dpnp.random.Generator.standard_normal" title="dpnp.random.Generator.standard_normal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_normal</span></code></a></p></td>
 <td><p>Draw samples from a standard normal distribution.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.uniform.html#dpnp.random.Generator.uniform" title="dpnp.random.Generator.uniform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.uniform</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.standard_t.html#dpnp.random.Generator.standard_t" title="dpnp.random.Generator.standard_t"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.standard_t</span></code></a></p></td>
+<td><p>Draw samples from a standard Student's t distribution with <cite>df</cite> degrees of freedom.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.triangular.html#dpnp.random.Generator.triangular" title="dpnp.random.Generator.triangular"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.triangular</span></code></a></p></td>
+<td><p>Draw samples from the triangular distribution over the interval [left, right].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.uniform.html#dpnp.random.Generator.uniform" title="dpnp.random.Generator.uniform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.uniform</span></code></a></p></td>
 <td><p>Draw samples from a uniform distribution over [low, high).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.vonmises.html#dpnp.random.Generator.vonmises" title="dpnp.random.Generator.vonmises"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.vonmises</span></code></a></p></td>
+<td><p>Draw samples from a von Mises distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.wald.html#dpnp.random.Generator.wald" title="dpnp.random.Generator.wald"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.wald</span></code></a></p></td>
+<td><p>Draw samples from a Wald, or inverse Gaussian, distribution.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/dpnp.random.Generator.weibull.html#dpnp.random.Generator.weibull" title="dpnp.random.Generator.weibull"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Generator.weibull</span></code></a></p></td>
+<td><p>Draw samples from a Weibull distribution.</p></td>
 </tr>
 </tbody>
 </table>
