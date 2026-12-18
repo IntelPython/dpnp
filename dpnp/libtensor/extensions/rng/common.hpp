@@ -143,7 +143,8 @@ sycl::event submit_sample(sycl::queue &exec_q,
     const SampleKernel kernel(state, sampler, res, nelems, n_wi);
 
     // see SamplerBase
-    if constexpr (L == rng_ns::Layout::strided && SamplerT::scalar_on_cpu) {
+    if constexpr (L == rng_ns::Layout::strided &&
+                  EngineTraitsT::scalar_on_cpu && SamplerT::scalar_on_cpu) {
         if (exec_q.get_device().is_cpu()) {
             using ScalarKernel = rng_ns::NdRangeKernel<SampleKernel>;
             return exec_q.submit([&](sycl::handler &cgh) {
