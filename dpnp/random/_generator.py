@@ -3055,8 +3055,7 @@ class Generator:
         if on_host:
             _check_constraint(pvals, "pvals", _CONS_BOUNDED_0_1, False)
             if numpy.any(pvals[..., :-1].sum(axis=-1) > 1.0 + 1e-12):
-                if pvals.ndim > 1:
-                    raise ValueError("sum(pvals[...,:-1]) > 1.0")
+                sl = "[:-1]" if pvals.ndim == 1 else "[...,:-1]"
                 if (
                     pvals_dtype is not None
                     and pvals_dtype.kind == "f"
@@ -3064,13 +3063,13 @@ class Generator:
                     and float(pvals.sum()) < 1.0001
                 ):
                     raise ValueError(
-                        "sum(pvals[:-1].astype(np.float64)) > 1.0. The pvals "
+                        f"sum(pvals{sl}.astype(np.float64)) > 1.0. The pvals "
                         "array is cast to 64-bit floating point prior to "
                         "checking the sum. Precision changes when casting may "
                         "cause problems even if the sum of the original pvals "
                         "is valid."
                     )
-                raise ValueError("sum(pvals[:-1]) > 1.0")
+                raise ValueError(f"sum(pvals{sl}) > 1.0")
 
         n = _as_int64(n)
         _check_constraint(
