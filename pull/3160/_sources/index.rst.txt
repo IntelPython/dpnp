@@ -45,6 +45,20 @@ and numerical data types and provides implementations of selected
 
             To the quick start guide
 
+    .. grid-item-card:: Building from source
+
+        Build a Conda package, install an editable build, or enable custom SYCL targets.
+
+        +++
+
+        .. button-ref:: building_from_source
+            :ref-type: doc
+            :expand:
+            :color: secondary
+            :click-parent:
+
+            To the source-build guide
+
     .. grid-item-card:: API Reference
 
         Detailed documentation of all supported NumPy functions and classes
@@ -97,6 +111,7 @@ and numerical data types and provides implementations of selected
 
    overview
    quick_start_guide
+   building_from_source
    reference/index
    tensor
 
