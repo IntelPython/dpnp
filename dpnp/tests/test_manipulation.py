@@ -165,12 +165,10 @@ class TestAppend:
         result = dpnp.append(ia, ib)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize(
-        "dtype1, dtype2", [(dt, dt) for dt in get_all_dtypes(no_none=True)]
-    )
-    def test_axis(self, dtype1, dtype2):
-        a = numpy.ones((2, 3), dtype=dtype1)
-        b = numpy.zeros((2, 4), dtype=dtype1)
+    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    def test_axis(self, dtype):
+        a = numpy.ones((2, 3), dtype=dtype)
+        b = numpy.zeros((2, 4), dtype=dtype)
         ia = dpnp.asarray(a)
         ib = dpnp.asarray(b)
 
