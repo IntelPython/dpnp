@@ -549,7 +549,10 @@ T noncentral_chisquare(BitGenT &bg,
         const T n = normal(bg) + sycl::sqrt(nonc);
         return Chi2 + n * n;
     }
-    if (nonc >= T(0x1p64)) {
+    // twice NumPy's largest Poisson lam, whose draws stay 10 standard
+    // deviations below INT64_MAX, where poisson_ptrs() rejects
+    constexpr T nonc_max = T(0x1p64) - T(20) * T(3037000499.97605077);
+    if (nonc >= nonc_max) {
         // past the int64 Poisson draws of the mixture, which NumPy
         // overflows; one degree of freedom moves the mean by under 1 out of
         // nonc, far below the standard deviation of about 2 * sqrt(nonc)

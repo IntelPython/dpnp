@@ -644,6 +644,15 @@ class TestFloatMethods:
         res = rng.noncentral_chisquare(numpy.nan, nonc, size=100, dtype=dtype)
         assert dpnp.isnan(res).all()
 
+    @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
+    @pytest.mark.parametrize("df", [0.5, 1.0])
+    def test_noncentral_nonc_below_cutoff(self, df):
+        # the int64 Poisson draws of the mixture cut off half of the spread
+        nonc = numpy.nextafter(2.0**64, 0)
+        res = default_rng(0).noncentral_chisquare(df, nonc, size=10**4)
+        std = dpnp.asnumpy(res).std()
+        assert abs(std / (2 * numpy.sqrt(nonc)) - 1) < 0.05
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
