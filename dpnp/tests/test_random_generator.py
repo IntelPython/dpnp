@@ -2282,6 +2282,16 @@ class TestChecks:
                     ),
                 ),
             ),
+            (
+                "multinomial",
+                (
+                    5,
+                    numpy.array(
+                        [[0.5, numpy.nextafter(numpy.float32(0.5), 1), 0.0]],
+                        dtype=numpy.float32,
+                    ),
+                ),
+            ),
             ("binomial", (5, None)),
             ("triangular", (0.0, None, 2.0)),
             ("exponential", ("x",)),
