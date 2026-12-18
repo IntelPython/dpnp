@@ -1424,6 +1424,18 @@ class TestIntegers:
         rng = default_rng(0)
         assert_raises(TypeError, rng.integers, 0, 5, dtype=numpy.float32)
 
+    @pytest.mark.parametrize("usm", [False, True])
+    def test_complex_device_bounds(self, usm):
+        # a complex host bound raises in int(), so a device one does too
+        rng = default_rng(0)
+        bound = dpnp.asarray([1 + 2j], dtype=dpnp.complex64)
+        if usm:
+            bound = dpnp.get_usm_ndarray(bound)
+        for args in [(bound, 5), (0, bound)]:
+            assert_raises_regex(
+                TypeError, "Cannot cast array data", rng.integers, *args
+            )
+
     @pytest.mark.parametrize(
         "low, high, size, kwargs",
         [
