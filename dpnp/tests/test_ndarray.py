@@ -744,7 +744,8 @@ def test_flatten(arr, arr_dtype):
 
 @pytest.mark.parametrize(
     "shape, order",
-    zip_params([(), 0, (0,), (2), (5, 2), (5, 0, 2), (5, 3, 2)], ["C", "F"]),
+    zip_params([(), 0, (0,), (2), (5, 2), (5, 0, 2), (5, 3, 2)], ["C", "F"])
+    + [((5, 2), "F"), ((5, 3, 2), "F")],
 )
 def test_flags(shape, order):
     usm_array = dpt.usm_ndarray(shape, order=order)
