@@ -586,3 +586,22 @@ def zip_params(*lists):
     lists = [list(lst) for lst in lists]
     n = max(len(lst) for lst in lists)
     return [tuple(lst[i % len(lst)] for lst in lists) for i in range(n)]
+
+
+def zip_pairs(firsts, seconds, required):
+    """
+    Pair two parametrize lists with :func:`zip_params` and add the pairs
+    of ``required`` that the zip misses.
+
+    ``required`` maps a value of ``firsts`` to the values of ``seconds`` it
+    must also be paired with. These were found by running the full product
+    under coverage (Python lines and the C++ counters of the extensions) and
+    keeping the pairs that reached a kernel or branch no zipped pair and no
+    other test reached, so they differ between tests. When a kernel gains or
+    loses a type pair, update the table of its test to match.
+    """
+    pairs = zip_params(firsts, seconds)
+    pairs += [
+        (a, b) for a, bs in required.items() for b in bs if (a, b) not in pairs
+    ]
+    return pairs
