@@ -565,12 +565,15 @@ def test_top_k_long_rows(mode, dtype):
 # several work-groups when there are few rows
 @pytest.mark.parametrize(
     "mode, data, n, dtype",
-    zip_params(
-        ["largest", "smallest"],
-        ["full_range", "ties"],
-        [8, 9, 16, 17, 32, 33, 64, 65, 128, 513, 2049, 65535, 65536, 65537],
-        _all_real_dtypes,
-    )
+    [
+        (mode, data, n, dtype)
+        for mode in ["largest", "smallest"]
+        for data in ["full_range", "ties"]
+        for n, dtype in zip_params(
+            [8, 9, 16, 17, 32, 33, 64, 65, 128, 513, 2049, 65535, 65536, 65537],
+            _all_real_dtypes,
+        )
+    ]
     + [
         ("largest", "ties", 65537, "u4"),
         ("largest", "ties", 65536, "u8"),
