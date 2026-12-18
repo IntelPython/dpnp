@@ -702,9 +702,11 @@ class RandomState:
             raise TypeError("an integer is required")
         # as NumPy, which takes n as a C integer before it looks at pvals
         n = _as_int64(int(n))
-        if not dpnp.is_supported_array_type(pvals):
-            pvals = numpy.asarray(pvals, dtype=numpy.float64)
-        ndim = pvals.ndim
+        # Generator.multinomial picks NumPy's message from the type of pvals
+        pvals_arr = pvals
+        if not dpnp.is_supported_array_type(pvals_arr):
+            pvals_arr = numpy.asarray(pvals_arr, dtype=numpy.float64)
+        ndim = pvals_arr.ndim
         if ndim == 0:
             raise TypeError("pvals must be a 1-d sequence")
         if ndim > 1:
@@ -714,7 +716,7 @@ class RandomState:
             )
         if n < 0:
             raise ValueError("n < 0")
-        if len(pvals) == 0:
+        if len(pvals_arr) == 0:
             size = _normalize_size(size)
             shape = (() if size is None else size) + (0,)
             return dpnp.empty(
