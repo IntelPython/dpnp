@@ -34,7 +34,7 @@ from numpy.testing import assert_array_equal
 import dpnp.libtensor._tensor_impl as ti
 import dpnp.tensor as dpt
 from dpnp.tensor._copy_utils import _take_multi_index
-from dpnp.tests.helper import zip_params
+from dpnp.tests.helper import zip_pairs, zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -619,17 +619,6 @@ def test_mixed_index_setitem():
     assert x[0, 0, 3] == canary
 
 
-def _ind_data_pairs(required):
-    pairs = zip_params(_all_int_dtypes, _all_dtypes)
-    pairs += [
-        (ind_dt, data_dt)
-        for ind_dt, data_dts in required.items()
-        for data_dt in data_dts
-        if (ind_dt, data_dt) not in pairs
-    ]
-    return pairs
-
-
 _TAKE_BASIC_REQUIRED = {
     "i1": ["D", "F", "d", "e", "f", "i1", "i2", "i8", "u1", "u2", "u4", "u8"],
     "i2": ["i1", "i2", "u1", "u2", "u4", "u8"],
@@ -642,7 +631,8 @@ _TAKE_BASIC_REQUIRED = {
 
 
 @pytest.mark.parametrize(
-    "ind_dt, data_dt", _ind_data_pairs(_TAKE_BASIC_REQUIRED)
+    "ind_dt, data_dt",
+    zip_pairs(_all_int_dtypes, _all_dtypes, _TAKE_BASIC_REQUIRED),
 )
 def test_take_basic(data_dt, ind_dt):
     q = get_queue_or_skip()
@@ -667,7 +657,8 @@ _PUT_BASIC_REQUIRED = {
 
 
 @pytest.mark.parametrize(
-    "ind_dt, data_dt", _ind_data_pairs(_PUT_BASIC_REQUIRED)
+    "ind_dt, data_dt",
+    zip_pairs(_all_int_dtypes, _all_dtypes, _PUT_BASIC_REQUIRED),
 )
 def test_put_basic(data_dt, ind_dt):
     q = get_queue_or_skip()

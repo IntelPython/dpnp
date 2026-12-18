@@ -29,7 +29,7 @@
 import pytest
 
 import dpnp.tensor as dpt
-from dpnp.tests.helper import zip_params
+from dpnp.tests.helper import zip_pairs, zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -87,17 +87,6 @@ def test_sum_arg_dtype_default_output_dtype_matrix(arg_dtype):
     assert dpt.all(r == 100)
 
 
-def _out_arg_pairs(required):
-    pairs = zip_params(_all_dtypes[1:], _all_dtypes)
-    pairs += [
-        (out_dtype, arg_dtype)
-        for out_dtype, arg_dtypes in required.items()
-        for arg_dtype in arg_dtypes
-        if (out_dtype, arg_dtype) not in pairs
-    ]
-    return pairs
-
-
 _SUM_REQUIRED = {
     "c16": ["f2"],
     "c8": ["f2"],
@@ -114,7 +103,10 @@ _SUM_REQUIRED = {
 }
 
 
-@pytest.mark.parametrize("out_dtype, arg_dtype", _out_arg_pairs(_SUM_REQUIRED))
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype",
+    zip_pairs(_all_dtypes[1:], _all_dtypes, _SUM_REQUIRED),
+)
 def test_sum_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
@@ -355,7 +347,10 @@ _PROD_REQUIRED = {
 }
 
 
-@pytest.mark.parametrize("out_dtype, arg_dtype", _out_arg_pairs(_PROD_REQUIRED))
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype",
+    zip_pairs(_all_dtypes[1:], _all_dtypes, _PROD_REQUIRED),
+)
 def test_prod_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)
