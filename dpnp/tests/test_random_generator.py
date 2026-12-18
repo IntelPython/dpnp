@@ -605,8 +605,12 @@ class TestPCG64DXSM:
         ref = _subclass(numpy.random.PCG64DXSM)(9)
         assert bg.state == ref.state
         assert bg.jumped(2).state == ref.jumped(2).state
-        bg.state = bg.state
+        ref.advance(5)
+        bg.state = ref.state
         assert bg.state == ref.state
+        res = Generator(bg).random(3, dtype=dpnp.float32)
+        exp = numpy.random.Generator(ref).random(3, dtype=numpy.float32)
+        assert_array_equal(res, exp)
         for state in (1, PCG64DXSM(9).state):
             _assert_same_error(
                 lambda: setattr(ref, "state", state),
