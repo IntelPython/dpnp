@@ -205,10 +205,10 @@ class TestConvolve:
         _random_cases(
             _RANDOM_DTYPES,
             [
-                ("auto", _RANDOM_DTYPES[4], "full", 100, 10000),
-                ("auto", _RANDOM_DTYPES[4], "full", 10000, 10000),
-                ("auto", _RANDOM_DTYPES[1], "full", 10000, 10000),
-                ("fft", _RANDOM_DTYPES[0], "same", 100, 10000),
+                ("auto", get_float_dtypes()[-1], "full", 100, 10000),
+                ("auto", get_float_dtypes()[-1], "full", 10000, 10000),
+                ("auto", dpnp.int32, "full", 10000, 10000),
+                ("fft", dpnp.bool, "same", 100, 10000),
             ],
         ),
     )
@@ -1006,12 +1006,11 @@ class TestMinMax:
             [False, True],
             [None, 0, 1, -1, 2, -2, (1, 2), (0, -2)],
         )
-        # DT is bool, int32, int64, float16, ...
         + [
-            (DT[0], True, 0),
-            (DT[3], False, 0),
-            (DT[1], False, 0),
-            (DT[2], False, 0),
+            (dpnp.bool, True, 0),
+            (get_float_dtypes(no_float16=False)[0], False, 0),
+            (dpnp.int32, False, 0),
+            (dpnp.int64, False, 0),
         ],
     )
     def test_basic(self, axis, keepdims, dtype):
