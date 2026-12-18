@@ -2335,6 +2335,23 @@ class TestMultivariate:
         res = default_rng(0).dirichlet(alpha, size=3, dtype=dtype)
         assert_allclose(res, numpy.full((3, 4), 0.25, dtype=dtype), rtol=1e-6)
 
+    @pytest.mark.parametrize("usm_type", ["device", "host"])
+    def test_dirichlet_alpha_above_float32(self, usm_type):
+        # alpha above the float32 range was inf in the kernel, giving NaN rows
+        f32 = numpy.float32
+        rng = default_rng(0)
+        res = rng.dirichlet([1e39, 1e39], size=3, dtype=f32, usm_type=usm_type)
+        assert res.usm_type == usm_type
+        assert_array_equal(res, numpy.full((3, 2), 0.5, dtype=f32))
+
+        # the other components are their gamma variates over sum(alpha)
+        n = 10**4
+        res = rng.dirichlet([1e38, 7e38, 100.0, 0.0], size=n, dtype=f32)
+        assert_array_equal(res[:, :2], numpy.tile(f32([0.125, 0.875]), (n, 1)))
+        assert (res[:, 3] == 0).all()
+        g = dpnp.asnumpy(res[:, 2]).astype(numpy.float64) * 8e38
+        assert abs(g.mean() - 100.0) < 5 * numpy.sqrt(100.0 / n)
+
     def test_dirichlet_float32_one_nonzero_alpha(self):
         # a zero gamma variate gave a NaN row, here once in 2**24
         alpha = [1e-8, 0.0]
