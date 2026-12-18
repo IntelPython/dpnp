@@ -3325,7 +3325,11 @@ class TestLstsq:
 
     @pytest.mark.parametrize(
         "b_dtype, a_dtype",
-        zip_params(get_all_dtypes(), get_all_dtypes(no_none=True)),
+        # rotated, so that the dtypes differ
+        zip_params(
+            get_all_dtypes()[1:] + get_all_dtypes()[:1],
+            get_all_dtypes(no_none=True),
+        ),
     )
     def test_lstsq_diff_type(self, a_dtype, b_dtype):
         a_np = generate_random_numpy_array((2, 2), a_dtype)
