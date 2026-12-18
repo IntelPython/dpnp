@@ -142,8 +142,11 @@ def _reseed_in_place(bit_generator, seeded):
     """
 
     # pylint: disable=protected-access
-    bit_generator.state = seeded.state
-    bit_generator._seed_seq = seeded.seed_seq
+    # a concurrent reseed could otherwise leave the state of one seed with
+    # the seed sequence of the other
+    with bit_generator.lock:
+        bit_generator.state = seeded.state
+        bit_generator._seed_seq = seeded.seed_seq
 
 
 class RandomState:
