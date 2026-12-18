@@ -231,6 +231,7 @@ sycl::event submit_multinomial(sycl::queue &exec_q,
                                const rng_ns::EngineState &state,
                                const rng_ns::Param<std::int64_t> &n,
                                const char *pvals,
+                               const char *qvals,
                                const std::size_t p_rows,
                                const std::size_t d,
                                char *out,
@@ -244,7 +245,8 @@ sycl::event submit_multinomial(sycl::queue &exec_q,
         using Kernel = rng_ns::MultinomialFunctor<EngineTraitsT, T>;
         cgh.parallel_for<Kernel>(
             rng_ns::launch_range(n_wi),
-            Kernel(state, n, reinterpret_cast<const T *>(pvals), p_rows, d,
+            Kernel(state, n, reinterpret_cast<const T *>(pvals),
+                   reinterpret_cast<const T *>(qvals), p_rows, d,
                    reinterpret_cast<std::int64_t *>(out), rows, n_wi));
     });
 }
@@ -255,6 +257,7 @@ sycl::event dispatch_multinomial(const int engine,
                                  const rng_ns::EngineState &state,
                                  const rng_ns::Param<std::int64_t> &n,
                                  const char *pvals,
+                                 const char *qvals,
                                  const std::size_t p_rows,
                                  const std::size_t d,
                                  char *out,
@@ -265,20 +268,22 @@ sycl::event dispatch_multinomial(const int engine,
     switch (static_cast<rng_ns::engine_id>(engine)) {
     case rng_ns::engine_id::philox4x32x10:
         return submit_multinomial<rng_ns::Philox4x32x10, T>(
-            exec_q, state, n, pvals, p_rows, d, out, rows, depends);
+            exec_q, state, n, pvals, qvals, p_rows, d, out, rows, depends);
     case rng_ns::engine_id::pcg64dxsm:
         return submit_multinomial<rng_ns::PCG64DXSM, T>(
-            exec_q, state, n, pvals, p_rows, d, out, rows, depends);
+            exec_q, state, n, pvals, qvals, p_rows, d, out, rows, depends);
     default:
         return submit_multinomial<rng_ns::MRG32k3a, T>(
-            exec_q, state, n, pvals, p_rows, d, out, rows, depends);
+            exec_q, state, n, pvals, qvals, p_rows, d, out, rows, depends);
     }
 }
 
 // params: n, a Python int or an int64 array whose size divides the number
 // of rows, and pvals, a C-contiguous array of p_rows rows of the d
 // probabilities of the result's rows, in double or in float as
-// `double_precision` says, where p_rows divides the number of rows
+// `double_precision` says, where p_rows divides the number of rows, and
+// optionally qvals, of the shape and type of pvals, when pvals holds the
+// conditional probabilities and qvals their complements
 std::pair<sycl::event, sycl::event>
     py_multinomial(sycl::queue &exec_q,
                    const int engine,
@@ -296,8 +301,8 @@ std::pair<sycl::event, sycl::event>
         throw py::value_error("The result must be two-dimensional.");
     }
     const py::tuple params_tuple(params);
-    if (params_tuple.size() != 2) {
-        throw py::value_error("Expected 2 parameters.");
+    if (params_tuple.size() != 2 && params_tuple.size() != 3) {
+        throw py::value_error("Expected 2 or 3 parameters.");
     }
     const std::size_t rows = result.get_shape(0);
     const std::size_t d = result.get_shape(1);
@@ -334,6 +339,17 @@ std::pair<sycl::event, sycl::event>
         throw py::value_error(
             "Parameter pvals must have rows of the result's length.");
     }
+    std::optional<dpnp::tensor::usm_ndarray> qvals;
+    if (params_tuple.size() == 3) {
+        qvals = py::cast<dpnp::tensor::usm_ndarray>(params_tuple[2]);
+        check_input(exec_q, *qvals, result, "Parameter qvals");
+        if (type_id_of(*qvals) != p_type ||
+            qvals->get_size() != pvals.get_size()) {
+            throw py::value_error(
+                "Parameter qvals must have the size and type of pvals.");
+        }
+    }
+    const char *q_data = qvals ? qvals->get_data() : nullptr;
     const std::size_t p_rows = pvals.get_size() / d;
     if (p_rows == 0 ? rows != 0 : rows % p_rows != 0) {
         throw py::value_error(
@@ -348,16 +364,28 @@ std::pair<sycl::event, sycl::event>
     const sycl::event ev =
         double_precision
             ? dispatch_multinomial<double>(engine, exec_q, state, n,
-                                           pvals.get_data(), p_rows, d,
+                                           pvals.get_data(), q_data, p_rows, d,
                                            result.get_data(), rows, depends)
             : dispatch_multinomial<float>(engine, exec_q, state, n,
-                                          pvals.get_data(), p_rows, d,
+                                          pvals.get_data(), q_data, p_rows, d,
                                           result.get_data(), rows, depends);
     // only the arrays, as any other object takes a host task holding the GIL
-    const sycl::event args_ev =
-        n_arr ? dpnp::utils::keep_args_alive(exec_q, {result, pvals, *n_arr},
-                                             {ev})
-              : dpnp::utils::keep_args_alive(exec_q, {result, pvals}, {ev});
+    sycl::event args_ev;
+    if (n_arr && qvals) {
+        args_ev = dpnp::utils::keep_args_alive(
+            exec_q, {result, pvals, *n_arr, *qvals}, {ev});
+    }
+    else if (n_arr) {
+        args_ev =
+            dpnp::utils::keep_args_alive(exec_q, {result, pvals, *n_arr}, {ev});
+    }
+    else if (qvals) {
+        args_ev =
+            dpnp::utils::keep_args_alive(exec_q, {result, pvals, *qvals}, {ev});
+    }
+    else {
+        args_ev = dpnp::utils::keep_args_alive(exec_q, {result, pvals}, {ev});
+    }
     return std::make_pair(args_ev, ev);
 }
 } // namespace
