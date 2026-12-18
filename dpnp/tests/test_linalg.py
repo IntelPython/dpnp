@@ -300,10 +300,9 @@ class TestChoFactor:
         )
         assert_dtype_allclose(_tri(c, lower), expected)
 
-    @pytest.mark.parametrize(
-        "dtype, order, lower",
-        zip_params(get_float_complex_dtypes(), ["C", "F"], [True, False]),
-    )
+    @pytest.mark.parametrize("lower", [True, False])
+    @pytest.mark.parametrize("order", ["C", "F"])
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_overwrite_inplace(self, lower, order, dtype):
         a_np = _make_hpd_np((4, 4), dtype, order)
         a_dp = dpnp.array(a_np, order=order)
