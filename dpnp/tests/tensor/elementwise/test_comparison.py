@@ -63,25 +63,27 @@ def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
     sz = 127
-    ar1 = dpt.zeros(sz, dtype=op1_dtype)
+    # alternating zeros and ones give both equal and unequal operands
+    ar1_np = (np.arange(sz) % 2).astype(op1_dtype)
+    ar2_np = np.ones(sz, dtype=op2_dtype)
+    ar1 = dpt.asarray(ar1_np)
     ar2 = dpt.ones_like(ar1, dtype=op2_dtype)
 
     r = dpt_fn(ar1, ar2)
     assert isinstance(r, dpt.usm_ndarray)
-    expected = np_fn(np.zeros(1, dtype=op1_dtype), np.ones(1, dtype=op2_dtype))
+    expected = np_fn(ar1_np, ar2_np)
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
     assert r.shape == ar1.shape
-    assert (dpt.asnumpy(r) == expected.astype(r.dtype)).all()
+    assert (dpt.asnumpy(r) == expected).all()
     assert r.sycl_queue == ar1.sycl_queue
 
-    ar3 = dpt.zeros(sz, dtype=op1_dtype)
     ar4 = dpt.ones(2 * sz, dtype=op2_dtype)
 
-    r = dpt_fn(ar3[::-1], ar4[::2])
+    r = dpt_fn(ar1[::-1], ar4[::2])
     assert isinstance(r, dpt.usm_ndarray)
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
-    assert r.shape == ar3.shape
-    assert (dpt.asnumpy(r) == expected.astype(r.dtype)).all()
+    assert r.shape == ar1.shape
+    assert (dpt.asnumpy(r) == np_fn(ar1_np[::-1], ar2_np)).all()
 
 
 @pytest.mark.parametrize("name", _cmp_names)
