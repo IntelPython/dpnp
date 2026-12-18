@@ -205,6 +205,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../overview.html">Overview</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../quick_start_guide.html">Quick Start Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../building_from_source.html">Building dpnp from Source</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../reference/index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../reference/ndarray.html">The N-dimensional array (<code class="xref py py-class docutils literal notranslate"><span class="pre">ndarray</span></code>)</a><input aria-label="Toggle navigation of The N-dimensional array (ndarray)" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../reference/generated/dpnp.ndarray.html">dpnp.ndarray</a></li>
@@ -4269,6 +4270,9 @@
         <span class="n">size</span> <span class="o">=</span> <span class="n">_normalize_size</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
         <span class="n">shape</span> <span class="o">=</span> <span class="p">(()</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">size</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">k</span><span class="p">,)</span>
 
+        <span class="k">if</span> <span class="n">k</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">max</span> <span class="o">&lt;</span> <span class="n">alpha</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">inf</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dirichlet_huge_alpha</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">)</span>
+
         <span class="c1"># NumPy breaks a stick when all of alpha is below 0.1, where the</span>
         <span class="c1"># gamma variates underflow, but the stick rounds its later components</span>
         <span class="c1"># to 0 far more often than they are. In single precision a row is</span>
@@ -4294,6 +4298,41 @@
             <span class="k">return</span> <span class="n">res</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dirichlet_log_gamma</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_dirichlet_huge_alpha</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw Dirichlet samples of a host `alpha` above the range of `dtype`.</span>
+<span class="sd">        The gamma variate of an alpha above 2**64 is alpha to within float32</span>
+<span class="sd">        precision, so its component is alpha / sum(alpha) in every row, and</span>
+<span class="sd">        the other components are their gamma variates over sum(alpha).</span>
+
+<span class="sd">        """</span>
+
+        <span class="n">queue</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span>
+        <span class="n">big</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">&gt;</span> <span class="mf">2.0</span><span class="o">**</span><span class="mi">64</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">/</span> <span class="n">alpha</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+        <span class="c1"># sum(alpha) = m * 2**e, which would overflow as a float</span>
+        <span class="n">m1</span><span class="p">,</span> <span class="n">e1</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frexp</span><span class="p">(</span><span class="n">alpha</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="n">m2</span><span class="p">,</span> <span class="n">e2</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frexp</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+
+        <span class="n">res</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_gamma</span><span class="p">,</span>
+            <span class="p">(),</span>
+            <span class="n">shape</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="s2">"dirichlet"</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">big</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">alpha</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="n">res</span> <span class="o">/=</span> <span class="n">m1</span> <span class="o">*</span> <span class="n">m2</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">ldexp</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="o">-</span><span class="nb">int</span><span class="p">(</span><span class="n">e1</span> <span class="o">+</span> <span class="n">e2</span><span class="p">))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_on_device</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+            <span class="n">_on_device</span><span class="p">(</span><span class="n">big</span><span class="p">),</span> <span class="n">_on_device</span><span class="p">((</span><span class="n">a</span> <span class="o">/</span> <span class="n">a</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)),</span> <span class="n">res</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_dirichlet_log_gamma</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -4422,8 +4461,7 @@
             <span class="p">)</span>
             <span class="n">p_sum</span> <span class="o">=</span> <span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">sum_dtype</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">xp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">p_sum</span> <span class="o">&gt;</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">pvals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sum(pvals[...,:-1]) &gt; 1.0"</span><span class="p">)</span>
+                <span class="n">sl</span> <span class="o">=</span> <span class="s2">"[:-1]"</span> <span class="k">if</span> <span class="n">pvals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"[...,:-1]"</span>
                 <span class="k">if</span> <span class="p">(</span>
                     <span class="n">pvals_dtype</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                     <span class="ow">and</span> <span class="n">pvals_dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"f"</span>
@@ -4431,13 +4469,13 @@
                     <span class="ow">and</span> <span class="nb">float</span><span class="p">(</span><span class="n">pvals</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span> <span class="o">&lt;</span> <span class="mf">1.0001</span>
                 <span class="p">):</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                        <span class="s2">"sum(pvals[:-1].astype(np.float64)) &gt; 1.0. The pvals "</span>
+                        <span class="sa">f</span><span class="s2">"sum(pvals</span><span class="si">{</span><span class="n">sl</span><span class="si">}</span><span class="s2">.astype(np.float64)) &gt; 1.0. The pvals "</span>
                         <span class="s2">"array is cast to 64-bit floating point prior to "</span>
                         <span class="s2">"checking the sum. Precision changes when casting may "</span>
                         <span class="s2">"cause problems even if the sum of the original pvals "</span>
                         <span class="s2">"is valid."</span>
                     <span class="p">)</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sum(pvals[:-1]) &gt; 1.0"</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"sum(pvals</span><span class="si">{</span><span class="n">sl</span><span class="si">}</span><span class="s2">) &gt; 1.0"</span><span class="p">)</span>
 
         <span class="n">n</span> <span class="o">=</span> <span class="n">_as_int64</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
         <span class="n">_check_constraint</span><span class="p">(</span>
@@ -4912,7 +4950,7 @@
             <span class="k">if</span> <span class="n">pop_size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">no_samples</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msgs</span><span class="p">[</span><span class="s2">"a_empty"</span><span class="p">])</span>
 
-        <span class="n">p_host</span> <span class="o">=</span> <span class="n">p_check</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">p_host</span> <span class="o">=</span> <span class="n">p_check</span> <span class="o">=</span> <span class="n">log_p</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
                 <span class="n">p_dev</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
@@ -4948,14 +4986,24 @@
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msgs</span><span class="p">[</span><span class="s2">"p_neg"</span><span class="p">])</span>
                 <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">p_sum</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">atol</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msgs</span><span class="p">[</span><span class="s2">"p_sum"</span><span class="p">])</span>
-            <span class="n">ft</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dpnp</span><span class="o">.</span><span class="n">default_float_type</span><span class="p">(</span><span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">))</span>
-            <span class="c1"># float32 probabilities stay float32 for the CDF below</span>
-            <span class="n">p_dev</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                <span class="n">p_dev</span><span class="p">,</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="n">p_dev</span><span class="o">.</span><span class="n">dtype</span> <span class="k">if</span> <span class="n">p_dev</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">float32</span> <span class="k">else</span> <span class="n">ft</span><span class="p">,</span>
-                <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
-                <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">ft</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_float_type</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">p_host</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">replace</span><span class="p">:</span>
+                <span class="c1"># float32 probabilities stay float32 for the CDF below</span>
+                <span class="n">p_dev</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+                    <span class="n">p_dev</span><span class="p">,</span>
+                    <span class="n">dtype</span><span class="o">=</span><span class="n">p_dev</span><span class="o">.</span><span class="n">dtype</span> <span class="k">if</span> <span class="n">p_dev</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">float32</span> <span class="k">else</span> <span class="n">ft</span><span class="p">,</span>
+                    <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
+                    <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># the keys take log(p), as a p below the range of ft is 0</span>
+                <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+                    <span class="n">log_p</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+                        <span class="n">numpy</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p_host</span><span class="p">),</span>
+                        <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span>
+                        <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
+                        <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">,</span>
+                    <span class="p">)</span>
 
         <span class="n">shape</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_normalize_size</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">))</span>
@@ -4990,7 +5038,9 @@
                 <span class="n">pop_size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span>
             <span class="p">)</span>
             <span class="n">dpnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">keys</span><span class="p">)</span>
-            <span class="n">keys</span> <span class="o">-=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p_dev</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">ft</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">log_p</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">log_p</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p_dev</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">ft</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            <span class="n">keys</span> <span class="o">-=</span> <span class="n">log_p</span>
             <span class="n">idx</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">top_k</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"smallest"</span><span class="p">)</span><span class="o">.</span><span class="n">indices</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">idx</span> <span class="o">=</span> <span class="kc">None</span>
@@ -5172,6 +5222,8 @@
 
             <span class="k">def</span><span class="w"> </span><span class="nf">_to_bound</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exact</span><span class="p">,</span> <span class="n">shift</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+                    <span class="c1"># as a host bound, which int() rejects</span>
+                    <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
                     <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">wide</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
                     <span class="k">return</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">shift</span> <span class="k">if</span> <span class="n">shift</span> <span class="k">else</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
