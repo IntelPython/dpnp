@@ -3031,9 +3031,10 @@ class TestEinsum:
 
     @pytest.mark.parametrize(
         "order2, order1, order, optimize",
+        # order1 twice as long as order2 gives mixed layouts too
         zip_params(
             ["C", "F"],
-            ["C", "F"],
+            ["C", "C", "F", "F"],
             ["C", "F", "A", "K", None],
             [False, True, "greedy", "optimal"],
         ),
@@ -3059,9 +3060,10 @@ class TestEinsum:
         "order2, order1, optimize, subscripts, shapes",
         [
             (*t[:3], *t[3])
+            # order1 twice as long as order2 gives mixed layouts too
             for t in zip_params(
                 ["C", "F"],
-                ["C", "F"],
+                ["C", "C", "F", "F"],
                 [True, "greedy", "optimal"],
                 [
                     ("...ft,mf->...mt", [(2, 3, 5), (4, 3)]),
