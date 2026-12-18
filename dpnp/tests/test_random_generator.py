@@ -535,8 +535,8 @@ class TestPCG64DXSM:
         # the streams of jumped() never meet the work-item streams
         bg = PCG64DXSM(7)
         child = bg.jumped()
-        a = dpnp.asnumpy(Generator(bg).standard_normal(4000))
-        b = dpnp.asnumpy(Generator(child).standard_normal(4000))
+        a = dpnp.asnumpy(Generator(bg).integers(0, 2**62, 4000))
+        b = dpnp.asnumpy(Generator(child).integers(0, 2**62, 4000))
         assert numpy.intersect1d(a, b).size == 0
 
     def test_state_exchange(self):
