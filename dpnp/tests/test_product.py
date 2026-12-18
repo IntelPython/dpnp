@@ -1,4 +1,5 @@
 import dpctl
+import dpctl.utils as dpu
 import numpy
 import pytest
 from numpy.testing import (
@@ -9,6 +10,7 @@ from numpy.testing import (
 )
 
 import dpnp
+import dpnp.libtensor._blas_impl as bi
 from dpnp.dpnp_utils import map_dtype_to_device
 from dpnp.exceptions import AxisError, ExecutionPlacementError
 
@@ -16,6 +18,7 @@ from .helper import (
     assert_dtype_allclose,
     generate_random_numpy_array,
     get_all_dtypes,
+    get_float_complex_dtypes,
     get_float_dtypes,
     has_support_aspect64,
     numpy_version,
@@ -1431,6 +1434,144 @@ class TestMatmul:
         result = ia[1] @ ib[1]
         expected = a[1] @ b[1]
         assert_dtype_allclose(result, expected)
+
+    def test_mat_vec_2_24_rows(self):
+        # oneMKL's row-major gemv threw on a GPU for A of 2**24 rows and few
+        # columns
+        ia = dpnp.ones((2**24, 2), dtype=dpnp.float32)
+        ib = dpnp.array([1, 2], dtype=dpnp.float32)
+
+        result = dpnp.matmul(ia, ib)
+        assert result.shape == (2**24,)
+        assert dpnp.all(result == 3)
+
+    def test_vec_mat_2_24_cols(self):
+        # the same oneMKL kernel serves a vector times an F-contiguous A of
+        # few rows
+        ia = dpnp.ones((2**24, 2), dtype=dpnp.float32).T
+        ib = dpnp.array([1, 2], dtype=dpnp.float32)
+
+        result = dpnp.matmul(ib, ia)
+        assert result.shape == (2**24,)
+        assert dpnp.all(result == 3)
+
+
+class TestGemv:
+    # on GPU, a C-contiguous A with trans_op=0 or an F-contiguous A with
+    # trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own kernel
+    # for up to 32 columns, by oneMKL's gemm as one column for up to 64 to
+    # 256, and with gemv beyond, as other layouts are.
+    @staticmethod
+    def _gemv(ia, ix, iy, trans_op, alpha, beta):
+        exec_q = ia.sycl_queue
+        _manager = dpu.SequentialOrderManager[exec_q]
+        ht_ev, gemv_ev = bi._gemv(
+            exec_q,
+            ia.get_array(),
+            ix.get_array(),
+            iy.get_array(),
+            trans_op=trans_op,
+            alpha=alpha,
+            beta=beta,
+            depends=_manager.submitted_events,
+        )
+        _manager.add_event_pair(ht_ev, gemv_ev)
+
+    @staticmethod
+    def _ints(shape, dtype, seed, order="C"):
+        # small integers keep every summation order exact
+        rng = numpy.random.default_rng(seed)
+        a = rng.integers(-3, 4, size=shape).astype(dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            a += 1j * rng.integers(-3, 4, size=shape)
+        return numpy.asarray(a, order=order)
+
+    def _check(self, dtype, m, k, order, trans_op, incx, incy, beta=0.5):
+        shape = (m, k) if trans_op == 0 else (k, m)
+        a = self._ints(shape, dtype, 1, order=order)
+        nx, ny = (shape[1], shape[0]) if trans_op == 0 else shape
+        X = self._ints((abs(incx) * nx,), dtype, 2)
+        Y = self._ints((abs(incy) * ny,), dtype, 3)
+        ia, iX, iY = dpnp.array(a, order=order), dpnp.array(X), dpnp.array(Y)
+        if beta == 0:
+            iY.fill(dpnp.nan)
+
+        self._gemv(ia, iX[::incx], iY[::incy], trans_op, -2.0, beta)
+
+        op_a = {0: a, 1: a.T, 2: a.conj().T}[trans_op]
+        expected = Y.copy()
+        expected[::incy] = -2 * (op_a @ X[::incx]) + beta * Y[::incy]
+        if beta == 0:
+            expected[::incy] = -2 * (op_a @ X[::incx])
+            assert_dtype_allclose(iY[::incy], expected[::incy])
+        else:
+            assert_dtype_allclose(iY, expected)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("k", [1, 3, 32, 33, 65, 129, 257])
+    @pytest.mark.parametrize("order, trans_op", [("C", 0), ("F", 1)])
+    @pytest.mark.parametrize("incx, incy", [(1, 1), (2, -3), (-2, 3)])
+    def test_tall(self, dtype, k, order, trans_op, incx, incy):
+        # 2**15 + 37 rows: not a multiple of the work-group size
+        self._check(dtype, 2**15 + 37, k, order, trans_op, incx, incy)
+
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("k", [2, 20, 32, 33, 64])
+    def test_nonfinite_stays_in_its_row(self, dtype, k):
+        a = numpy.ones((2**15 + 37, k), dtype=dtype)
+        a[0, 0], a[5, k - 1] = numpy.inf, numpy.nan
+        x = numpy.ones(k, dtype=dtype)
+        ia, ix = dpnp.array(a), dpnp.array(x)
+
+        assert_dtype_allclose(ia @ ix, a @ x)
+        assert_dtype_allclose(ix @ ia.T, x @ a.T)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("k", [3, 64])
+    @pytest.mark.parametrize(
+        "order, trans_op", [("F", 2), ("C", 1), ("F", 0), ("C", 0)]
+    )
+    def test_gemv(self, dtype, k, order, trans_op):
+        # other layouts, and fewer rows, stay with gemv
+        self._check(dtype, 37, k, order, trans_op, 2, -3)
+        if trans_op != 0:
+            self._check(dtype, 2**15 + 37, k, order, trans_op, 2, -3)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("k", [3, 64, 257])
+    def test_beta_zero_ignores_y(self, dtype, k):
+        self._check(dtype, 2**15 + 37, k, "C", 0, 1, 1, beta=0)
+
+
+class TestGemmLongReduction:
+    # On GPU, a product with a tiny output, a reduction of 2**15 or more,
+    # strided along the reduction in both operands (X.T @ G and G.T @ X for
+    # C-contiguous X and G), is a gemm_batch over chunks of it plus their sum
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("n", [2**15 - 1, 2**15, 2**17 + 5])
+    @pytest.mark.parametrize("order_a", ["C", "F"])
+    @pytest.mark.parametrize("order_b", ["C", "F"])
+    def test_tall_reduction(self, dtype, n, order_a, order_b):
+        rng = numpy.random.default_rng(1)
+        x = rng.integers(-3, 4, size=(n, 20)).astype(dtype)
+        g = rng.integers(-3, 4, size=(n, 3)).astype(dtype)
+        ix = dpnp.array(x, order=order_a)
+        ig = dpnp.array(g, order=order_b)
+
+        assert_dtype_allclose(ix.T @ ig, x.T @ g)
+        assert_dtype_allclose(ig.T @ ix, g.T @ x)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_out_f_contiguous(self, dtype):
+        rng = numpy.random.default_rng(1)
+        x = rng.integers(-3, 4, size=(2**16, 5)).astype(dtype)
+        g = rng.integers(-3, 4, size=(2**16, 4)).astype(dtype)
+        ix, ig = dpnp.array(x), dpnp.array(g)
+        out = dpnp.empty((5, 4), dtype=dtype, order="F")
+
+        result = dpnp.matmul(ix.T, ig, out=out)
+        assert result is out
+        assert_dtype_allclose(result, x.T @ g)
 
 
 class TestMatmulInplace:

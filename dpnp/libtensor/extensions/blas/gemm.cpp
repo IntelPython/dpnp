@@ -27,6 +27,7 @@
 //*****************************************************************************
 
 #include <stdexcept>
+#include <type_traits>
 
 #include <pybind11/pybind11.h>
 
@@ -39,6 +40,7 @@
 #include "utils/type_utils.hpp"
 
 #include "gemm.hpp"
+#include "tall_matrix.hpp"
 #include "types_matrix.hpp"
 
 namespace dpnp::extensions::blas
@@ -102,6 +104,17 @@ static sycl::event gemm_impl(sycl::queue &exec_q,
                 const Tab *a, const std::int64_t lda, const Tab *b,
                 const std::int64_t ldb, Tab beta, Tc *c, const std::int64_t ldc,
                 const std::vector<sycl::event> &deps) -> sycl::event {
+#if !defined(USE_ONEMATH_CUBLAS)
+            if constexpr (std::is_same_v<Tab, Tc> &&
+                          (std::is_floating_point_v<Tab> ||
+                           type_utils::is_complex_v<Tab>)) {
+                if (const auto ev = tall_matrix::gemm_long_reduction<Tab>(
+                        q, is_row_major, transA, transB, m, n, k, a, lda, b,
+                        ldb, c, ldc, deps)) {
+                    return *ev;
+                }
+            }
+#endif // USE_ONEMATH_CUBLAS
             if (is_row_major) {
                 return mkl_blas::row_major::gemm(q, transA, transB, m, n, k,
                                                  alpha, a, lda, b, ldb, beta, c,
