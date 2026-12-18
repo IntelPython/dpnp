@@ -183,21 +183,21 @@ def seed(seed=None, *, device=None, sycl_queue=None):
     rs = _get_random_state(device, sycl_queue)
     bit_generator = rs._generator.bit_generator
     if type(bit_generator) is Philox4x3210:
-        rs.seed(seed)
+        seeded = rs._make_bit_generator(seed)
     else:
-        _reseed_in_place(
-            bit_generator,
-            type(bit_generator)(seed, sycl_queue=bit_generator.sycl_queue),
-        )
+        seeded = type(bit_generator)(seed, sycl_queue=bit_generator.sycl_queue)
 
-    # spawn from the seed sequence of the reseeded bit generator itself, so
-    # that its own children differ from those of the new states
-    source = bit_generator.seed_seq
-    lock = bit_generator.lock
-    if not isinstance(source, _ISpawnableSeedSequence):
-        source = numpy.random.SeedSequence(source.generate_state(4))
-        lock = threading.Lock()
-    with _random_states_lock:
+    # a concurrent seed() could otherwise publish the sequence of the other
+    # seed; the lock order is that of _get_random_state
+    with _random_states_lock, bit_generator.lock:
+        _reseed_in_place(bit_generator, seeded)
+        # spawn from the seed sequence of the reseeded bit generator itself,
+        # so that its own children differ from those of the new states
+        source = bit_generator.seed_seq
+        lock = bit_generator.lock
+        if not isinstance(source, _ISpawnableSeedSequence):
+            source = numpy.random.SeedSequence(source.generate_state(4))
+            lock = threading.Lock()
         _seed_source = source
         _seed_source_lock = lock
 

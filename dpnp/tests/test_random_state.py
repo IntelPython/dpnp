@@ -334,6 +334,57 @@ class TestBitGenerator:
         dpnp.random.rand(3, sycl_queue=dpctl.SyclQueue())
         assert held == [True]
 
+    def test_reseed_under_lock(self):
+        # a concurrent reseed could pair the state of one seed with the
+        # seed sequence of the other
+        from dpnp.random.dpnp_random_state import _reseed_in_place
+
+        bg = dpnp.random.Philox4x3210(0)
+        new = dpnp.random.Philox4x3210(5)
+        held = []
+
+        class _Seeded:
+            @property
+            def state(self):
+                held.append(_held_by_another_thread(bg.lock))
+                return new.state
+
+            @property
+            def seed_seq(self):
+                held.append(_held_by_another_thread(bg.lock))
+                return new.seed_seq
+
+        _reseed_in_place(bg, _Seeded())
+        assert held == [True, True]
+        assert bg.state == new.state
+        assert bg.seed_seq is new.seed_seq
+
+    def test_module_seed_publishes_under_lock(self):
+        # a concurrent seed() could publish the seed sequence of the other
+        # seed
+        iface = dpnp.random.dpnp_iface_random
+        held = []
+
+        class _PCG(dpnp.random.PCG64DXSM):
+            @property
+            def seed_seq(self):
+                if self is bg:
+                    held.append(
+                        (
+                            _held_by_another_thread(self.lock),
+                            _held_by_another_thread(iface._random_states_lock),
+                        )
+                    )
+                return super().seed_seq
+
+        bg = _PCG(1)
+        dpnp.random.set_bit_generator(bg)
+        held.clear()
+        dpnp.random.seed(5)
+        assert held == [(True, True)]
+        assert iface._seed_source is bg.seed_seq
+        assert bg.state == _PCG(5).state
+
     def test_queue(self):
         queue = dpctl.SyclQueue()
         bg = dpnp.random.PCG64DXSM(1, sycl_queue=queue)
