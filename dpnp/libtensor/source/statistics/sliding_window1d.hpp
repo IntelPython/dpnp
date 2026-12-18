@@ -420,48 +420,38 @@ PaddedSpan<T, SizeT>
     return PaddedSpan<T, SizeT>(data, size, offset);
 }
 
-template <std::uint32_t WorkPI,
-          typename T,
-          typename SizeT,
-          typename Op,
-          typename Red>
+template <std::uint32_t WorkPI, typename T, typename SizeT, typename MulAdd>
 void submit_sliding_window1d(const PaddedSpan<const T, SizeT> &a,
                              const Span<const T, SizeT> &v,
-                             const Op &op,
-                             const Red &red,
+                             const MulAdd &mul_add,
                              Span<T, SizeT> &out,
                              sycl::nd_range<1> nd_range,
                              sycl::handler &cgh)
 {
     using SlidingWindow1dKernel =
         dpnp::tensor::kernels::sliding_window1d::SlidingWindow1dFunctor<
-            WorkPI, PaddedSpan<const T, SizeT>, Span<const T, SizeT>, Op, Red,
+            WorkPI, PaddedSpan<const T, SizeT>, Span<const T, SizeT>, MulAdd,
             Span<T, SizeT>, RegistryData, RegistryWindow>;
 
     cgh.parallel_for<SlidingWindow1dKernel>(
-        nd_range, SlidingWindow1dKernel(a, v, op, red, out));
+        nd_range, SlidingWindow1dKernel(a, v, mul_add, out));
 }
 
-template <std::uint32_t WorkPI,
-          typename T,
-          typename SizeT,
-          typename Op,
-          typename Red>
+template <std::uint32_t WorkPI, typename T, typename SizeT, typename MulAdd>
 void submit_sliding_window1d_small_kernel(const PaddedSpan<const T, SizeT> &a,
                                           const Span<const T, SizeT> &v,
-                                          const Op &op,
-                                          const Red &red,
+                                          const MulAdd &mul_add,
                                           Span<T, SizeT> &out,
                                           sycl::nd_range<1> nd_range,
                                           sycl::handler &cgh)
 {
     using SlidingWindow1dSmallKernel =
         dpnp::tensor::kernels::sliding_window1d::SlidingWindow1dSmallFunctor<
-            WorkPI, PaddedSpan<const T, SizeT>, Span<const T, SizeT>, Op, Red,
+            WorkPI, PaddedSpan<const T, SizeT>, Span<const T, SizeT>, MulAdd,
             Span<T, SizeT>, RegistryData, RegistryWindow>;
 
     cgh.parallel_for<SlidingWindow1dSmallKernel>(
-        nd_range, SlidingWindow1dSmallKernel(a, v, op, red, out));
+        nd_range, SlidingWindow1dSmallKernel(a, v, mul_add, out));
 }
 
 void validate(const usm_ndarray &a,

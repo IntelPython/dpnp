@@ -520,6 +520,21 @@ class TestCorrelate:
 
         assert_dtype_allclose(result, expected, factor=20)
 
+    @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    def test_correlate_complex_special_values(self, dtype):
+        vals = [0, 1, numpy.inf, -numpy.inf, numpy.nan]
+        an = numpy.array([complex(x, y) for x in vals for y in vals], dtype)
+        ad = dpnp.array(an)
+
+        # the special values of numpy.correlate depend on its BLAS, so compare
+        # with the textbook product of numpy.multiply
+        for i in range(an.size):
+            result = dpnp.correlate(ad, ad[i : i + 1], method="direct")
+            expected = an * numpy.conj(an[i])
+            assert_array_equal(result.real, expected.real)
+            assert_array_equal(result.imag, expected.imag)
+
     def test_correlate_another_sycl_queue(self):
         a = dpnp.arange(5, sycl_queue=dpctl.SyclQueue())
         v = dpnp.arange(3, sycl_queue=dpctl.SyclQueue())
