@@ -1129,7 +1129,9 @@ class TestTopK:
     @pytest.mark.parametrize(
         "dtype, mode, sorted",
         zip_params(
-            get_float_complex_dtypes(), ["largest", "smallest"], [True, False]
+            get_float_complex_dtypes(),
+            ["largest", "smallest"],
+            [True, True, False, False],
         ),
     )
     def test_nan(self, dtype, mode, sorted):
@@ -1150,7 +1152,10 @@ class TestTopK:
             ["largest", "smallest"],
             [True, False],
         )
-        + [(dpnp.float32, 1, "largest", False)],
+        + [
+            (dpnp.float32, 1, "largest", False),
+            (dpnp.int16, 0, "smallest", True),
+        ],
     )
     def test_long_rows(self, dtype, axis, mode, sorted):
         # long enough for dpnp.tensor.top_k to return the elements unsorted
