@@ -700,7 +700,8 @@ class RandomState:
                 )
         elif not (hasattr(t, "__int__") or hasattr(t, "__index__")):
             raise TypeError("an integer is required")
-        n = int(n)
+        # as NumPy, which takes n as a C integer before it looks at pvals
+        n = _as_int64(int(n))
         if not dpnp.is_supported_array_type(pvals):
             pvals = numpy.asarray(pvals, dtype=numpy.float64)
         ndim = pvals.ndim
