@@ -550,13 +550,11 @@ struct MRG32k3a
 
     static constexpr bool ordered = false;
 
-    // The elements a work-item produces in the strided layout. Moving the
-    // engine to the substream of a work-item takes a 3x3 matrix product
-    // modulo each of m1 and m2 per base-8 digit of the work-item's index,
-    // which 8 elements per work-item made 2x (GPU) to 10x (CPU) slower than
-    // Philox. 128 is on par with Philox on both for large draws, but runs
-    // few work-items for a mid-size draw of a rejection sampler, which can
-    // then be several times slower than with Philox.
+    // The elements a work-item produces in the strided layout. With 32, the
+    // jump to a work-item's substream made a float32 standard_normal of
+    // 2**28 values 1.6x slower on a GPU. 128 runs few work-items for a
+    // mid-size draw of a rejection sampler, which can then be several times
+    // slower than with Philox.
     static constexpr std::size_t items_per_work_item = 128;
 
     // No make_block: the engine computes its values one after another
