@@ -60,7 +60,7 @@ namespace dpnp::kernels::rng
 // `scalar_on_cpu` is set where CPU devices run the sampler faster in
 // work-groups of one work-item, which they don't vectorize across
 // work-items, mostly where the lanes of a vector would wait for the longest
-// rejection loop.
+// rejection loop. The engine must set it too.
 template <typename ResT, typename... ParamTs>
 struct SamplerBase
 {

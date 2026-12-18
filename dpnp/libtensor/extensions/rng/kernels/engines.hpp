@@ -199,6 +199,10 @@ struct Philox4x32x10
     // The elements a work-item produces in the strided and blocked layouts
     static constexpr std::size_t items_per_work_item = 8;
 
+    // CPU devices run the samplers that set scalar_on_cpu in work-groups of
+    // one, see SamplerBase
+    static constexpr bool scalar_on_cpu = true;
+
     // The most words make_block can generate together
     static constexpr unsigned max_block_words = 16;
 
@@ -333,6 +337,9 @@ struct PCG64DXSM
     // which made most samplers 2-4x slower than with Philox; 64 runs too
     // few work-items for a mid-size draw of a rejection sampler.
     static constexpr std::size_t items_per_work_item = 32;
+
+    // Work-groups of one ran slower on CPU devices with work-items this long
+    static constexpr bool scalar_on_cpu = false;
 
     // No make_block
     static constexpr unsigned max_block_words = 0;
@@ -556,6 +563,9 @@ struct MRG32k3a
     // mid-size draw of a rejection sampler, which can then be several times
     // slower than with Philox.
     static constexpr std::size_t items_per_work_item = 128;
+
+    // Work-groups of one ran slower on CPU devices with work-items this long
+    static constexpr bool scalar_on_cpu = false;
 
     // No make_block: the engine computes its values one after another
     static constexpr unsigned max_block_words = 0;
