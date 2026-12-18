@@ -728,11 +728,8 @@ def test_asarray_scalar_with_cast(obj, dt, expected):
 
 # these float to integer casts are undefined in C++, so the fill must give
 # what the copy kernel gives on the same device
-@pytest.mark.parametrize(
-    "dt, val",
-    zip_params(["u1", "i8"], [np.nan, np.inf, -np.inf, 1e300]),
-    ids=lambda v: repr(v) if isinstance(v, float) else None,
-)
+@pytest.mark.parametrize("val", [np.nan, np.inf, -np.inf, 1e300], ids=repr)
+@pytest.mark.parametrize("dt", ["u1", "i8"])
 def test_asarray_scalar_cast_matches_copy(val, dt):
     q = get_queue_or_skip()
 
