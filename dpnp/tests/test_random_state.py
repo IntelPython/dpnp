@@ -950,6 +950,17 @@ class TestLegacy:
         rs.negative_binomial(1.0, 0.0, size=4)
         rs.negative_binomial(self.nan, 0.5, size=4)
 
+    def test_poisson_float32_lam_max_on_device(self):
+        # without fp64, the bound was compared in float32, where it is 2**63
+        import dpnp.random._generator as gen
+
+        top = numpy.float32(2**63)
+        below = numpy.nextafter(top, numpy.float32(0))
+        lam = dpnp.asarray([below], dtype=dpnp.float32)
+        gen._check_constraint(lam, "lam", gen._CONS_POISSON, False, True)
+        with pytest.raises(ValueError, match="lam value too large"):
+            RandomState(0).poisson(dpnp.asarray([top], dtype=dpnp.float32))
+
     def test_hypergeometric_limit(self):
         # unlike NumPy's legacy checks, the ones of Generator apply
         assert_raises(ValueError, RandomState().hypergeometric, 10**9, 1, 1)

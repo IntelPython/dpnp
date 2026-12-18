@@ -428,7 +428,11 @@ def _check_constraint(value, name, cons, scalar, device=False):
             if val > _POISSON_LAM_MAX:
                 raise ValueError(f"{name} value too large")
         else:
-            if not xp.all(val <= _POISSON_LAM_MAX):
+            lam_max = _POISSON_LAM_MAX
+            if xp is dpnp and val.dtype == dpnp.float32:
+                # the bound rounds up to 2**63 in float32 without fp64
+                lam_max = _F32_LT_2_63[1]
+            if not xp.all(val <= lam_max):
                 raise ValueError(f"{name} value too large")
             if not xp.all(val >= 0):
                 raise ValueError(f"{name} < 0 or {name} contains NaNs")
