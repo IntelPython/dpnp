@@ -3178,7 +3178,10 @@ class Generator:
         # Draw the categories in turn, each from a binomial of the trials
         # left with the probability of the category conditioned on not
         # being any of the previous ones
-        if on_host:
+        # a float32 device complement of p rounded to 1 is 0, so batched
+        # host pvals take theirs on the host then
+        host_p = on_host and (pvals.ndim == 1 or ft == numpy.float32)
+        if host_p:
             remaining = numpy.ones_like(pvals[..., 0])
         else:
             pvals = dpnp.asarray(pvals, dtype=ft, sycl_queue=queue)
@@ -3186,7 +3189,7 @@ class Generator:
         dn = dpnp.asarray(n, sycl_queue=queue) if _is_array(n) else n
         for j in range(d - 1):
             pj = pvals[..., j]
-            if on_host:
+            if host_p:
                 # 1 - prob in float64, as binomial takes it from the host
                 live = remaining > 0
                 with numpy.errstate(divide="ignore", invalid="ignore"):
