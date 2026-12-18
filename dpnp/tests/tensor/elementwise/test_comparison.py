@@ -113,10 +113,8 @@ def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == np_fn(ar1_np[::-1], ar4_np[::2])).all()
 
 
-@pytest.mark.parametrize(
-    "name, op_dtype",
-    zip_params(_cmp_names, ["c8", "c16"]) + [("not_equal", "c8")],
-)
+@pytest.mark.parametrize("name", _cmp_names)
+@pytest.mark.parametrize("op_dtype", ["c8", "c16"])
 def test_comparison_complex_matrix(name, op_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op_dtype, q)

@@ -69,7 +69,8 @@ def _check(dpt_fn, np_fn, Ynp, q):
     assert np.array_equal(dpt.asnumpy(r), np_fn(Ynp))
 
 
-@pytest.mark.parametrize("name, dtype", zip_params(_names, ["c8", "c16"]))
+@pytest.mark.parametrize("name", _names)
+@pytest.mark.parametrize("dtype", ["c8", "c16"])
 def test_isfp_complex(name, dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
