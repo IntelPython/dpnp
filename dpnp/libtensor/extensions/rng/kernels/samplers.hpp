@@ -125,6 +125,8 @@ private:
     Param<T> high_;
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     IntegersSampler(const Param<T> &low, const Param<T> &high)
         : low_(low), high_(high)
     {
@@ -500,6 +502,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     NoncentralChisquareSampler(const Param<T> &df, const Param<T> &nonc)
         : df_(df), nonc_(nonc)
     {
@@ -524,6 +528,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     NoncentralFSampler(const Param<T> &dfnum,
                        const Param<T> &dfden,
                        const Param<T> &nonc)
@@ -663,6 +669,8 @@ private:
     Param<T> lam_;
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     explicit PoissonSampler(const Param<T> &lam) : lam_(lam) {}
 
     template <typename BitGenT, typename IndexT>
@@ -684,6 +692,8 @@ private:
     StandardNormal<T> normal_{};
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     NegativeBinomialSampler(const Param<T> &n,
                             const Param<T> &p,
                             const Param<T> &q)
@@ -709,6 +719,8 @@ private:
     Param<T> q_;
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     BinomialSampler(const Param<std::int64_t> &n,
                     const Param<T> &p,
                     const Param<T> &q)
@@ -787,6 +799,8 @@ private:
     Param<std::int64_t> sample_;
 
 public:
+    static constexpr bool scalar_on_cpu = true;
+
     HypergeometricSampler(const Param<std::int64_t> &good,
                           const Param<std::int64_t> &bad,
                           const Param<std::int64_t> &sample)
