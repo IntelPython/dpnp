@@ -540,12 +540,9 @@ def test_from_dlpack_empty_nd_memory(shape):
 
 
 @pytest.mark.parametrize(
-    "versioned, shape",
-    zip_params([True, False], [(5,), (2, 3), (1, 4), (2, 0, 3)]),
-    ids=lambda v: (
-        ("versioned" if v else "legacy") if isinstance(v, bool) else None
-    ),
+    "versioned", [True, False], ids=["versioned", "legacy"]
 )
+@pytest.mark.parametrize("shape", [(5,), (2, 3), (1, 4), (2, 0, 3)])
 def test_from_dlpack_capsule_null_strides(versioned, shape):
     q = get_queue_or_skip()
     x_np = np.arange(np.prod(shape), dtype="i4").reshape(shape)
