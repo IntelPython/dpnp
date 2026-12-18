@@ -1788,18 +1788,21 @@ class TestDiscreteMethods:
         assert 25 <= res <= 45
 
     @pytest.mark.parametrize(
-        "name, param",
+        "name, params",
         [
-            ("geometric", [1e-300, 0.5]),
-            ("logseries", 1 - 1e-9),
-            ("zipf", 1 + 1e-9),
+            ("geometric", ([1e-300, 0.5],)),
+            ("logseries", (1 - 1e-9,)),
+            ("zipf", (1 + 1e-9,)),
             # NumPy's largest valid lam
-            ("poisson", 2**63 - 1 - 10 * math.sqrt(2**63 - 1)),
+            ("poisson", (2**63 - 1 - 10 * math.sqrt(2**63 - 1),)),
+            # the rate rounds to 2**63 in float32
+            ("negative_binomial", (2**60, 1 / 9 + 2e-9)),
         ],
     )
-    def test_param_near_bound(self, name, param, discrete_precision):
+    def test_param_near_bound(self, name, params, discrete_precision):
         # rounding to float32 must not take a valid parameter out of bounds
-        res = dpnp.asnumpy(getattr(default_rng(5), name)(param, size=(100, 2)))
+        rng = default_rng(5)
+        res = dpnp.asnumpy(getattr(rng, name)(*params, size=(100, 2)))
         assert (res > 0).all()
 
     def test_array_params(self, discrete_precision):

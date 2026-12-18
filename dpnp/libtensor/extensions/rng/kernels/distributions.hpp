@@ -451,13 +451,15 @@ std::int64_t poisson_mult(BitGenT &bg, const T lam)
 // Unlike NumPy's random_poisson_ptrs(), this keeps k as the integer part of
 // lam plus an offset, and evaluates the log-pmf in Loader's form, as with
 // floats both lam + offset and -lam + k*log(lam) - log(k!) lose too much.
+// the largest T below 2**63, which a Poisson rate may round up to in float
+template <typename T>
+constexpr T lam_cap =
+    T(0x1p63) - T(0x1p63) * std::numeric_limits<T>::epsilon() / T(2);
+
 template <typename T, typename BitGenT>
 std::int64_t poisson_ptrs(BitGenT &bg, const T lam)
 {
     constexpr T ln_2pi = T(1.83787706640934548356065947281);
-    // the largest T below 2**63, which lam may round up to in float
-    constexpr T lam_cap =
-        T(0x1p63) - T(0x1p63) * std::numeric_limits<T>::epsilon() / T(2);
 
     const T slam = sycl::sqrt(lam);
     const T b = T(0.931) + T(2.53) * slam;
@@ -465,7 +467,7 @@ std::int64_t poisson_ptrs(BitGenT &bg, const T lam)
     const T invalpha = T(1.1239) + T(1.1328) / (b - T(3.4));
     const T vr = T(0.9277) - T(3.6224) / (b - T(2));
 
-    const T lam_fl = sycl::fmin(sycl::floor(lam), lam_cap);
+    const T lam_fl = sycl::fmin(sycl::floor(lam), lam_cap<T>);
     const std::int64_t lam_i = static_cast<std::int64_t>(lam_fl);
     const T lam_f = lam - lam_fl;
 
@@ -1038,7 +1040,13 @@ std::int64_t negative_binomial(BitGenT &bg,
 {
     // q_host as in binomial()
     const T q = sycl::isnan(q_host) ? T(1) - p : q_host;
-    const T Y = standard_gamma<T>(bg, normal, n) * (q / p);
+    T Y = standard_gamma<T>(bg, normal, n) * (q / p);
+    // rounding can take the rate of valid params a few ulp past 2**63, as
+    // NumPy's host check leaves under a float32 ulp to spare at n = 2**60
+    constexpr T eps = std::numeric_limits<T>::epsilon();
+    if ((Y > lam_cap<T>) && (Y <= T(0x1p63) * (T(1) + T(8) * eps))) {
+        Y = lam_cap<T>;
+    }
     return poisson<T>(bg, Y);
 }
 
