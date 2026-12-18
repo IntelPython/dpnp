@@ -195,7 +195,7 @@ def test_rsqrt(dtype, stride):
         dict.fromkeys(
             zip_params(get_integer_float_dtypes(), _STRIDES)
             + [(dt, -3) for dt in get_integer_float_dtypes()]
-            + [(dpnp.float64, 2), (dpnp.int64, 2)]
+            + [(get_float_dtypes()[-1], 2), (dpnp.int64, 2)]
         )
     ),
 )
