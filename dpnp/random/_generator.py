@@ -3102,25 +3102,23 @@ class Generator:
         # Draw the categories in turn, each from a binomial of the trials
         # left with the probability of the category conditioned on not
         # being any of the previous ones
-        host_p = on_host and pvals.ndim == 1
-        if host_p:
-            remaining = 1.0
+        if on_host:
+            remaining = numpy.ones_like(pvals[..., 0])
         else:
             pvals = dpnp.asarray(pvals, dtype=ft, sycl_queue=queue)
             remaining = dpnp.ones_like(pvals[..., 0])
         dn = dpnp.asarray(n, sycl_queue=queue) if _is_array(n) else n
         for j in range(d - 1):
             pj = pvals[..., j]
-            if host_p:
-                prob = (
-                    min(max(pj / remaining, 0.0), 1.0) if remaining > 0 else 0
-                )
+            if on_host:
                 # 1 - prob in float64, as binomial takes it from the host
-                q = (
-                    min(max((remaining - pj) / remaining, 0.0), 1.0)
-                    if remaining > 0
-                    else 1.0
-                )
+                live = remaining > 0
+                with numpy.errstate(divide="ignore", invalid="ignore"):
+                    prob = numpy.where(live, pj / remaining, 0.0)
+                    q = numpy.where(live, (remaining - pj) / remaining, 1.0)
+                prob, q = prob.clip(0, 1), q.clip(0, 1)
+                if prob.ndim == 0:
+                    prob, q = float(prob), float(q)
             else:
                 prob = dpnp.where(
                     remaining > 0, dpnp.clip(pj / remaining, 0, 1), 0
