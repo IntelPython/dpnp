@@ -132,11 +132,14 @@ def test_bitwise_shift_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == r_np).all()
 
     # strided
-    x1_np = _signed_range(op1_dtype, 11, 22)[::-2]
-    x2_np = np.arange(0, 22, dtype=op2_dtype)[::2]
-    x1 = dpt.asarray(_signed_range(op1_dtype, 11, 22))[::-2]
+    full = _signed_range(op1_dtype, 11, 22)
+    x1, x1_np = dpt.asarray(full)[::-2], full[::-2]
     x2 = dpt.arange(0, 22, dtype=op2_dtype)[::2]
+    x2_np = np.arange(0, 22, dtype=op2_dtype)[::2]
     r = dpt_fn(x1, x2)
+    assert isinstance(r, dpt.usm_ndarray)
+    assert r.sycl_queue == x1.sycl_queue
+    assert r.sycl_queue == x2.sycl_queue
     r_np = np_fn(x1_np, x2_np)
     assert r.dtype == r_np.dtype
     assert (dpt.asnumpy(r) == r_np).all()
