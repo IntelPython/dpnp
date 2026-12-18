@@ -17,7 +17,12 @@ import dpnp.tensor as dpt
 from dpnp.exceptions import ExecutionPlacementError
 from dpnp.random import RandomState
 
-from .helper import get_all_dtypes, get_float_dtypes, has_support_aspect64
+from .helper import (
+    get_all_dtypes,
+    get_float_dtypes,
+    has_support_aspect64,
+    numpy_version,
+)
 from .test_random_generator import (
     _assert_same_error,
     _held_by_another_thread,
@@ -593,11 +598,6 @@ class TestSize:
     @pytest.mark.parametrize(
         "size",
         [
-            True,
-            [True],
-            numpy.bool_(True),
-            numpy.array(True),
-            numpy.array([True]),
             -1,
             (2, -1),
             2.0,
@@ -610,6 +610,26 @@ class TestSize:
             lambda: numpy.random.RandomState(0).uniform(size=size),
             lambda: RandomState(0).uniform(size=size),
         )
+
+    @pytest.mark.parametrize(
+        "size",
+        [
+            True,
+            [True],
+            numpy.bool_(True),
+            numpy.array(True),
+            numpy.array([True]),
+        ],
+    )
+    def test_bool(self, size):
+        if numpy_version() < "2.3.2":
+            # older NumPy takes a bool size as an integer
+            assert_raises(TypeError, RandomState(0).uniform, size=size)
+        else:
+            _assert_same_error(
+                lambda: numpy.random.RandomState(0).uniform(size=size),
+                lambda: RandomState(0).uniform(size=size),
+            )
 
     @pytest.mark.parametrize(
         "size",
