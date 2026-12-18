@@ -32,6 +32,7 @@ Use it as ``towncrier``, e.g. ``python scripts/towncrier_build.py build
 --draft --version dev``.
 """
 
+import inspect
 import os
 import re
 import sys
@@ -48,6 +49,9 @@ def _natural_key(name):
 
 
 # towncrier keeps the entries of one PR in os.listdir() order
+if "os.listdir(" not in inspect.getsource(towncrier._builder.find_fragments):
+    raise RuntimeError("towncrier no longer lists fragments with os.listdir")
+
 _os = types.ModuleType("os")
 _os.__dict__.update(os.__dict__)
 _os.listdir = lambda path=".": sorted(os.listdir(path), key=_natural_key)
