@@ -1114,13 +1114,14 @@ class TestPower:
 
 
 class TestRationalFunctions:
+    _dtypes = get_integer_dtypes(no_unsigned=True)
+
+    # same-dtype pairs plus a rotation to get mixed-dtype pairs
+    @pytest.mark.parametrize("func", ["gcd", "lcm"])
     @pytest.mark.parametrize(
-        "func, dt1, dt2",
-        zip_params(
-            ["gcd", "lcm"],
-            get_integer_dtypes(no_unsigned=True),
-            get_integer_dtypes(no_unsigned=True),
-        ),
+        "dt1, dt2",
+        zip_params(_dtypes, _dtypes)
+        + zip_params(_dtypes, _dtypes[1:] + _dtypes[:1]),
     )
     def test_basic(self, func, dt1, dt2):
         a = numpy.array([12, 120], dtype=dt1)
