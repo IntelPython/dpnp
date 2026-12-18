@@ -46,9 +46,10 @@ inline std::uint64_t umul_wide(const std::uint32_t a, const std::uint32_t b)
 // wrong when one operand is a compile-time constant (IGC 2.41 and 2.42).
 // Remove once fixed:
 // https://github.com/intel/intel-graphics-compiler/issues/479
-// The halves are not multiplied in 64 bits either, as LLVM folds that back
-// into a 128-bit multiply (OpUMulExtended), which the OpenCL CPU runtime
-// 2026.22 can't compile.
+// The halves are not multiplied in 64 bits either: LLVM folds that back into
+// a 64-bit mul_hi, which the SPIR-V translator emits as OpUMulExtended until
+// this fix, and the OpenCL CPU runtime 2026.22 can't compile that:
+// https://github.com/KhronosGroup/SPIRV-LLVM-Translator/pull/4269
 inline std::uint64_t umul_hi(const std::uint64_t a, const std::uint64_t b)
 {
     const std::uint32_t a_lo = static_cast<std::uint32_t>(a);
