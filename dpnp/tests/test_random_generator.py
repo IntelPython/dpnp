@@ -2662,6 +2662,19 @@ class TestMultivariate:
         assert_array_equal(res.sum(axis=-1), [4, 7])
         assert_raises(ValueError, rng.multinomial, [3, 5], [0.2, 0.8], size=3)
 
+    @pytest.mark.parametrize("batched", [False, True])
+    def test_multinomial_p_close_to_1(self, batched, discrete_precision):
+        # the complement of a host p was taken after p rounded to float32,
+        # which gave 0 for batched pvals
+        n = 10**4
+        pvals = [1 - 1e-8, 1e-8]
+        size = (n, 1) if batched else n
+        if batched:
+            pvals = [pvals]
+        res = default_rng(0).multinomial(10**9, pvals, size=size)
+        res = dpnp.asnumpy(res).reshape(n, 2)
+        assert abs(res[:, 1].mean() - 10.0) < 5 * numpy.sqrt(10.0 / n)
+
     @pytest.mark.parametrize("method", ["marginals", "count"])
     @pytest.mark.parametrize("nsample", [0, 7, 25, 45, 60])
     def test_multivariate_hypergeometric(
