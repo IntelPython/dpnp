@@ -2602,15 +2602,15 @@ def test_float_remainder_magnitude(dtype):
 
 @pytest.mark.usefixtures("suppress_divide_numpy_warnings")
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
+@pytest.mark.parametrize("func", ["remainder", "fmod"])
 @pytest.mark.parametrize(
-    "lhs, rhs, dtype, func",
+    "lhs, rhs, dtype",
     zip_params(
         [1.0, 1.0, numpy.inf, numpy.inf, numpy.inf, 1.0, numpy.nan, numpy.nan],
         [0.0, numpy.inf, 1.0, numpy.inf, 0.0, numpy.nan, 0.0, 1.0],
         get_float_dtypes(no_float16=False),
-        ["remainder", "fmod"],
     )
-    + [(numpy.inf, numpy.inf, dtype, "fmod") for dtype in get_float_dtypes()],
+    + [(numpy.inf, numpy.inf, dtype) for dtype in get_float_dtypes()],
 )
 def test_float_remainder_fmod_nans_inf(func, dtype, lhs, rhs):
     a = numpy.array(lhs, dtype=dtype)
