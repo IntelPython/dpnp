@@ -2957,6 +2957,9 @@ class Generator:
         size = _normalize_size(size)
         shape = (() if size is None else size) + (k,)
 
+        if k and numpy.finfo(dtype).max < alpha.max() < numpy.inf:
+            return self._dirichlet_huge_alpha(alpha, shape, dtype, usm_type)
+
         # NumPy breaks a stick when all of alpha is below 0.1, where the
         # gamma variates underflow, but the stick rounds its later components
         # to 0 far more often than they are. In single precision a row is
@@ -2981,6 +2984,41 @@ class Generator:
             res /= res.sum(axis=-1, keepdims=True)
             return res
         return self._dirichlet_log_gamma(alpha, shape, dtype, usm_type)
+
+    def _dirichlet_huge_alpha(self, alpha, shape, dtype, usm_type):
+        """
+        Draw Dirichlet samples of a host `alpha` above the range of `dtype`.
+        The gamma variate of an alpha above 2**64 is alpha to within float32
+        precision, so its component is alpha / sum(alpha) in every row, and
+        the other components are their gamma variates over sum(alpha).
+
+        """
+
+        queue = self.sycl_queue
+        big = alpha > 2.0**64
+        a = alpha / alpha.max()
+        # sum(alpha) = m * 2**e, which would overflow as a float
+        m1, e1 = numpy.frexp(alpha.max())
+        m2, e2 = numpy.frexp(a.sum())
+
+        res = self._float_sample(
+            ri._gamma,
+            (),
+            shape,
+            dtype,
+            usm_type,
+            "dirichlet",
+            kernel_params=(numpy.where(big, 1.0, alpha), 1.0),
+        )
+        res /= m1 * m2
+        res = dpnp.ldexp(res, -int(e1 + e2))
+
+        def _on_device(x):
+            return dpnp.asarray(x, usm_type=usm_type, sycl_queue=queue)
+
+        return dpnp.where(
+            _on_device(big), _on_device((a / a.sum()).astype(dtype)), res
+        )
 
     def _dirichlet_log_gamma(self, alpha, shape, dtype, usm_type):
         """
