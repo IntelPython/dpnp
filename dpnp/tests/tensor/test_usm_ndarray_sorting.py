@@ -412,15 +412,17 @@ def test_radix_argsort_size_1_axis():
 
 # rows of every size class of the one-work-group radix sort above 256, and of
 # its largest size; on the CPU device int8 argsort came out unstable and some
-# data types crashed the compiler at block sizes of 16 and more
+# data types crashed the compiler at block sizes of 16 and more; the direction
+# alternates over sizes and data types, so each data type and each size runs
+# both directions
 @pytest.mark.parametrize(
     "descending, dtype, n",
     [
-        (False, dtype, n)
-        for dtype in ["?", "i1", "u1", "i2", "u2", "i4", "i8"]
-        for n in [257, 513, 1025, 2049, 4097, 16384]
+        ((i + j) % 2 == 1, dtype, n)
+        for i, dtype in enumerate(["?", "i1", "u1", "i2", "u2", "i4", "i8"])
+        for j, n in enumerate([257, 513, 1025, 2049, 4097, 16384])
     ]
-    + [(False, "?", 8193), (True, "i4", 1025), (True, "i8", 1025)],
+    + [(False, "?", 8193), (True, "i8", 1025)],
 )
 def test_radix_sort_one_work_group(n, dtype, descending):
     q = get_queue_or_skip()
