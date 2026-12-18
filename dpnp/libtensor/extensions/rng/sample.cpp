@@ -175,9 +175,7 @@ std::pair<sycl::event, sycl::event>
         return std::make_pair(sycl::event{}, sycl::event{});
     }
 
-    // Keep only the arrays alive: the kernel has copies of the scalars, and
-    // any object other than an array takes a second host task, which holds
-    // the GIL. keep_args_alive takes a list of a size fixed at compile time.
+    // the kernel copies the scalars; holding them adds a GIL host task
     using dpnp::utils::keep_args_alive;
     static_assert(max_sampler_params == 3, "a case for each array count");
     sycl::event args_ev;
