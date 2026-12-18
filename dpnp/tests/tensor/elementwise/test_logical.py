@@ -98,11 +98,8 @@ def test_logical_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == dpt.asnumpy(r2)).all()
 
 
-@pytest.mark.parametrize(
-    "name, op_dtype",
-    zip_params(_logical_names, ["c8", "c16"])
-    + [("logical_or", "c8"), ("logical_xor", "c16")],
-)
+@pytest.mark.parametrize("name", _logical_names)
+@pytest.mark.parametrize("op_dtype", ["c8", "c16"])
 def test_logical_complex_matrix(name, op_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op_dtype, q)
