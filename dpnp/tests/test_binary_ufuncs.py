@@ -103,7 +103,10 @@ class TestAdd:
             with pytest.raises(ValueError):
                 ia += ib
 
-    @pytest.mark.parametrize("dtype1, dtype2", [(dt, dt) for dt in ALL_DTYPES])
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        [(dt, dt) for dt in ALL_DTYPES] + [(ALL_DTYPES[0], ALL_DTYPES[-1])],
+    )
     def test_inplace_dtype_explicit(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, -2, 0, 1, 0], dtype=dtype2)
@@ -990,7 +993,10 @@ class TestPower:
 
         assert_dtype_allclose(ia, a)
 
-    @pytest.mark.parametrize("dtype1, dtype2", [(dt, dt) for dt in ALL_DTYPES])
+    @pytest.mark.parametrize(
+        "dtype1, dtype2",
+        [(dt, dt) for dt in ALL_DTYPES] + [(ALL_DTYPES[0], ALL_DTYPES[-1])],
+    )
     def test_inplace_dtype(self, dtype1, dtype2):
         a = get_abs_array([[-7, 6, -3, 2, -1], [0, -3, 4, 5, -6]], dtype=dtype1)
         b = get_abs_array([5, 2, 0, 1, 3], dtype=dtype2)
