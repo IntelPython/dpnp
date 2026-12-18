@@ -65,12 +65,22 @@ _COMPLEX_DTYPES = get_all_dtypes(no_none=True, no_bool=True)
 _STRIDES = [2, -1, -3]
 
 
+def _func_dtype_stride_cases(funcs, dtypes):
+    # the strides shift by one each time the dtypes wrap around, so that
+    # each dtype meets every stride even if their counts share a divisor
+    n = len(dtypes)
+    return [
+        (func, dtypes[i % n], _STRIDES[(i + i // n) % len(_STRIDES)])
+        for i, func in enumerate(funcs)
+    ]
+
+
 @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
 @pytest.mark.parametrize(
     "func, dtype, stride",
     list(
         dict.fromkeys(
-            zip_params(_COMPLEX_FUNCS, _COMPLEX_DTYPES, _STRIDES)
+            _func_dtype_stride_cases(_COMPLEX_FUNCS, _COMPLEX_DTYPES)
             + [
                 (func, dt, -3)
                 for func in ["negative", "positive", "square"]
