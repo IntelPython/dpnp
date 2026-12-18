@@ -81,6 +81,9 @@ typedef sycl::event (*sample_fn_ptr_t)(sycl::queue &,
                                        const std::vector<ParamArg> &,
                                        const std::vector<sycl::event> &);
 
+// The most parameters a sampler takes
+inline constexpr std::size_t max_sampler_params = 3;
+
 // Samplers of a result type, indexed by the engine and the result type
 using sample_dispatch_table_t =
     sample_fn_ptr_t[rng_ns::num_engines][td_ns::num_types];
@@ -197,6 +200,7 @@ sycl::event sample_impl(sycl::queue &exec_q,
     using T = typename SamplerT::result_type;
     using param_types = typename SamplerT::param_types;
     constexpr std::size_t n_params = std::tuple_size_v<param_types>;
+    static_assert(n_params <= max_sampler_params);
 
     if (result_type_id != td_ns::GetTypeid<T>{}.get()) {
         throw py::value_error("The result array has an unexpected data type.");

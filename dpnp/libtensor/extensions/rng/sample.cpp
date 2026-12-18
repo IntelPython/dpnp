@@ -154,11 +154,6 @@ std::pair<sycl::event, sycl::event>
             arrays.emplace_back(params_tuple[i]);
         }
     }
-    // the most any sampler takes, checked before anything is submitted
-    constexpr std::size_t max_array_params = 3;
-    if (arrays.size() > max_array_params) {
-        throw py::value_error("Too many parameter arrays.");
-    }
 
     rng_ns::EngineState state{};
     for (std::size_t i = 0; i < seed.size(); ++i) {
@@ -184,6 +179,7 @@ std::pair<sycl::event, sycl::event>
     // any object other than an array takes a second host task, which holds
     // the GIL. keep_args_alive takes a list of a size fixed at compile time.
     using dpnp::utils::keep_args_alive;
+    static_assert(max_sampler_params == 3, "a case for each array count");
     sycl::event args_ev;
     switch (arrays.size()) {
     case 0:
