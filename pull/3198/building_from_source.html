@@ -1222,7 +1222,7 @@ explicitly to override the default <code class="docutils literal notranslate"><s
 architecture, such as <code class="docutils literal notranslate"><span class="pre">sm_80</span></code>, pass it explicitly:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--c-compiler<span class="o">=</span>clang<span class="w"> </span>--cxx-compiler<span class="o">=</span>clang++<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--compiler-root<span class="o">=</span><span class="s2">"</span><span class="nv">$SYCL_ROOT</span><span class="s2">/bin"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/dpnp/backend/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--target-cuda<span class="o">=</span>sm_80
 </pre></div>
 </div>
@@ -1242,7 +1242,7 @@ installed GPU, run:</p>
 <p>Then pass one of the reported names, such as <code class="docutils literal notranslate"><span class="pre">gfx90a</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--c-compiler<span class="o">=</span>clang<span class="w"> </span>--cxx-compiler<span class="o">=</span>clang++<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--compiler-root<span class="o">=</span><span class="s2">"</span><span class="nv">$SYCL_ROOT</span><span class="s2">/bin"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/dpnp/backend/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--target-hip<span class="o">=</span>gfx90a
 </pre></div>
 </div>
@@ -1252,7 +1252,7 @@ installed GPU, run:</p>
 <p>The build script can enable CUDA and AMD targets together:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--c-compiler<span class="o">=</span>clang<span class="w"> </span>--cxx-compiler<span class="o">=</span>clang++<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--compiler-root<span class="o">=</span><span class="s2">"</span><span class="nv">$SYCL_ROOT</span><span class="s2">/bin"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/dpnp/backend/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--cmake-opts<span class="o">=</span><span class="s2">"-DIntelSYCL_DIR=</span><span class="nv">$PWD</span><span class="s2">/cmake/Modules"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--target-cuda<span class="w"> </span>--target-hip<span class="o">=</span>gfx90a
 </pre></div>
 </div>
