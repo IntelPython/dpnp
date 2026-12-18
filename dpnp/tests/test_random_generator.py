@@ -639,7 +639,9 @@ class TestMRG32k3a:
         bg.state = {"bit_generator": "MRG32k3a", "state": {"s1": s1, "s2": s2}}
         return bg
 
-    @pytest.mark.parametrize("n", [1, 127, 128, 129, 2000])
+    # 128 * 300 + 1 values take work-items up to 0x12C, which use every
+    # part of the substream jump
+    @pytest.mark.parametrize("n", [1, 127, 128, 129, 2000, 128 * 300 + 1])
     @pytest.mark.parametrize(
         "s1, s2",
         [
