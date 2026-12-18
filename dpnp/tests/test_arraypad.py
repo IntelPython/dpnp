@@ -307,11 +307,12 @@ class TestPad:
 
     @pytest.mark.parametrize(
         "dtype, data, end_values",
-        zip_params(
-            [numpy.uint32, numpy.uint64] + get_all_dtypes(no_none=True),
-            [[3], [0]],
-            [0, 3],
-        ),
+        [
+            (dtype, data, end_values)
+            for dtype in [numpy.uint32, numpy.uint64]
+            for data, end_values in [([3], 0), ([0], 3)]
+        ]
+        + zip_params(get_all_dtypes(no_none=True), [[3], [0]], [0, 3]),
     )
     def test_linear_ramp_negative_diff(self, dtype, data, end_values):
         """
