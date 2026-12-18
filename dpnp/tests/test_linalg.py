@@ -4931,7 +4931,8 @@ class TestNorm:
             [0, None],
             [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf],
             get_all_dtypes(no_none=True),
-        ),
+        )
+        + [(True, None, None, dpnp.float32)],
     )
     def test_1D(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array(10, dtype)
@@ -4982,7 +4983,10 @@ class TestNorm:
             [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc"],
             get_all_dtypes(no_none=True),
         )
-        + [(True, (0, 1), -2, get_complex_dtypes()[-1])],
+        + [
+            (True, (0, 1), -2, get_complex_dtypes()[-1]),
+            (True, None, None, dpnp.float32),
+        ],
     )
     def test_ND(self, dtype, ord, axis, keepdims):
         a = generate_random_numpy_array((2, 3, 4, 5), dtype)
@@ -5018,6 +5022,7 @@ class TestNorm:
             (False, (0, 1), -2, dpnp.float32),
             (False, -1, dpnp.inf, get_complex_dtypes()[-1]),
             (True, (0, 1), -2, dpnp.complex64),
+            (True, None, None, dpnp.float32),
         ],
     )
     def test_usm_ndarray(self, dtype, ord, axis, keepdims):
@@ -5163,7 +5168,8 @@ class TestNorm:
             [True, False],
             [0, None],
             [None, -dpnp.inf, -2, -1, 0, 1, 2, 3.5, dpnp.inf],
-        ),
+        )
+        + [(True, None, 2)],
     )
     def test_vector_norm_1D(self, ord, axis, keepdims):
         a = generate_random_numpy_array(10)
@@ -5182,7 +5188,8 @@ class TestNorm:
             [True, False],
             [-1, 0, (0, 1), (-1, -2), (0, 1, -2, -1), None],
             [None, -dpnp.inf, -2, -1, 1, 2, 3.5, dpnp.inf],
-        ),
+        )
+        + [(True, None, 2)],
     )
     def test_vector_norm_ND(self, ord, axis, keepdims):
         a = numpy.arange(120).reshape(2, 3, 4, 5)
