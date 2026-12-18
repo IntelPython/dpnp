@@ -3272,10 +3272,27 @@ class Generator:
         # turn, of the trials left with the probability of the category
         # conditioned on not being any of the previous ones. Parameters
         # broadcast along the leading dimensions only repeat along the rows.
-        pv = dpnp.asarray(pvals, dtype=ft, usm_type=usm_type, sycl_queue=queue)
-        if not _repeats_along_samples(pv.shape[:-1], batch):
-            pv = dpnp.broadcast_to(pv, batch + (d,))
-        pv = dpnp.ascontiguousarray(pv).reshape(-1, d)
+        p_params = (pvals,)
+        if on_host and ft == numpy.float32:
+            # a float32 complement of a conditional p rounded to 1 is 0, so
+            # the host takes the conditionals and complements in float64
+            remaining = numpy.subtract.accumulate(
+                numpy.concatenate(
+                    (numpy.ones_like(pvals[..., :1]), pvals[..., :-1]), axis=-1
+                ),
+                axis=-1,
+            )
+            live = remaining > 0
+            with numpy.errstate(divide="ignore", invalid="ignore"):
+                prob = numpy.where(live, pvals / remaining, 0.0)
+                q = numpy.where(live, (remaining - pvals) / remaining, 1.0)
+            p_params = (prob.clip(0, 1), q.clip(0, 1))
+        pv_params = []
+        for x in p_params:
+            pv = dpnp.asarray(x, dtype=ft, usm_type=usm_type, sycl_queue=queue)
+            if not _repeats_along_samples(pv.shape[:-1], batch):
+                pv = dpnp.broadcast_to(pv, batch + (d,))
+            pv_params.append(dpnp.ascontiguousarray(pv).reshape(-1, d))
         if _is_array(n):
             dn = dpnp.asarray(
                 n, dtype=_int64, usm_type=usm_type, sycl_queue=queue
@@ -3287,7 +3304,7 @@ class Generator:
             dn = int(n)
         self._bit_generator._fill(
             ri._multinomial,
-            (dn, pv),
+            (dn, *pv_params),
             res.reshape(rows, d),
             n_items=rows,
             double_precision=ft == numpy.float64,

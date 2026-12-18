@@ -30,6 +30,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include <sycl/sycl.hpp>
 
@@ -110,7 +111,9 @@ public:
 // by NumPy's conditional binomials: category j takes a binomial of the
 // trials left with probability p[j] over the probability left. Row r takes
 // its trials from n[r] and its probabilities from row r % p_rows of
-// `pvals`. The rows are drawn in the strided layout of the engine.
+// `pvals`. With `qvals`, `pvals` holds the conditional probabilities and
+// `qvals` their complements, both taken by the host in double precision.
+// The rows are drawn in the strided layout of the engine.
 template <typename EngineTraitsT, typename T>
 class MultinomialFunctor
 {
@@ -118,6 +121,7 @@ private:
     EngineState state_;
     Param<std::int64_t> n_;
     const T *pvals_ = nullptr;
+    const T *qvals_ = nullptr;
     std::size_t p_rows_ = 0;
     std::size_t d_ = 0;
     std::int64_t *out_ = nullptr;
@@ -128,13 +132,14 @@ public:
     MultinomialFunctor(const EngineState &state,
                        const Param<std::int64_t> &n,
                        const T *pvals,
+                       const T *qvals,
                        const std::size_t p_rows,
                        const std::size_t d,
                        std::int64_t *out,
                        const std::size_t rows,
                        const std::size_t n_wi)
-        : state_(state), n_(n), pvals_(pvals), p_rows_(p_rows), d_(d),
-          out_(out), rows_(rows), n_wi_(n_wi)
+        : state_(state), n_(n), pvals_(pvals), qvals_(qvals), p_rows_(p_rows),
+          d_(d), out_(out), rows_(rows), n_wi_(n_wi)
     {
     }
 
@@ -151,22 +156,31 @@ public:
             // int64 from binomial()
             std::uint64_t left =
                 static_cast<std::uint64_t>(n_[ElementIndex<true>{r}]);
-            const T *pv = pvals_ + (r % p_rows_) * d_;
+            const std::size_t p_off = (r % p_rows_) * d_;
+            const T *pv = pvals_ + p_off;
             std::int64_t *o = out_ + r * d_;
             T remaining = T(1);
             for (std::size_t j = 0; j + 1 < d_; ++j) {
                 const T pj = pv[j];
-                T prob = T(0);
-                if (remaining > T(0)) {
-                    // clipped to [0, 1], NaN kept
-                    prob = pj / remaining;
-                    prob = (prob < T(0)) ? T(0) : ((prob > T(1)) ? T(1) : prob);
+                T prob = pj;
+                T q = std::numeric_limits<T>::quiet_NaN();
+                if (qvals_) {
+                    q = qvals_[p_off + j];
+                }
+                else {
+                    prob = T(0);
+                    if (remaining > T(0)) {
+                        // clipped to [0, 1], NaN kept
+                        prob = pj / remaining;
+                        prob = (prob < T(0)) ? T(0)
+                                             : ((prob > T(1)) ? T(1) : prob);
+                    }
+                    remaining -= pj;
                 }
                 const std::int64_t x =
-                    binomial<T>(bg, static_cast<std::int64_t>(left), prob);
+                    binomial<T>(bg, static_cast<std::int64_t>(left), prob, q);
                 o[j] = x;
                 left -= static_cast<std::uint64_t>(x);
-                remaining -= pj;
             }
             o[d_ - 1] = static_cast<std::int64_t>(left);
         }
