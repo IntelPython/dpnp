@@ -366,18 +366,14 @@ def test_sqrt_complex_fp_special_values(dtype):
     expected = dpt.asarray(expected_np, dtype=dtype)
     tol = dpt.finfo(r.dtype).resolution
 
-    if not dpt.allclose(r, expected, atol=tol, rtol=tol, equal_nan=True):
-        for i in range(r.shape[0]):
-            failure_data = []
-            if not dpt.allclose(
-                r[i], expected[i], atol=tol, rtol=tol, equal_nan=True
-            ):
-                msg = (
-                    f"Test failed for input {z[i]}, i.e. {c_[i]} for index {i}"
-                )
-                msg += f", results were {r[i]} vs. {expected[i]}"
-                failure_data.extend(msg)
-        pytest.skip(reason=msg)
+    failures = [
+        f"sqrt({c_[i]}) = {r[i]}, expected {expected[i]}"
+        for i in range(r.shape[0])
+        if not dpt.allclose(
+            r[i], expected[i], atol=tol, rtol=tol, equal_nan=True
+        )
+    ]
+    assert not failures, "\n".join(failures)
 
 
 @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
