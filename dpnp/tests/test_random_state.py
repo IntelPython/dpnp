@@ -826,6 +826,8 @@ class TestLegacy:
             # n is checked before an empty pvals returns
             ("multinomial", (-1, [])),
             ("multinomial", (numpy.array(-1), [])),
+            ("multinomial", (2**63, [])),
+            ("multinomial", (2**100, [0.5, 0.5])),
             ("multinomial", (5, 0.5)),
             ("multinomial", (5, [[0.5, 0.5]])),
             ("multinomial", (5, [0.7, 0.7, 0.1])),
