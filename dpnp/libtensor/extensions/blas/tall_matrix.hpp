@@ -1,0 +1,257 @@
+//*****************************************************************************
+// Copyright (c) 2026, Intel Corporation
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+// - Redistributions of source code must retain the above copyright notice,
+//   this list of conditions and the following disclaimer.
+// - Redistributions in binary form must reproduce the above copyright notice,
+//   this list of conditions and the following disclaimer in the documentation
+//   and/or other materials provided with the distribution.
+// - Neither the name of the copyright holder nor the names of its contributors
+//   may be used to endorse or promote products derived from this software
+//   without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+//*****************************************************************************
+
+#pragma once
+
+#include <algorithm>
+#include <complex>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <type_traits>
+#include <vector>
+
+#include <oneapi/mkl.hpp>
+#include <sycl/sycl.hpp>
+
+#include "utils/sycl_alloc_utils.hpp"
+#include "utils/type_utils.hpp"
+
+// TODO: remove once oneMKL's GPU gemv and gemm are fast on tall matrices, see
+// https://github.com/IntelPython/dpnp/issues/3149
+//
+// oneMKL's GPU gemv is many times slower than reading A when A has short
+// contiguous rows, and throws once it has 2**24 of them. Its gemm is also slow
+// when the output is tiny and the reduction long. These compute such products
+// with a kernel of dpnp's own or with oneMKL calls of shapes it handles well.
+namespace dpnp::extensions::blas::tall_matrix
+{
+namespace mkl_blas = oneapi::mkl::blas;
+namespace type_utils = dpnp::tensor::type_utils;
+namespace alloc_utils = dpnp::tensor::alloc_utils;
+using oneapi::mkl::transpose;
+
+namespace detail
+{
+// below this many rows gemv costs little more than its launch, and the
+// alternatives only add to it
+inline constexpr std::int64_t min_rows = 32768;
+
+// up to this many columns, one work-item per row reads A at close to the
+// bandwidth limit
+inline constexpr std::int64_t max_cols_per_item = 32;
+inline constexpr std::size_t max_wg_size = 256;
+
+// One work-item per row. Each load of a sub-group is strided by lda, but its
+// rows are one contiguous block, so every cache line comes from memory once.
+// Rows stay independent, so a NaN or an infinity stays in its own row.
+template <typename T>
+struct RowPerWorkItem
+{
+    const T *a;
+    std::int64_t lda;
+    const T *x;
+    std::int64_t incx;
+    T *y;
+    std::int64_t incy;
+    std::int64_t rows;
+    std::int64_t cols;
+    T alpha;
+    T beta;
+
+    void operator()(sycl::nd_item<1> it) const
+    {
+        const std::int64_t i = it.get_global_id(0);
+        if (i >= rows) {
+            return;
+        }
+        const T *row = a + i * lda;
+        T acc(0);
+        for (std::int64_t j = 0; j < cols; ++j) {
+            acc += row[j] * x[j * incx];
+        }
+        // y is not read when beta is zero, as in BLAS
+        T *yi = y + i * incy;
+        *yi = (beta == T(0)) ? alpha * acc : alpha * acc + beta * (*yi);
+    }
+};
+
+template <typename T>
+class gemv_row_per_work_item_krn;
+
+// gemm with one column beats gemv up to this many columns, but past it the
+// reduction-heavy gemm kernels lose, earlier for wider elements
+template <typename T>
+constexpr std::int64_t max_cols_as_gemm()
+{
+    if constexpr (std::is_same_v<T, std::complex<double>>) {
+        return 64;
+    }
+    else if constexpr (type_utils::is_complex_v<T>) {
+        return 128;
+    }
+    else {
+        return 256;
+    }
+}
+
+// split a long reduction into about this many chunks of a fixed length
+inline constexpr std::int64_t target_chunks = 64;
+inline constexpr std::int64_t min_chunk = 256;
+inline constexpr std::int64_t max_chunk = 65536;
+// only when the output is this small, so that the partials stay small
+inline constexpr std::int64_t max_tiny_output = 4096;
+inline constexpr std::int64_t min_long_reduction = 32768;
+} // namespace detail
+
+// y = alpha * A x + beta * y, A with `rows` contiguous rows of `cols`
+// elements `lda` apart. x and y BLAS-style (lowest address for a negative
+// stride). Returns nothing when gemv is the better call.
+template <typename T>
+std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
+                                           const std::int64_t rows,
+                                           const std::int64_t cols,
+                                           const T alpha,
+                                           const T *a,
+                                           const std::int64_t lda,
+                                           const T *x,
+                                           const std::int64_t incx,
+                                           const T beta,
+                                           T *y,
+                                           const std::int64_t incy,
+                                           const std::vector<sycl::event> &deps)
+{
+    if (rows < detail::min_rows || cols < 1 || !q.get_device().is_gpu()) {
+        return std::nullopt;
+    }
+
+    if (cols <= detail::max_cols_per_item) {
+        // the logical first elements of x and y
+        const T *x0 = (incx < 0) ? x + (cols - 1) * (-incx) : x;
+        T *y0 = (incy < 0) ? y + (rows - 1) * (-incy) : y;
+        const std::size_t wg_size = std::min(
+            detail::max_wg_size,
+            q.get_device().get_info<sycl::info::device::max_work_group_size>());
+        const std::size_t n_wg = (rows + wg_size - 1) / wg_size;
+        return q.submit([&](sycl::handler &cgh) {
+            cgh.depends_on(deps);
+            cgh.parallel_for<detail::gemv_row_per_work_item_krn<T>>(
+                sycl::nd_range<1>(n_wg * wg_size, wg_size),
+                detail::RowPerWorkItem<T>{a, lda, x0, incx, y0, incy, rows,
+                                          cols, alpha, beta});
+        });
+    }
+    if (cols <= detail::max_cols_as_gemm<T>() && incx > 0 && incy > 0) {
+        // x and y as one-column matrices, their strides as leading dimensions
+        return mkl_blas::row_major::gemm(q, transpose::N, transpose::N, rows, 1,
+                                         cols, alpha, a, lda, x, incx, beta, y,
+                                         incy, deps);
+    }
+    return std::nullopt;
+}
+
+// C = op(A) op(B) for a tiny m x n output C and a long reduction k, with C
+// contiguous: one gemm_batch over chunks of k, then their sum. Returns
+// nothing when a single gemm is the better call.
+template <typename T>
+std::optional<sycl::event>
+    gemm_long_reduction(sycl::queue &q,
+                        const bool is_row_major,
+                        const transpose trans_a,
+                        const transpose trans_b,
+                        const std::int64_t m,
+                        const std::int64_t n,
+                        const std::int64_t k,
+                        const T *a,
+                        const std::int64_t lda,
+                        const T *b,
+                        const std::int64_t ldb,
+                        T *c,
+                        const std::int64_t ldc,
+                        const std::vector<sycl::event> &deps)
+{
+    const std::int64_t out_size = m * n;
+    if (!q.get_device().is_gpu() || out_size > detail::max_tiny_output ||
+        k < detail::min_long_reduction || ldc != (is_row_major ? n : m)) {
+        return std::nullopt;
+    }
+    // whether consecutive elements along k are a leading dimension apart
+    const bool a_k_is_major = is_row_major == (trans_a != transpose::N);
+    const bool b_k_is_major = is_row_major == (trans_b == transpose::N);
+    // with k contiguous and millions long, oneMKL's gemm and gemm_batch give
+    // wrong results on Intel Data Center GPU Max
+    if (!a_k_is_major || !b_k_is_major) {
+        return std::nullopt;
+    }
+    std::int64_t chunk = detail::min_chunk;
+    while (4 * chunk <= detail::max_chunk &&
+           4 * chunk * detail::target_chunks <= k) {
+        chunk *= 4;
+    }
+    const std::int64_t n_chunks = k / chunk;
+    const std::int64_t tail = k - n_chunks * chunk;
+
+    auto parts_owner =
+        alloc_utils::smart_malloc_device<T>(n_chunks * out_size + n_chunks, q);
+    T *parts = parts_owner.get();
+    T *ones = parts + n_chunks * out_size;
+    const sycl::event ones_ev = q.fill<T>(ones, T(1), n_chunks);
+
+    sycl::event ev;
+    if (is_row_major) {
+        ev = mkl_blas::row_major::gemm_batch(
+            q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
+            chunk * ldb, T(0), parts, n, out_size, n_chunks, deps);
+    }
+    else {
+        ev = mkl_blas::column_major::gemm_batch(
+            q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
+            chunk * ldb, T(0), parts, m, out_size, n_chunks, deps);
+    }
+    // C, contiguous, is the sum of the n_chunks partial outputs
+    ev = mkl_blas::row_major::gemv(q, transpose::T, n_chunks, out_size, T(1),
+                                   parts, out_size, ones, 1, T(0), c, 1,
+                                   {ev, ones_ev});
+    alloc_utils::async_smart_free(q, {ev}, parts_owner);
+    if (tail > 0) {
+        const T *a_tail = a + n_chunks * chunk * lda;
+        const T *b_tail = b + n_chunks * chunk * ldb;
+        if (is_row_major) {
+            ev = mkl_blas::row_major::gemm(q, trans_a, trans_b, m, n, tail,
+                                           T(1), a_tail, lda, b_tail, ldb, T(1),
+                                           c, ldc, {ev});
+        }
+        else {
+            ev = mkl_blas::column_major::gemm(q, trans_a, trans_b, m, n, tail,
+                                              T(1), a_tail, lda, b_tail, ldb,
+                                              T(1), c, ldc, {ev});
+        }
+    }
+    return ev;
+}
+} // namespace dpnp::extensions::blas::tall_matrix
