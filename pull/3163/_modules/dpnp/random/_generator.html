@@ -1563,7 +1563,11 @@
             <span class="k">if</span> <span class="n">val</span> <span class="o">&gt;</span> <span class="n">_POISSON_LAM_MAX</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> value too large"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">xp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="n">_POISSON_LAM_MAX</span><span class="p">):</span>
+            <span class="n">lam_max</span> <span class="o">=</span> <span class="n">_POISSON_LAM_MAX</span>
+            <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">dpnp</span> <span class="ow">and</span> <span class="n">val</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
+                <span class="c1"># the bound rounds up to 2**63 in float32 without fp64</span>
+                <span class="n">lam_max</span> <span class="o">=</span> <span class="n">_F32_LT_2_63</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">xp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="n">lam_max</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> value too large"</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">xp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> contains NaNs"</span><span class="p">)</span>
@@ -4456,7 +4460,10 @@
         <span class="c1"># Draw the categories in turn, each from a binomial of the trials</span>
         <span class="c1"># left with the probability of the category conditioned on not</span>
         <span class="c1"># being any of the previous ones</span>
-        <span class="k">if</span> <span class="n">on_host</span><span class="p">:</span>
+        <span class="c1"># a float32 device complement of p rounded to 1 is 0, so batched</span>
+        <span class="c1"># host pvals take theirs on the host then</span>
+        <span class="n">host_p</span> <span class="o">=</span> <span class="n">on_host</span> <span class="ow">and</span> <span class="p">(</span><span class="n">pvals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">ft</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">host_p</span><span class="p">:</span>
             <span class="n">remaining</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">pvals</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
@@ -4464,7 +4471,7 @@
         <span class="n">dn</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">else</span> <span class="n">n</span>
         <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
             <span class="n">pj</span> <span class="o">=</span> <span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">on_host</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">host_p</span><span class="p">:</span>
                 <span class="c1"># 1 - prob in float64, as binomial takes it from the host</span>
                 <span class="n">live</span> <span class="o">=</span> <span class="n">remaining</span> <span class="o">&gt;</span> <span class="mi">0</span>
                 <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
