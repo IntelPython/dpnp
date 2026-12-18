@@ -541,16 +541,17 @@ class TestPyIntScalar:
         assert_equal(getattr(dpnp, op)(ia, val), getattr(numpy, op)(a, val))
         assert_equal(getattr(dpnp, op)(val, ia), getattr(numpy, op)(val, a))
 
+    @pytest.mark.parametrize("xp", [dpnp, numpy])
     @pytest.mark.parametrize(
-        "xp, op, val, dt, res_dt",
+        "op, val, dt, res_dt",
         zip_params(
-            [dpnp, numpy],
             LOGICAL_OPS,
             [2**63, -(2**63) - 1],
             get_all_dtypes(no_none=True),
-            [None, bool],
+            # twice as long as the values, so each value meets both
+            [None, None, bool, bool],
         )
-        + [(dpnp, "logical_and", -(2**63) - 1, dpnp.bool, None)],
+        + [("logical_and", -(2**63) - 1, dpnp.bool, None)],
     )
     def test_logical_out_of_int64_range(self, xp, op, val, dt, res_dt):
         a = xp.array([0, 1], dtype=dt)
