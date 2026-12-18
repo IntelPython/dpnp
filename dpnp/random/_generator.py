@@ -2954,6 +2954,8 @@ class Generator:
 
             def _to_bound(x, exact, shift):
                 if dpnp.is_supported_array_type(x):
+                    # as a host bound, which int() rejects
+                    _check_device_cast(x, dtype)
                     x = dpnp.asarray(x, dtype=wide, sycl_queue=queue)
                     return (x - shift if shift else x).astype(dtype, copy=False)
                 if not _is_array(x):
