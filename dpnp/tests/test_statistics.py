@@ -1664,8 +1664,9 @@ class TestMedianSelect:
 
     # the mean of the two middle integers is rounded once, also to float32 as
     # on devices without fp64
+    @pytest.mark.parametrize("res_dtype", ["f4", None])
     @pytest.mark.parametrize(
-        "row, dtype, res_dtype",
+        "row, dtype",
         # the rows beyond the int32 range are on an odd position of int64
         zip_params(
             [
@@ -1676,7 +1677,6 @@ class TestMedianSelect:
                 [3, 4],
             ],
             get_integer_dtypes(no_unsigned=True),
-            ["f4", None],
         ),
     )
     def test_ext_integer_mean(self, row, dtype, res_dtype):
