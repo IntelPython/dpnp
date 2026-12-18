@@ -4,7 +4,7 @@ from numpy.testing import assert_raises_regex
 
 import dpnp
 
-from .helper import numpy_version, zip_params
+from .helper import numpy_version
 
 if numpy_version() >= "2.0.0":
     from numpy._core.numerictypes import sctypes
@@ -28,13 +28,15 @@ class TestIsDType:
     }
 
     @pytest.mark.parametrize(
-        "dt_group, dt, close_dt",
-        zip_params(
-            [None] + list(dtype_group.keys()),
-            [dpnp.complex128, dpnp.float64, dpnp.uint64, dpnp.int64],
-            [dpnp.complex64, dpnp.float32, dpnp.uint32, dpnp.int32],
-        ),
+        "dt, close_dt",
+        [
+            (dpnp.int64, dpnp.int32),
+            (dpnp.uint64, dpnp.uint32),
+            (dpnp.float64, dpnp.float32),
+            (dpnp.complex128, dpnp.complex64),
+        ],
     )
+    @pytest.mark.parametrize("dt_group", [None] + list(dtype_group.keys()))
     def test_basic(self, dt, close_dt, dt_group):
         # First check if same dtypes return "True" and different ones
         # give "False" (even if they're close in the dtype hierarchy).
