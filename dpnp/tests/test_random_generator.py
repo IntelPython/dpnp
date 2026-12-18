@@ -641,6 +641,9 @@ class TestFloatMethods:
         assert numpy.isfinite(res).all()
         assert abs(res.mean() * df / nonc - 1) < 1e-6
 
+        res = rng.noncentral_chisquare(numpy.nan, nonc, size=100, dtype=dtype)
+        assert dpnp.isnan(res).all()
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
     def test_vonmises(self, kappa, dtype):
