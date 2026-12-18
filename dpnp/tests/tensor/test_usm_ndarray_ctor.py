@@ -861,49 +861,24 @@ def test_setitem_scalar_non_native_byte_order(val, dtype):
 
 # these float to integer casts are undefined in C++, so the fill must give
 # what the copy kernel gives on the same device
-_CAST_VALS = [
-    np.nan,
-    np.inf,
-    -np.inf,
-    1e300,
-    -1e300,
-    1e10,
-    -1.0,
-    np.float32(-1),
-    np.float16(-np.inf),
-    1e10 + 1j,
-]
-
-
-def _cast_case_id(v):
-    if v is Ellipsis:
-        return "key0"
-    if isinstance(v, tuple):
-        return "key1"
-    if isinstance(v, (float, complex, np.generic)):
-        return repr(v)
-    return None
-
-
-_CAST_CASES = zip_params(
-    [Ellipsis, (slice(None), 1)], _CAST_VALS, _integral_dtypes
-)
-_CAST_CASES += [
-    case
-    for case in (
-        (Ellipsis, val, dtype)
-        for val in (-1.0, np.float32(-1), np.float16(-np.inf), 1e10 + 1j)
-        for dtype in _integral_dtypes
-    )
-    if repr(case) not in map(repr, _CAST_CASES)
-]
-
-
+@pytest.mark.parametrize("dtype", _integral_dtypes)
 @pytest.mark.parametrize(
-    "key, val, dtype",
-    _CAST_CASES,
-    ids=_cast_case_id,
+    "val",
+    [
+        np.nan,
+        np.inf,
+        -np.inf,
+        1e300,
+        -1e300,
+        1e10,
+        -1.0,
+        np.float32(-1),
+        np.float16(-np.inf),
+        1e10 + 1j,
+    ],
+    ids=repr,
 )
+@pytest.mark.parametrize("key", [Ellipsis, (slice(None), 1)])
 @pytest.mark.filterwarnings("error")
 def test_setitem_scalar_cast_matches_copy(key, val, dtype):
     q = get_queue_or_skip()
