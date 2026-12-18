@@ -107,23 +107,21 @@ bool sub_group_any_non_finite(const sycl::sub_group &sbgroup, const T &v)
 template <typename Results,
           typename AData,
           typename VData,
-          typename Op,
-          typename Red,
+          typename MulAdd,
           typename InA>
 void process_block(Results &results,
                    std::uint32_t r_size,
                    AData &a_data,
                    VData &v_data,
                    std::uint32_t block_size,
-                   Op op,
-                   Red red,
+                   MulAdd mul_add,
                    InA in_a)
 {
     for (std::uint32_t i = 0; i < block_size; ++i) {
         auto v_val = v_data.broadcast(i);
         for (std::uint32_t r = 0; r < r_size; ++r) {
             if (in_a(r, i)) {
-                results[r] = red(results[r], op(a_data[r], v_val));
+                results[r] = mul_add(results[r], a_data[r], v_val);
             }
         }
         a_data.advance_left();
@@ -135,15 +133,13 @@ template <typename SizeT,
           typename Results,
           typename AData,
           typename VData,
-          typename Op,
-          typename Red>
+          typename MulAdd>
 void process_block(Results &results,
                    std::uint32_t r_size,
                    AData &a_data,
                    VData &v_data,
                    std::uint32_t block_size,
-                   Op op,
-                   Red red,
+                   MulAdd mul_add,
                    const bool check,
                    const SizeT a_pos,
                    const SizeT a_size)
@@ -151,13 +147,13 @@ void process_block(Results &results,
     if (check) {
         const SizeT sg_size = a_data.size_x();
         process_block(
-            results, r_size, a_data, v_data, block_size, op, red,
+            results, r_size, a_data, v_data, block_size, mul_add,
             [a_pos, a_size, sg_size](std::uint32_t r, std::uint32_t i) {
                 return a_pos + r * sg_size + i < a_size;
             });
     }
     else {
-        process_block(results, r_size, a_data, v_data, block_size, op, red,
+        process_block(results, r_size, a_data, v_data, block_size, mul_add,
                       [](std::uint32_t, std::uint32_t) { return true; });
     }
 }
@@ -166,8 +162,7 @@ void process_block(Results &results,
 template <std::uint32_t WorkPI,
           typename SpanT,
           typename KernelT,
-          typename OpT,
-          typename RedT,
+          typename MulAddT,
           typename ResultT,
           template <typename, std::uint32_t> class RegistryDataT,
           template <typename, std::uint32_t> class RegistryWindowT>
@@ -176,8 +171,7 @@ class SlidingWindow1dFunctor
 private:
     const SpanT a;
     const KernelT v;
-    const OpT op;
-    const RedT red;
+    const MulAddT mul_add;
     ResultT out;
 
     static constexpr std::uint32_t default_reg_data_size = 1;
@@ -186,10 +180,9 @@ private:
 public:
     SlidingWindow1dFunctor(const SpanT &a_,
                            const KernelT &v_,
-                           const OpT &op_,
-                           const RedT &red_,
+                           const MulAddT &mul_add_,
                            ResultT &out_)
-        : a(a_), v(v_), op(op_), red(red_), out(out_)
+        : a(a_), v(v_), mul_add(mul_add_), out(out_)
     {
     }
 
@@ -241,7 +234,7 @@ public:
                 reads_padding &&
                 detail::sub_group_any_non_finite(sbgroup, v_data.value());
             detail::process_block(results, results_num, a_data, v_data,
-                                  chunk_size_, op, red, check, a_pos, a.size());
+                                  chunk_size_, mul_add, check, a_pos, a.size());
 
             if (b != chunks_count - 1) {
                 a_ptr = a_data.load_lane(a_data.size_y() - 1, a_ptr,
@@ -270,8 +263,7 @@ public:
 template <std::uint32_t WorkPI,
           typename SpanT,
           typename KernelT,
-          typename OpT,
-          typename RedT,
+          typename MulAddT,
           typename ResultT,
           template <typename, std::uint32_t> class RegistryDataT,
           template <typename, std::uint32_t> class RegistryWindowT>
@@ -280,8 +272,7 @@ class SlidingWindow1dSmallFunctor
 private:
     const SpanT a;
     const KernelT v;
-    const OpT op;
-    const RedT red;
+    const MulAddT mul_add;
     ResultT out;
 
     static constexpr std::uint32_t default_reg_data_size = 1;
@@ -290,10 +281,9 @@ private:
 public:
     SlidingWindow1dSmallFunctor(const SpanT &a_,
                                 const KernelT &v_,
-                                const OpT &op_,
-                                const RedT &red_,
+                                const MulAddT &mul_add_,
                                 ResultT &out_)
-        : a(a_), v(v_), op(op_), red(red_), out(out_)
+        : a(a_), v(v_), mul_add(mul_add_), out(out_)
     {
     }
 
@@ -339,8 +329,8 @@ public:
 
         const bool check = reads_padding && detail::sub_group_any_non_finite(
                                                 sbgroup, v_data.value());
-        detail::process_block(results, results_num, a_data, v_data, v_size, op,
-                              red, check, glid - a.pad(), a.size());
+        detail::process_block(results, results_num, a_data, v_data, v_size,
+                              mul_add, check, glid - a.pad(), a.size());
 
         auto *const out_ptr = out.begin();
         // auto *const out_end = out.end();

@@ -40,6 +40,7 @@
 
 // dpnp tensor headers
 #include "utils/type_dispatch.hpp"
+#include "utils/type_utils.hpp"
 
 #include "sliding_dot_product1d.hpp"
 #include "sliding_window1d.hpp"
@@ -54,6 +55,23 @@ using namespace ext::common;
 
 namespace
 {
+// one expression, so that -ffp-contract=on can fuse it, and the textbook
+// complex product of NumPy's dot instead of the C99 one (__muldc3)
+struct MulAdd
+{
+    template <typename T>
+    T operator()(const T &acc, const T &a, const T &v) const
+    {
+        if constexpr (dpnp::tensor::type_utils::is_complex_v<T>) {
+            return T(acc.real() + a.real() * v.real() - a.imag() * v.imag(),
+                     acc.imag() + a.real() * v.imag() + a.imag() * v.real());
+        }
+        else {
+            return acc + a * v;
+        }
+    }
+};
+
 template <typename T>
 struct SlidingDotProductF
 {
@@ -87,16 +105,14 @@ struct SlidingDotProductF
             if (v_size > 8) {
                 const auto nd_range =
                     make_ndrange(work_size, local_size, WorkPI);
-                submit_sliding_window1d<WorkPI>(
-                    input, kernel, std::multiplies<>{}, std::plus<>{}, result,
-                    nd_range, cgh);
+                submit_sliding_window1d<WorkPI>(input, kernel, MulAdd{}, result,
+                                                nd_range, cgh);
             }
             else {
                 const auto nd_range =
                     make_ndrange(work_size, local_size, WorkPI);
                 submit_sliding_window1d_small_kernel<WorkPI>(
-                    input, kernel, std::multiplies<>{}, std::plus<>{}, result,
-                    nd_range, cgh);
+                    input, kernel, MulAdd{}, result, nd_range, cgh);
             }
         });
     }
