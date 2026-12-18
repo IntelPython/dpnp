@@ -1324,21 +1324,21 @@
     <span class="n">rs</span> <span class="o">=</span> <span class="n">_get_random_state</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="p">)</span>
     <span class="n">bit_generator</span> <span class="o">=</span> <span class="n">rs</span><span class="o">.</span><span class="n">_generator</span><span class="o">.</span><span class="n">bit_generator</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">bit_generator</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Philox4x3210</span><span class="p">:</span>
-        <span class="n">rs</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">seeded</span> <span class="o">=</span> <span class="n">rs</span><span class="o">.</span><span class="n">_make_bit_generator</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">_reseed_in_place</span><span class="p">(</span>
-            <span class="n">bit_generator</span><span class="p">,</span>
-            <span class="nb">type</span><span class="p">(</span><span class="n">bit_generator</span><span class="p">)(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">bit_generator</span><span class="o">.</span><span class="n">sycl_queue</span><span class="p">),</span>
-        <span class="p">)</span>
+        <span class="n">seeded</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">bit_generator</span><span class="p">)(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">bit_generator</span><span class="o">.</span><span class="n">sycl_queue</span><span class="p">)</span>
 
-    <span class="c1"># spawn from the seed sequence of the reseeded bit generator itself, so</span>
-    <span class="c1"># that its own children differ from those of the new states</span>
-    <span class="n">source</span> <span class="o">=</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">seed_seq</span>
-    <span class="n">lock</span> <span class="o">=</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">lock</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">_ISpawnableSeedSequence</span><span class="p">):</span>
-        <span class="n">source</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">generate_state</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
-        <span class="n">lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-    <span class="k">with</span> <span class="n">_random_states_lock</span><span class="p">:</span>
+    <span class="c1"># a concurrent seed() could otherwise publish the sequence of the other</span>
+    <span class="c1"># seed; the lock order is that of _get_random_state</span>
+    <span class="k">with</span> <span class="n">_random_states_lock</span><span class="p">,</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
+        <span class="n">_reseed_in_place</span><span class="p">(</span><span class="n">bit_generator</span><span class="p">,</span> <span class="n">seeded</span><span class="p">)</span>
+        <span class="c1"># spawn from the seed sequence of the reseeded bit generator itself,</span>
+        <span class="c1"># so that its own children differ from those of the new states</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">seed_seq</span>
+        <span class="n">lock</span> <span class="o">=</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">lock</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">_ISpawnableSeedSequence</span><span class="p">):</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">generate_state</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+            <span class="n">lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
         <span class="n">_seed_source</span> <span class="o">=</span> <span class="n">source</span>
         <span class="n">_seed_source_lock</span> <span class="o">=</span> <span class="n">lock</span></div>
 

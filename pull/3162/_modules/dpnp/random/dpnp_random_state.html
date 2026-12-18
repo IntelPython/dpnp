@@ -1281,8 +1281,11 @@
 <span class="sd">    """</span>
 
     <span class="c1"># pylint: disable=protected-access</span>
-    <span class="n">bit_generator</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">seeded</span><span class="o">.</span><span class="n">state</span>
-    <span class="n">bit_generator</span><span class="o">.</span><span class="n">_seed_seq</span> <span class="o">=</span> <span class="n">seeded</span><span class="o">.</span><span class="n">seed_seq</span>
+    <span class="c1"># a concurrent reseed could otherwise leave the state of one seed with</span>
+    <span class="c1"># the seed sequence of the other</span>
+    <span class="k">with</span> <span class="n">bit_generator</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
+        <span class="n">bit_generator</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">seeded</span><span class="o">.</span><span class="n">state</span>
+        <span class="n">bit_generator</span><span class="o">.</span><span class="n">_seed_seq</span> <span class="o">=</span> <span class="n">seeded</span><span class="o">.</span><span class="n">seed_seq</span>
 
 
 <div class="viewcode-block" id="RandomState">
@@ -1930,10 +1933,13 @@
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"__int__"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"__index__"</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"an integer is required"</span><span class="p">)</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">pvals</span><span class="p">):</span>
-            <span class="n">pvals</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="n">ndim</span> <span class="o">=</span> <span class="n">pvals</span><span class="o">.</span><span class="n">ndim</span>
+        <span class="c1"># as NumPy, which takes n as a C integer before it looks at pvals</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">_as_int64</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">))</span>
+        <span class="c1"># Generator.multinomial picks NumPy's message from the type of pvals</span>
+        <span class="n">pvals_arr</span> <span class="o">=</span> <span class="n">pvals</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">pvals_arr</span><span class="p">):</span>
+            <span class="n">pvals_arr</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals_arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">ndim</span> <span class="o">=</span> <span class="n">pvals_arr</span><span class="o">.</span><span class="n">ndim</span>
         <span class="k">if</span> <span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"pvals must be a 1-d sequence"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
@@ -1943,7 +1949,7 @@
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n &lt; 0"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">pvals</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">pvals_arr</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">size</span> <span class="o">=</span> <span class="n">_normalize_size</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
             <span class="n">shape</span> <span class="o">=</span> <span class="p">(()</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">size</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span>
             <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
