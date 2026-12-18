@@ -3534,7 +3534,7 @@ class Generator:
             if pop_size == 0 and not no_samples:
                 raise ValueError(msgs["a_empty"])
 
-        p_host = p_check = None
+        p_host = p_check = log_p = None
         if p is not None:
             if dpnp.is_supported_array_type(p):
                 p_dev = dpnp.asarray(p)
@@ -3560,10 +3560,20 @@ class Generator:
                     raise ValueError(msgs["p_neg"])
                 if abs(p_sum - 1.0) > atol:
                     raise ValueError(msgs["p_sum"])
-            ft = dpnp.default_float_type(sycl_queue=queue)
-            p_dev = dpnp.asarray(
-                p_dev, dtype=ft, usm_type=usm_type, sycl_queue=queue
-            )
+            ft = self._discrete_float_type()
+            if p_host is None or replace:
+                p_dev = dpnp.asarray(
+                    p_dev, dtype=ft, usm_type=usm_type, sycl_queue=queue
+                )
+            else:
+                # the keys take log(p), as a p below the range of ft is 0
+                with numpy.errstate(divide="ignore"):
+                    log_p = dpnp.asarray(
+                        numpy.log(p_host),
+                        dtype=ft,
+                        usm_type=usm_type,
+                        sycl_queue=queue,
+                    )
 
         shape = () if size is None else _normalize_size(size)
         n = int(numpy.prod(shape, dtype=numpy.int64))
@@ -3594,7 +3604,7 @@ class Generator:
                 pop_size, dtype=ft, usm_type=usm_type
             )
             dpnp.log(keys, out=keys)
-            keys -= dpnp.log(p_dev)
+            keys -= dpnp.log(p_dev) if log_p is None else log_p
             idx = dpnp.argsort(keys)[:n].reshape(shape)
         else:
             idx = None

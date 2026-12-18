@@ -2643,6 +2643,15 @@ class TestChoice:
             res = default_rng(seed).choice(3, size=2, replace=False, p=p)
             assert sorted(dpnp.asnumpy(res)) == [1, 2]
 
+    def test_weighted_without_replacement_p_below_float32(
+        self, discrete_precision
+    ):
+        # a host p below the float32 range was 0 there, tied with the zero p
+        p = numpy.array([0.0, 1.0, 1e-100])
+        for seed in range(20):
+            res = default_rng(seed).choice(3, size=2, replace=False, p=p)
+            assert sorted(dpnp.asnumpy(res)) == [1, 2]
+
     def test_weighted_without_replacement(self):
         # every call waits for the device, which is slow on a CPU device
         n = 2000
