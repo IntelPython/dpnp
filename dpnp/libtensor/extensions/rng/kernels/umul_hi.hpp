@@ -30,27 +30,39 @@
 
 #include <cstdint>
 
+#include <sycl/sycl.hpp>
+
 namespace dpnp::kernels::rng
 {
-// The high 64 bits of the 128-bit product a * b, from 32-bit halves, as
-// oneMKL's device RNG computes it. sycl::mul_hi is not used: the Intel GPU
-// compiler gets a 64-bit mul_hi wrong when one operand is a compile-time
-// constant (IGC 2.41 and 2.42). Remove once fixed:
+// The full 64-bit product of two 32-bit values
+inline std::uint64_t umul_wide(const std::uint32_t a, const std::uint32_t b)
+{
+    return (static_cast<std::uint64_t>(sycl::mul_hi(a, b)) << 32) |
+           static_cast<std::uint64_t>(a * b);
+}
+
+// The high 64 bits of the 128-bit product a * b, from 32-bit halves.
+// sycl::mul_hi of 64-bit values is not used: the Intel GPU compiler gets it
+// wrong when one operand is a compile-time constant (IGC 2.41 and 2.42).
+// Remove once fixed:
 // https://github.com/intel/intel-graphics-compiler/issues/479
+// The halves are not multiplied in 64 bits either, as LLVM folds that back
+// into a 128-bit multiply (OpUMulExtended), which the OpenCL CPU runtime
+// 2026.22 can't compile.
 inline std::uint64_t umul_hi(const std::uint64_t a, const std::uint64_t b)
 {
-    const std::uint64_t a_lo = a & 0xffffffffULL;
-    const std::uint64_t a_hi = a >> 32;
-    const std::uint64_t b_lo = b & 0xffffffffULL;
-    const std::uint64_t b_hi = b >> 32;
+    const std::uint32_t a_lo = static_cast<std::uint32_t>(a);
+    const std::uint32_t a_hi = static_cast<std::uint32_t>(a >> 32);
+    const std::uint32_t b_lo = static_cast<std::uint32_t>(b);
+    const std::uint32_t b_hi = static_cast<std::uint32_t>(b >> 32);
 
-    const std::uint64_t lo_lo = a_lo * b_lo;
-    const std::uint64_t hi_lo = a_hi * b_lo;
-    const std::uint64_t lo_hi = a_lo * b_hi;
+    const std::uint64_t lo_lo = umul_wide(a_lo, b_lo);
+    const std::uint64_t hi_lo = umul_wide(a_hi, b_lo);
+    const std::uint64_t lo_hi = umul_wide(a_lo, b_hi);
 
     // the carry out of the low 64 bits
     const std::uint64_t mid =
         (lo_lo >> 32) + (hi_lo & 0xffffffffULL) + (lo_hi & 0xffffffffULL);
-    return a_hi * b_hi + (hi_lo >> 32) + (lo_hi >> 32) + (mid >> 32);
+    return umul_wide(a_hi, b_hi) + (hi_lo >> 32) + (lo_hi >> 32) + (mid >> 32);
 }
 } // namespace dpnp::kernels::rng
