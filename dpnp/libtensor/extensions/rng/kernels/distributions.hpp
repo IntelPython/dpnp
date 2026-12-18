@@ -537,7 +537,8 @@ T noncentral_chisquare(BitGenT &bg,
                        const T df,
                        const T nonc)
 {
-    if (sycl::isnan(nonc)) {
+    // the shortcut for a large nonc below would hide a NaN df
+    if (sycl::isnan(nonc) || sycl::isnan(df)) {
         return std::numeric_limits<T>::quiet_NaN();
     }
     if (nonc == T(0)) {
