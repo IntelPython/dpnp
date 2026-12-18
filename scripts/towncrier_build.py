@@ -42,6 +42,8 @@ from towncrier._shell import cli
 
 
 def _natural_key(name):
+    # "3245.fixed.md" sorts as "3245.fixed.0.md", before "3245.fixed.1.md"
+    name = re.sub(r"^(\d+\.[a-z]+)\.md$", r"\1.0.md", name)
     return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", name)]
 
 
