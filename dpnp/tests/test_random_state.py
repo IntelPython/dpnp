@@ -847,6 +847,7 @@ class TestLegacy:
             ("multinomial", (-1, [])),
             ("multinomial", (numpy.array(-1), [])),
             ("multinomial", (2**63, [])),
+            ("multinomial", (-(2**63) - 1, [])),
             ("multinomial", (2**100, [0.5, 0.5])),
             ("multinomial", (5, 0.5)),
             ("multinomial", (5, [[0.5, 0.5]])),
@@ -1071,6 +1072,13 @@ class TestLegacy:
     def test_multinomial_float_n(self):
         res = RandomState(0).multinomial(5.7, [0.5, 0.5], size=10)
         assert (res.sum(axis=-1) == 5).all()
+
+    def test_multinomial_int64_n(self):
+        # NumPy takes n as a C long, so it overflows above 2**31 on Windows
+        n = 2**40
+        res = RandomState(0).multinomial(n, [0.5, 0.5], size=4)
+        assert res.dtype == dpnp.int64
+        assert (res.sum(axis=-1) == n).all()
 
     def test_dirichlet_nan(self):
         RandomState(0).dirichlet([self.nan, 1.0])

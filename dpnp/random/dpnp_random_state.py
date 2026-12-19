@@ -700,8 +700,11 @@ class RandomState:
                 )
         elif not (hasattr(t, "__int__") or hasattr(t, "__index__")):
             raise TypeError("an integer is required")
-        # as NumPy, which takes n as a C integer before it looks at pvals
-        n = _as_int64(int(n))
+        # as NumPy, which takes n as a C long before it looks at pvals;
+        # dpnp allows the int64 range on Windows, where long is int32
+        n = int(n)
+        if not -_INT64_MAX - 1 <= n <= _INT64_MAX:
+            raise OverflowError("Python int too large to convert to C long")
         # Generator.multinomial picks NumPy's message from the type of pvals
         pvals_arr = pvals
         if not dpnp.is_supported_array_type(pvals_arr):
