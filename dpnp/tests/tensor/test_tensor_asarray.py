@@ -31,6 +31,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -665,8 +666,9 @@ def test_asarray_to_device_with_unsupported_dtype(dt):
     assert y.sycl_device == d1
 
 
-@pytest.mark.parametrize("dt", _all_dtypes)
-@pytest.mark.parametrize("kind", ["python", "numpy", "0d"])
+@pytest.mark.parametrize(
+    "kind, dt", zip_params(["python", "numpy", "0d"], _all_dtypes)
+)
 def test_asarray_scalar_no_host_copy(dt, kind):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt, q)

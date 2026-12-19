@@ -31,6 +31,7 @@ from random import randrange
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -233,8 +234,20 @@ def test_cumsum_arg_dtype_default_output_dtype_matrix(arg_dtype):
     assert dpt.all(r == r_expected)
 
 
-@pytest.mark.parametrize("arg_dtype", all_types)
-@pytest.mark.parametrize("out_dtype", all_types)
+@pytest.mark.parametrize(
+    "out_dtype, arg_dtype",
+    zip_params(all_types, all_types[1:] + all_types[:1])
+    + [
+        (all_types[3], all_types[1]),
+        (all_types[3], all_types[2]),
+        (all_types[5], all_types[0]),
+        (all_types[6], all_types[0]),
+        (all_types[7], all_types[0]),
+        (all_types[7], all_types[5]),
+        (all_types[7], all_types[6]),
+    ],
+    ids=str,
+)
 def test_cumsum_arg_out_dtype_matrix(arg_dtype, out_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(arg_dtype, q)

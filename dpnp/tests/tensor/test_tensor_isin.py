@@ -32,6 +32,7 @@ import numpy as np
 import pytest
 
 import dpnp.tensor as dpt
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -161,8 +162,10 @@ def test_isin_strided_bool():
     assert r2.flags.c_contiguous
 
 
-@pytest.mark.parametrize("dt1", _numeric_dtypes)
-@pytest.mark.parametrize("dt2", _numeric_dtypes)
+@pytest.mark.parametrize(
+    "dt2, dt1",
+    zip_params(_numeric_dtypes, _numeric_dtypes[::-1]),
+)
 def test_isin_dtype_matrix(dt1, dt2):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt1, q)

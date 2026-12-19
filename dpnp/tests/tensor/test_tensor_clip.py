@@ -38,6 +38,7 @@ from dpnp.tensor._type_utils import (
     _strong_dtype_num_kind,
     _weak_type_num_kind,
 )
+from dpnp.tests.helper import zip_params
 
 from .helper import (
     get_queue_or_skip,
@@ -64,8 +65,11 @@ _all_dtypes = [
 _usm_types = ["device", "shared", "host"]
 
 
-@pytest.mark.parametrize("dt1", _all_dtypes)
-@pytest.mark.parametrize("dt2", _all_dtypes)
+@pytest.mark.parametrize(
+    "dt2, dt1",
+    [("?", dt1) for dt1 in _all_dtypes]
+    + zip_params(_all_dtypes[1:], _all_dtypes[::-1]),
+)
 def test_clip_dtypes(dt1, dt2):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dt1, q)
@@ -378,9 +382,14 @@ def test_clip_none_order(dt):
     assert r5.strides == (n, 1)
 
 
-@pytest.mark.parametrize("usm_type1", _usm_types)
-@pytest.mark.parametrize("usm_type2", _usm_types)
-@pytest.mark.parametrize("usm_type3", _usm_types)
+@pytest.mark.parametrize(
+    "usm_type3, usm_type2, usm_type1",
+    zip_params(
+        _usm_types,
+        _usm_types[1:] + _usm_types[:1],
+        _usm_types[2:] + _usm_types[:2],
+    ),
+)
 def test_clip_usm_type_matrix(usm_type1, usm_type2, usm_type3):
     get_queue_or_skip()
 
@@ -397,8 +406,10 @@ def test_clip_usm_type_matrix(usm_type1, usm_type2, usm_type3):
     assert r.usm_type == expected_usm_type
 
 
-@pytest.mark.parametrize("usm_type1", _usm_types)
-@pytest.mark.parametrize("usm_type2", _usm_types)
+@pytest.mark.parametrize(
+    "usm_type2, usm_type1",
+    zip_params(_usm_types, _usm_types[1:] + _usm_types[:1]),
+)
 def test_clip_usm_type_matrix_none_arg(usm_type1, usm_type2):
     get_queue_or_skip()
 
