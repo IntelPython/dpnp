@@ -1900,7 +1900,8 @@ class TestLinAlgebra:
             [-1, 0, 1, -1, 0, 1, -1, 0, (0, 1), (-2, -1), None],
             [None, -dpnp.inf, -2, -1, 1, 2, 3, dpnp.inf, "fro", "nuc", None],
             list_of_usm_types,
-        ),
+        )
+        + [((0, 1), 2, "host")],
     )
     def test_norm(self, usm_type, ord, axis):
         ia = dpnp.arange(120, usm_type=usm_type).reshape(2, 3, 4, 5)
