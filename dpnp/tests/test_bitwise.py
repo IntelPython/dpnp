@@ -234,6 +234,25 @@ class TestBitwiseShiftInplace:
                 ia >>= ib
 
 
+@pytest.mark.parametrize("func", ["left_shift", "right_shift"])
+@pytest.mark.parametrize("dtype", get_integer_dtypes(no_unsigned=True))
+def test_shift_count_out_of_range(func, dtype):
+    # negative counts and counts of the bit width or more
+    bits = numpy.iinfo(dtype).bits
+    a = numpy.array([-7, -1, 0, 5, 6, -8, 3], dtype=dtype)
+    b = numpy.array([-1, -2, -1, bits, bits + 1, -bits, 2], dtype=dtype)
+    ia, ib = dpnp.array(a), dpnp.array(b)
+
+    expected = getattr(numpy, func)(a, b)
+    assert_array_equal(getattr(dpnp, func)(ia, ib), expected)
+
+    if func == "left_shift":
+        ia <<= ib
+    else:
+        ia >>= ib
+    assert_array_equal(ia, expected)
+
+
 @pytest.mark.parametrize(
     "val",
     [
