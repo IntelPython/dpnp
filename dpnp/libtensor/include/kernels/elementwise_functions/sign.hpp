@@ -43,7 +43,6 @@
 
 #include <sycl/sycl.hpp>
 
-#include "cabs_impl.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -88,10 +87,36 @@ struct SignFunctor
                 if (in == argT(0)) {
                     return resT(0);
                 }
-                else {
-                    auto z = exprm_ns::complex<realT>(in);
-                    return (z / detail::cabs(in));
+                const realT x = std::real(in);
+                const realT y = std::imag(in);
+                // inf for an infinite part, NaN for a NaN one, as cabs
+                const realT abs_in = sycl::hypot(x, y);
+                if (sycl::isfinite(abs_in)) [[likely]] {
+                    return resT{x / abs_in, y / abs_in};
                 }
+
+                // a NaN or infinite part, or |z| above the largest value
+                static constexpr realT q_nan =
+                    std::numeric_limits<realT>::quiet_NaN();
+                // NaN for a NaN part, as the Array API standard specifies,
+                // where NumPy returns the unit for NaN and an infinity
+                if (std::isnan(x) || std::isnan(y)) {
+                    return resT{q_nan, q_nan};
+                }
+                // as NumPy: one infinite part gives the unit on its axis
+                if (std::isinf(x) || std::isinf(y)) {
+                    if (std::isinf(x) && std::isinf(y)) {
+                        return resT{q_nan, q_nan};
+                    }
+                    return std::isinf(x)
+                               ? resT{sycl::copysign(realT(1), x), realT(0)}
+                               : resT{realT(0), sycl::copysign(realT(1), y)};
+                }
+                const realT scale = sycl::fmax(sycl::fabs(x), sycl::fabs(y));
+                const realT xs = x / scale;
+                const realT ys = y / scale;
+                const realT r = sycl::hypot(xs, ys);
+                return resT{xs / r, ys / r};
             }
             else {
                 if (std::isnan(in)) {
