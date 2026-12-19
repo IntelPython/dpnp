@@ -72,10 +72,11 @@ class TestArgmaxArgmin:
     @pytest.mark.parametrize(
         "dtype", get_float_complex_dtypes(no_float16=False)
     )
-    @pytest.mark.parametrize("size", [4, 1000, 100_000])
+    @pytest.mark.parametrize("size", [4, 1000, 100_000, 5 * 2**20])
     @pytest.mark.parametrize("first", [0, 0.5, 1])
     def test_nan_first_occurrence(self, func, dtype, size, first):
-        # many NaNs per work-item, and enough elements for several passes
+        # many NaNs per work-item, and enough elements for several passes,
+        # with several partial results per work-item in a later one
         k = int(first * (size - 1))
         a = numpy.zeros(size, dtype=dtype)
         a[k::3] = numpy.nan
