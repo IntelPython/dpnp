@@ -449,3 +449,27 @@ def test_radix_sort_one_work_group(n, dtype, descending):
     assert_array_equal(dpt.asnumpy(s), expected)
     inds = dpt.argsort(x, descending=descending, kind="radixsort")
     assert_array_equal(dpt.asnumpy(inds), expected_inds)
+
+
+@pytest.mark.parametrize("dtype", ["f2", "f4", "f8"])
+@pytest.mark.parametrize("descending", [False, True])
+def test_radix_sort_stable_signed_zeros(dtype, descending):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    # -0.0 and 0.0 compare equal, as do NaNs of either sign, so a stable sort
+    # keeps their order, in rows sorted by one work-group and in longer ones
+    vals = np.array([0.0, -0.0, 1.0, -1.0, np.nan, -np.nan], dtype=dtype)
+    for n in (1025, 20001):
+        x_np = np.random.default_rng(1).choice(vals, size=(3, n))
+        x = dpt.asarray(x_np, sycl_queue=q)
+
+        idx = np.argsort(-x_np if descending else x_np, axis=-1, kind="stable")
+        expected = np.take_along_axis(x_np, idx, axis=-1)
+
+        s = dpt.asnumpy(dpt.sort(x, descending=descending, kind="radixsort"))
+        assert_array_equal(s, expected)
+        assert_array_equal(np.signbit(s), np.signbit(expected))
+
+        inds = dpt.argsort(x, descending=descending, kind="radixsort")
+        assert_array_equal(dpt.asnumpy(inds), idx)
