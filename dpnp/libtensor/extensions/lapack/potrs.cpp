@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -78,7 +79,7 @@ static sycl::event potrs_impl(sycl::queue &exec_q,
                               const std::int64_t lda,
                               char *in_b,
                               const std::int64_t ldb,
-                              std::vector<sycl::event> &host_task_events,
+                              std::vector<sycl::event> &cleanup_events,
                               const std::vector<sycl::event> &depends)
 {
     type_utils::validate_type_for_device<T>(exec_q);
@@ -168,14 +169,12 @@ static sycl::event potrs_impl(sycl::queue &exec_q,
     }
 
     if (scratchpad != nullptr) {
-        sycl::event clean_up_event = exec_q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(potrs_event);
-            auto ctx = exec_q.get_context();
-            cgh.host_task([ctx, scratchpad]() {
-                dpnp::tensor::alloc_utils::sycl_free_noexcept(scratchpad, ctx);
-            });
-        });
-        host_task_events.push_back(clean_up_event);
+        using dpnp::tensor::alloc_utils::USMDeleter;
+        sycl::event clean_up_event =
+            dpnp::tensor::alloc_utils::async_smart_free(
+                exec_q, {potrs_event},
+                std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)));
+        cleanup_events.push_back(clean_up_event);
     }
     return potrs_event;
 }
@@ -270,14 +269,14 @@ std::pair<sycl::event, sycl::event>
     const oneapi::mkl::uplo uplo_val =
         static_cast<oneapi::mkl::uplo>(upper_lower);
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
     sycl::event potrs_ev =
         potrs_fn(exec_q, uplo_val, n, nrhs, a_array_data, lda, b_array_data,
-                 ldb, host_task_events, depends);
+                 ldb, cleanup_events, depends);
 
-    host_task_events.push_back(potrs_ev);
+    cleanup_events.push_back(potrs_ev);
     sycl::event args_ev = dpnp::utils::keep_args_alive(
-        exec_q, {a_array, b_array}, host_task_events);
+        exec_q, {a_array, b_array}, cleanup_events);
 
     return std::make_pair(args_ev, potrs_ev);
 }

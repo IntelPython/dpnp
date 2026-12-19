@@ -137,14 +137,13 @@ std::pair<sycl::event, sycl::event>
     auto dst_shape = dst.get_shape_vector();
     auto dst_strides = dst.get_strides_vector();
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     // shape_strides = [src_shape, src_strides, dst_shape, dst_strides]
     using dpnp::tensor::offset_utils::device_allocate_and_pack;
     auto ptr_size_event_tuple = device_allocate_and_pack<py::ssize_t>(
-        exec_q, host_task_events, src_shape, src_strides, dst_shape,
-        dst_strides);
+        exec_q, cleanup_events, src_shape, src_strides, dst_shape, dst_strides);
     auto copy_shape_ev = std::get<2>(ptr_size_event_tuple);
     auto shape_strides_owner = std::move(std::get<0>(ptr_size_event_tuple));
     const py::ssize_t *shape_strides = shape_strides_owner.get();
@@ -165,9 +164,9 @@ std::pair<sycl::event, sycl::event>
         dpnp::tensor::alloc_utils::async_smart_free(
             exec_q, {copy_for_reshape_event}, shape_strides_owner);
 
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
-    return std::make_pair(keep_args_alive(exec_q, {src, dst}, host_task_events),
+    return std::make_pair(keep_args_alive(exec_q, {src, dst}, cleanup_events),
                           copy_for_reshape_event);
 }
 
