@@ -1933,8 +1933,11 @@
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"__int__"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"__index__"</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"an integer is required"</span><span class="p">)</span>
-        <span class="c1"># as NumPy, which takes n as a C integer before it looks at pvals</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="n">_as_int64</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">))</span>
+        <span class="c1"># as NumPy, which takes n as a C long before it looks at pvals;</span>
+        <span class="c1"># dpnp allows the int64 range on Windows, where long is int32</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="o">-</span><span class="n">_INT64_MAX</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="n">_INT64_MAX</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">OverflowError</span><span class="p">(</span><span class="s2">"Python int too large to convert to C long"</span><span class="p">)</span>
         <span class="c1"># Generator.multinomial picks NumPy's message from the type of pvals</span>
         <span class="n">pvals_arr</span> <span class="o">=</span> <span class="n">pvals</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">pvals_arr</span><span class="p">):</span>
