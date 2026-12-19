@@ -357,14 +357,16 @@ def _gemm_special_case(x1, x2, res_dtype, res_shape, call_flag):
 
     is_int8 = x1.dtype == dpnp.int8 and x2.dtype == dpnp.int8
     is_int32_or_f32 = res_dtype in [dpnp.int32, dpnp.float32]
-    # each int8 product is at most 2**14 in magnitude, and the gemm of some
-    # GPUs (Xe-LP) rounds the sums above 2**25: keep them within 2**24 there
-    max_k = 2**17 - 1 if x1.sycl_device.is_cpu else 2**10
-    is_int8_res = res_dtype == dpnp.int8 and x1.shape[-1] <= max_k
-    if is_int8_res and x1.sycl_device.is_cpu:
+    k = x1.shape[-1]
+    device = x1.sycl_device
+    # each int8 product is at most 2**14 in magnitude, and the gemm of GPUs
+    # without fp64 (Xe-LP) rounds the sums above 2**25: keep them in 2**24
+    max_k = 2**17 - 1 if device.has_aspect_fp64 else 2**10
+    is_int8_res = res_dtype == dpnp.int8 and k <= max_k
+    if is_int8_res and device.is_cpu:
         # on CPU, oneMKL int8 gemm costs about 3 ms a call, which only pays
         # off for large products
-        is_int8_res = numpy.prod(res_shape) * x1.shape[-1] >= 2**27
+        is_int8_res = numpy.prod(res_shape) * k >= 2**27
     flag = (
         is_int8
         and (is_int32_or_f32 or is_int8_res)
