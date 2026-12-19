@@ -244,10 +244,10 @@ def _gemm_batch_matmul(exec_q, x1, x2, res):
     res = dpnp.reshape(res, (-1, orig_shape[-2], orig_shape[-1]))
     res_shape = res.shape
 
-    # oneMKL fp16 gemm_batch on CPU writes the gaps between C matrices
-    # (internal MKLD-20571)
+    # oneMKL fp16 and int8 -> int32 gemm_batch on CPU writes the gaps
+    # between C matrices (internal MKLD-20571)
     res_has_gaps = (
-        res.dtype == dpnp.float16
+        res.dtype in (dpnp.float16, dpnp.int32)
         and exec_q.sycl_device.is_cpu
         and res_shape[0] > 1
         and dpnp.get_usm_ndarray(res).strides[0] > res_shape[1] * res_shape[2]

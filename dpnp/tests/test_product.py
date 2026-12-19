@@ -1165,14 +1165,18 @@ class TestMatmul:
         assert_dtype_allclose(result, expected)
 
     @pytest.mark.parametrize("trans_out", [False, True])
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
-    def test_out_gaps(self, trans_out, dtype):
+    @pytest.mark.parametrize(
+        "dtype, out_dtype",
+        [(dt, dt) for dt in get_float_dtypes(no_float16=False)]
+        + [(numpy.int8, numpy.int32), (numpy.int8, numpy.float32)],
+    )
+    def test_out_gaps(self, trans_out, dtype, out_dtype):
         # gemm_batch into an out with gaps between its matrices
         a = generate_random_numpy_array((2, 5, 3, 8), dtype, low=0, high=2)
         b = generate_random_numpy_array((2, 5, 8, 5), dtype, low=0, high=2)
         ia, ib = dpnp.array(a), dpnp.array(b)
 
-        storage = numpy.full((2, 5, 16), -1, dtype=dtype)
+        storage = numpy.full((2, 5, 16), -1, dtype=out_dtype)
         istorage = dpnp.array(storage)
         mat_shape = (5, 3) if trans_out else (3, 5)
         out = storage[..., :15].reshape((2, 5) + mat_shape)
