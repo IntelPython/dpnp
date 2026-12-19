@@ -581,9 +581,12 @@ def zip_params(*lists):
 
     The longest list sets the number of cases and the shorter ones are
     cycled, so every value of every list appears in at least one case.
-    Returns a list of tuples for a multi-name ``pytest.mark.parametrize``.
+    Returns a list of tuples for a multi-name ``pytest.mark.parametrize``,
+    empty if any list is empty, as the product would be.
     """
     lists = [list(lst) for lst in lists]
+    if not all(lists):
+        return []
     n = max(len(lst) for lst in lists)
     return [tuple(lst[i % len(lst)] for lst in lists) for i in range(n)]
 

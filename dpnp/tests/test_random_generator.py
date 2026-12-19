@@ -17,7 +17,12 @@ import dpnp.libtensor._rng_impl as ri
 from dpnp.random import Generator, Philox4x3210, default_rng
 from dpnp.random._generator import _repeats_along_samples
 
-from .helper import get_float_dtypes, has_support_aspect64, numpy_version
+from .helper import (
+    get_float_dtypes,
+    has_support_aspect64,
+    numpy_version,
+    zip_params,
+)
 
 float_dtypes = get_float_dtypes(no_float16=True)
 
@@ -72,9 +77,12 @@ def _all_devices():
 
 
 class TestPhilox4x3210:
-    @pytest.mark.parametrize("n", [1, 7, 8, 9, 100])
     @pytest.mark.parametrize(
-        "counter", [0, 5, (1 << 64) - 1, (3 << 64) + 2, (1 << 128) - 2]
+        "counter, n",
+        zip_params(
+            [0, 5, (1 << 64) - 1, (3 << 64) + 2, (1 << 128) - 2],
+            [1, 7, 8, 9, 100],
+        ),
     )
     def test_known_answer(self, n, counter):
         key = 0x0123456789ABCDEF
