@@ -983,6 +983,19 @@ class TestDeepCopy:
         result[...] = 0
         assert_array_equal(ia, [0, 1, 2])
 
+    def test_subclass_array_finalize(self):
+        class ArrayWithInfo(dpnp.ndarray):
+            def __array_finalize__(self, obj):
+                self.info = getattr(obj, "info", "default")
+
+        ia = dpnp.arange(3).view(type=ArrayWithInfo)
+        ia.info = "metadata"
+
+        # as in NumPy, `__array_finalize__` gets the original array
+        result = copy.deepcopy(ia)
+        assert type(result) is ArrayWithInfo
+        assert result.info == "metadata"
+
 
 class TestUsmNdarrayProtocol:
     def test_basic(self):

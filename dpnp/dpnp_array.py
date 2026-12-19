@@ -284,12 +284,15 @@ class dpnp_array:
         the array.
 
         Equivalent to ``a.copy(order="K")``, except that a subclass of
-        :class:`dpnp.ndarray` keeps its type.
+        :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``
+        is called with ``a``.
 
         """
         res = self.copy(order="K")
         if self.__class__ is not dpnp_array:
-            res = res.view(type=self.__class__)
+            res = dpnp_array._create_subclass_from_usm_ndarray(
+                self.__class__, res.get_array(), self
+            )
         return res
 
     # '__dir__',
@@ -740,6 +743,23 @@ class dpnp_array:
         return res
 
     @staticmethod
+    def _create_subclass_from_usm_ndarray(array_class, usm_ary, obj):
+        """
+        Return an instance of `array_class`, a subclass of
+        :class:`dpnp.ndarray`, from `usm_ary`, calling its
+        ``__array_finalize__`` with `obj`.
+
+        """
+
+        res = array_class.__new__(array_class)
+        res._array_obj = usm_ary
+        res._array_obj._set_namespace(dpnp)
+
+        if hasattr(res, "__array_finalize__"):
+            res.__array_finalize__(obj)
+        return res
+
+    @staticmethod
     def _rescaled_element_offset(usm_ary, new_dtype):
         """
         Return the element offset of `usm_ary` within its USM allocation,
@@ -808,13 +828,9 @@ class dpnp_array:
         if array_class is dpnp_array:
             res = dpnp_array._create_from_usm_ndarray(usm_view)
         else:
-            # for subclasses, create using __new__ and set up manually
-            res = array_class.__new__(array_class)
-            res._array_obj = usm_view
-            res._array_obj._set_namespace(dpnp)
-
-            if hasattr(res, "__array_finalize__"):
-                res.__array_finalize__(self)
+            res = dpnp_array._create_subclass_from_usm_ndarray(
+                array_class, usm_view, self
+            )
 
         return res
 
