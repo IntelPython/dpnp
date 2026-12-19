@@ -1937,12 +1937,21 @@ class TestLinAlgebra:
 
     @pytest.mark.parametrize(
         "shape, mode, usm_type",
+        # every mode gets a non-empty shape before the empty ones
         zip_params(
-            [(4, 4), (2, 0), (2, 2, 3), (0, 2, 3), (1, 0, 3)],
+            [
+                (4, 4),
+                (2, 2, 3),
+                (2, 2, 3),
+                (4, 4),
+                (2, 0),
+                (0, 2, 3),
+                (1, 0, 3),
+            ],
             ["r", "raw", "complete", "reduced"],
             list_of_usm_types,
         ),
-        ids=["(4, 4)", "(2, 0)", "(2, 2, 3)", "(0, 2, 3)", "(1, 0, 3)"],
+        ids=str,
     )
     def test_qr(self, shape, mode, usm_type):
         count_elems = numpy.prod(shape)
