@@ -95,6 +95,26 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
+def _reconstruct_from_host(array_class, usm_type, sycl_queue, host_array):
+    """
+    Rebuild an unpickled array from its host copy on `sycl_queue`.
+
+    Pickles refer to this function, so keep its name and signature.
+
+    """
+
+    # explicit dtype raises instead of downcasting on devices without fp64
+    res = dpnp.asarray(
+        host_array,
+        dtype=host_array.dtype,
+        usm_type=usm_type,
+        sycl_queue=sycl_queue,
+    )
+    if array_class is not dpnp_array:
+        res = res.view(type=array_class)
+    return res
+
+
 # pylint: disable=too-many-public-methods
 class dpnp_array:
     """
@@ -259,7 +279,23 @@ class dpnp_array:
         """
         return self.copy(order="K")
 
-    # '__deepcopy__',
+    def __deepcopy__(self, memo, /):  # pylint: disable=unused-argument
+        """
+        Used if :func:`copy.deepcopy` is called on an array. Return a copy of
+        the array.
+
+        Equivalent to ``a.copy(order="K")``, except that a subclass of
+        :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``
+        is called with ``a``.
+
+        """
+        res = self.copy(order="K")
+        if self.__class__ is not dpnp_array:
+            res = dpnp_array._create_subclass_from_usm_ndarray(
+                self.__class__, res.get_array(), self
+            )
+        return res
+
     # '__dir__',
 
     def __divmod__(self, other, /):
@@ -549,7 +585,34 @@ class dpnp_array:
         """Return ``divmod(value, self)``."""
         return dpnp.divmod(other, self)
 
-    # '__reduce__',
+    def __reduce__(self):
+        """
+        Used by :mod:`pickle` to serialize the array.
+
+        The data is copied to the host and pickled together with the array
+        type, the USM type and the SYCL queue. Unpickling allocates the array
+        with the original USM type on the queue as :mod:`dpctl` restores it:
+        a queue with default properties comes back as the cached queue of its
+        device, and arrays pickled in one call that share an ``"in_order"``
+        or ``"enable_profiling"`` queue come back on one new queue.
+
+        Pickling raises :exc:`pickle.PicklingError` if the device of the
+        queue is not a root device, or its context is not the default context
+        of that device. Unpickling raises :exc:`pickle.UnpicklingError` if
+        the device is not available.
+
+        """
+        # the queue comes first, so if it can't be pickled no data is written
+        return (
+            _reconstruct_from_host,
+            (
+                type(self),
+                self.usm_type,
+                self.sycl_queue,
+                self.asnumpy(order="A"),
+            ),
+        )
+
     # '__reduce_ex__',
 
     def __repr__(self):
@@ -681,6 +744,23 @@ class dpnp_array:
         return res
 
     @staticmethod
+    def _create_subclass_from_usm_ndarray(array_class, usm_ary, obj):
+        """
+        Return an instance of `array_class`, a subclass of
+        :class:`dpnp.ndarray`, from `usm_ary`, calling its
+        ``__array_finalize__`` with `obj`.
+
+        """
+
+        res = array_class.__new__(array_class)
+        res._array_obj = usm_ary
+        res._array_obj._set_namespace(dpnp)
+
+        if hasattr(res, "__array_finalize__"):
+            res.__array_finalize__(obj)
+        return res
+
+    @staticmethod
     def _rescaled_element_offset(usm_ary, new_dtype):
         """
         Return the element offset of `usm_ary` within its USM allocation,
@@ -749,13 +829,9 @@ class dpnp_array:
         if array_class is dpnp_array:
             res = dpnp_array._create_from_usm_ndarray(usm_view)
         else:
-            # for subclasses, create using __new__ and set up manually
-            res = array_class.__new__(array_class)
-            res._array_obj = usm_view
-            res._array_obj._set_namespace(dpnp)
-
-            if hasattr(res, "__array_finalize__"):
-                res.__array_finalize__(self)
+            res = dpnp_array._create_subclass_from_usm_ndarray(
+                array_class, usm_view, self
+            )
 
         return res
 

@@ -1,4 +1,6 @@
 import copy
+import io
+import pickle
 import tempfile
 
 import dpctl
@@ -224,11 +226,48 @@ def test_copy_method(device_x, device_y):
     assert_array_equal(y, x)
 
 
+@pytest.mark.parametrize(
+    "func", [copy.copy, copy.deepcopy], ids=["copy", "deepcopy"]
+)
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-def test_copy_operation(device):
+def test_copy_operation(func, device):
     x = dpnp.array([[1, 2, 3], [4, 5, 6]], device=device)
-    y = copy.copy(x)
+    y = func(x)
     assert_sycl_queue_equal(y.sycl_queue, x.sycl_queue)
+
+
+@pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
+def test_pickle(device):
+    x = dpnp.array([[1, 2, 3], [4, 5, 6]], device=device)
+    y = pickle.loads(pickle.dumps(x))
+    # a queue with default properties comes back as its device's cached queue
+    q = dpnp.empty(0, device=x.sycl_device).sycl_queue
+    assert_sycl_queue_equal(y.sycl_queue, q)
+    assert_array_equal(y, x)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_in_order_queue(device):
+    q = dpctl.SyclQueue(device, property="in_order")
+    x = dpnp.arange(3, sycl_queue=q)
+    y = dpnp.ones(3, sycl_queue=q)
+
+    x1, y1 = pickle.loads(pickle.dumps((x, y)))
+    assert x1.sycl_queue.is_in_order
+    assert x1.sycl_device == q.sycl_device
+    assert_sycl_queue_equal(x1.sycl_queue, y1.sycl_queue)
+    assert_array_equal(x1 + y1, x + y)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_non_default_context(device):
+    q = dpctl.SyclQueue(dpctl.SyclContext([device]), device)
+    # data over the 64 KiB pickle frame size goes to the file at once
+    x = dpnp.ones(2**17, dtype="u1", sycl_queue=q)
+    f = io.BytesIO()
+    with pytest.raises(pickle.PicklingError, match="default context"):
+        pickle.dump(x, f, protocol=5)
+    assert f.tell() < x.nbytes  # failed before the data was written
 
 
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
