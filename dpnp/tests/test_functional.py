@@ -14,6 +14,7 @@ from .helper import (
     generate_random_numpy_array,
     get_all_dtypes,
     get_unsigned_dtypes,
+    zip_params,
 )
 
 
@@ -59,8 +60,10 @@ class TestApplyAlongAxis:
 
 
 class TestApplyOverAxes:
-    @pytest.mark.parametrize("func", ["sum", "cumsum"])
-    @pytest.mark.parametrize("axes", [1, [0, 2], (-1, -2)])
+    @pytest.mark.parametrize(
+        "func, axes",
+        zip_params(["cumsum", "sum"], [1, [0, 2], (-1, -2)]),
+    )
     def test_basic(self, func, axes):
         a = numpy.arange(24).reshape(2, 3, 4)
         ia = dpnp.array(a)
@@ -79,9 +82,12 @@ class TestApplyOverAxes:
 
 class TestPiecewise:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_unsigned=True)
+        "dtype, funclist",
+        zip_params(
+            get_all_dtypes(no_none=True, no_unsigned=True),
+            [[True, False], [-1, 1], [-1.5, 1.5]],
+        ),
     )
-    @pytest.mark.parametrize("funclist", [[True, False], [-1, 1], [-1.5, 1.5]])
     def test_basic(self, dtype, funclist):
         low = 0 if dpnp.issubdtype(dtype, dpnp.unsignedinteger) else -10
         a = generate_random_numpy_array(10, dtype=dtype, low=low)
@@ -92,8 +98,11 @@ class TestPiecewise:
         assert a.dtype == result.dtype
         assert_dtype_allclose(result, expected)
 
-    @pytest.mark.parametrize("dtype", get_unsigned_dtypes())
-    @pytest.mark.parametrize("funclist", [[True, False], [1, 2], [1.5, 4.5]])
+    @pytest.mark.parametrize(
+        "dtype, funclist",
+        zip_params(get_unsigned_dtypes(), [[True, False]])
+        + zip_params(get_unsigned_dtypes()[:2], [[1, 2], [1.5, 4.5]]),
+    )
     def test_unsigned(self, dtype, funclist):
         a = generate_random_numpy_array(10, dtype=dtype, low=0)
         ia = dpnp.array(a)

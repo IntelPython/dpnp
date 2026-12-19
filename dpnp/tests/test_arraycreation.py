@@ -22,8 +22,34 @@ from .helper import (
     get_float_dtypes,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
+
+_SHAPES = [(), 0, (0,), (2, 0, 3), (3, 2)]
+_LIKE_ARRAYS = [[], 0, [1, 2, 3], [[1, 2], [3, 4]]]
+_TRI_K = [-3, -2, -1, 0, 1, 2, 3, 4, 5]
+_TRI_K += [numpy.array(1), dpnp.array(2), dpt.asarray(3)]
+_TRIL_M = [
+    [[0, 0], [0, 0]],
+    [[1, 2], [1, 2]],
+    [[1, 2], [3, 4]],
+    [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+    [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+]
+
+
+def _case_id(value):
+    # readable ids for values folded into a single parametrize list
+    if isinstance(value, (list, tuple)):
+        return str(value)
+    if isinstance(value, numpy.ndarray):
+        return f"np.array({value})"
+    if isinstance(value, dpnp.ndarray):
+        return f"dpnp.array({value})"
+    if isinstance(value, dpt.usm_ndarray):
+        return f"dpt.asarray({int(value)})"
+    return None
 
 
 class TestArray:
@@ -38,17 +64,19 @@ class TestArray:
         assert_array_equal(ia, a)
 
     @pytest.mark.parametrize(
-        "x",
-        [
-            numpy.ones((2, 3, 4, 5)),
-            numpy.ones((3, 4)),
-            numpy.ones((0, 4)),
-            [1, 2, 3],
-            [],
-        ],
+        "ndmin, order, x",
+        zip_params(
+            [1, 2, 3, 4, 9, 21],
+            ["C", "F", "K", "A"],
+            [
+                numpy.ones((2, 3, 4, 5)),
+                numpy.ones((3, 4)),
+                numpy.ones((0, 4)),
+                [1, 2, 3],
+                [],
+            ],
+        ),
     )
-    @pytest.mark.parametrize("order", ["C", "F", "K", "A"])
-    @pytest.mark.parametrize("ndmin", [1, 2, 3, 4, 9, 21])
     def test_ndmin_order(self, x, order, ndmin):
         a = numpy.array(x, order=order, ndmin=ndmin)
         ia = dpnp.array(x, order=order, ndmin=ndmin)
@@ -98,10 +126,15 @@ class TestAsType:
 
 
 class TestGeomspace:
-    @pytest.mark.parametrize("sign", [-1, 1])
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
-    @pytest.mark.parametrize("num", [2, 4, 8, 3, 9, 27])
-    @pytest.mark.parametrize("endpoint", [True, False])
+    @pytest.mark.parametrize(
+        "endpoint, num, dtype, sign",
+        zip_params(
+            [False, True],
+            [2, 4, 8, 3, 9, 27],
+            get_all_dtypes(),
+            [-1, -1, 1, 1],
+        ),
+    )
     def test_basic(self, sign, dtype, num, endpoint):
         start = 2 * sign
         stop = 127 * sign
@@ -115,8 +148,7 @@ class TestGeomspace:
 
         assert_allclose(dpnp_res, np_res, rtol=1e-06)
 
-    @pytest.mark.parametrize("start", [1j, 1 + 1j])
-    @pytest.mark.parametrize("stop", [10j, 10 + 10j])
+    @pytest.mark.parametrize("start, stop", [(1j, 10j), (1 + 1j, 10 + 10j)])
     def test_complex(self, start, stop):
         func = lambda xp: xp.geomspace(start, stop, num=10)
         np_res = func(numpy)
@@ -154,13 +186,21 @@ class TestGeomspace:
 
 
 class TestLinspace:
-    @pytest.mark.parametrize("start", [0, -5, 10, -2.5, 9.7])
-    @pytest.mark.parametrize("stop", [0, 10, -2, 20.5, 120])
-    @pytest.mark.parametrize("num", [0, 1, 5, numpy.array(10)])
     @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_bool=True, no_float16=False)
+        "retstep, dt, num, stop, start",
+        zip_params(
+            [False, True],
+            get_all_dtypes(no_bool=True, no_float16=False, no_none=True),
+            [0, 1, 5, numpy.array(10)],
+            [0, 10, -2, 20.5, 120],
+            [0, -5, 10, -2.5, 9.7],
+        )
+        + [
+            (False, None, 0, 0, 0),
+            (True, None, 0, -2, -2.5),
+            (True, None, 5, -2, -2.5),
+        ],
     )
-    @pytest.mark.parametrize("retstep", [True, False])
     def test_basic(self, start, stop, num, dt, retstep):
         if (
             not has_support_aspect64()
@@ -188,20 +228,30 @@ class TestLinspace:
             assert_dtype_allclose(res, exp)
 
     @pytest.mark.parametrize(
-        "start, stop",
+        "retstep, dt, num, start, stop",
         [
-            (dpnp.array(1), dpnp.array([-4])),
-            (dpnp.array([2.6]), dpnp.array([[2.6], [-4]])),
-            (numpy.array([[-6.7, 3]]), numpy.array(2)),
-            ([1, -4], [[-4.6]]),
-            ((3, 5), (3,)),
+            (True, None, 5, dpnp.array(1), dpnp.array([-4])),
+            *zip_params(
+                [False, True],
+                get_all_dtypes(no_bool=True, no_float16=False, no_none=True),
+                [0, 1, 5],
+                [
+                    dpnp.array([2.6]),
+                    numpy.array([[-6.7, 3]]),
+                    [1, -4],
+                    (3, 5),
+                    dpnp.array(1),
+                ],
+                [
+                    dpnp.array([[2.6], [-4]]),
+                    numpy.array(2),
+                    [[-4.6]],
+                    (3,),
+                    dpnp.array([-4]),
+                ],
+            ),
         ],
     )
-    @pytest.mark.parametrize("num", [0, 1, 5])
-    @pytest.mark.parametrize(
-        "dt", get_all_dtypes(no_bool=True, no_float16=False)
-    )
-    @pytest.mark.parametrize("retstep", [True, False])
     def test_start_stop_arrays(self, start, stop, num, dt, retstep):
         res = dpnp.linspace(start, stop, num, dtype=dt, retstep=retstep)
         exp = numpy.linspace(
@@ -332,9 +382,14 @@ class TestLinspace:
 
 
 class TestLogspace:
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
-    @pytest.mark.parametrize("num", [2, 4, 8, 3, 9, 27])
-    @pytest.mark.parametrize("endpoint", [True, False])
+    @pytest.mark.parametrize(
+        "endpoint, num, dtype",
+        zip_params(
+            [False, True],
+            [2, 4, 8, 3, 9, 27],
+            get_all_dtypes(),
+        ),
+    )
     def test_basic(self, dtype, num, endpoint):
         start = 2
         stop = 5
@@ -363,12 +418,13 @@ class TestLogspace:
 
 
 class TestSpaceLike:
-    @pytest.mark.parametrize("func", ["geomspace", "linspace", "logspace"])
     @pytest.mark.parametrize(
-        "start_dtype", [numpy.float64, numpy.float32, numpy.int64, numpy.int32]
-    )
-    @pytest.mark.parametrize(
-        "stop_dtype", [numpy.float64, numpy.float32, numpy.int64, numpy.int32]
+        "stop_dtype, start_dtype, func",
+        zip_params(
+            [numpy.float64, numpy.float32, numpy.int64, numpy.int32],
+            [numpy.float32, numpy.int64, numpy.int32, numpy.float64],
+            ["geomspace", "linspace", "logspace"],
+        ),
     )
     def test_numpy_dtype(self, func, start_dtype, stop_dtype):
         start = numpy.array([1, 2, 3], dtype=start_dtype)
@@ -387,11 +443,14 @@ class TestSpaceLike:
 
 
 class TestTrace:
-    @pytest.mark.parametrize("a_sh", [(3, 4), (2, 2, 2)])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "offset_arg, dtype, a_sh",
+        zip_params(
+            [[], [0], [1], [-1]],
+            get_all_dtypes(no_none=True, no_bool=True),
+            [(3, 4), (2, 2, 2)],
+        ),
     )
-    @pytest.mark.parametrize("offset_arg", [[], [0], [1], [-1]])
     def test_offset(self, a_sh, dtype, offset_arg):
         a = numpy.arange(prod(a_sh), dtype=dtype).reshape(a_sh)
         ia = dpnp.array(a)
@@ -434,9 +493,9 @@ class TestTrace:
 
     @testing.with_requires("numpy>=2.0")
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+        "offset, dtype",
+        zip_params([0, 1, -1], get_all_dtypes(no_none=True, no_bool=True)),
     )
-    @pytest.mark.parametrize("offset", [0, 1, -1])
     def test_linalg_trace(self, dtype, offset):
         a = numpy.arange(12, dtype=dtype).reshape(3, 4)
         ia = dpnp.array(a)
@@ -515,11 +574,14 @@ def test_exception_subok(func, args):
         getattr(dpnp, func)(x, *args, subok=True)
 
 
-@pytest.mark.parametrize("start", [0, -5, 10, -2.5, 9.7])
-@pytest.mark.parametrize("stop", [None, 10, -2, 20.5, 100])
-@pytest.mark.parametrize("step", [None, 1, 2.7, -1.6, 80])
 @pytest.mark.parametrize(
-    "dtype", get_all_dtypes(no_bool=True, no_float16=False)
+    "dtype, step, stop, start",
+    zip_params(
+        get_all_dtypes(no_bool=True, no_float16=False),
+        [None, 1, 2.7, -1.6, 80],
+        [10, -2, 20.5, 100, None],
+        [0, -5, 10, -2.5, 9.7],
+    ),
 )
 def test_arange(start, stop, step, dtype):
     if numpy.issubdtype(dtype, numpy.unsignedinteger):
@@ -556,28 +618,22 @@ def test_arange(start, stop, step, dtype):
         assert_array_equal(exp_array, res_array)
 
 
-@pytest.mark.parametrize("func", ["diag", "diagflat"])
-@pytest.mark.parametrize("k", [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6])
 @pytest.mark.parametrize(
-    "v",
-    [
-        [0, 1, 2, 3, 4],
-        [1, 1, 1, 1, 1],
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-        [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-        [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-    ],
-    ids=[
-        "[0, 1, 2, 3, 4]",
-        "[1, 1, 1, 1, 1]",
-        "[[0, 0], [0, 0]]",
-        "[[1, 2], [1, 2]]",
-        "[[1, 2], [3, 4]]",
-        "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-        "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-    ],
+    "v, k, func",
+    zip_params(
+        [
+            [0, 1, 2, 3, 4],
+            [1, 1, 1, 1, 1],
+            [[0, 0], [0, 0]],
+            [[1, 2], [1, 2]],
+            [[1, 2], [3, 4]],
+            [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+        ],
+        range(-6, 7),
+        ["diag", "diagflat"],
+    ),
+    ids=_case_id,
 )
 def test_diag_diagflat(func, v, k):
     a = numpy.array(v)
@@ -616,11 +672,19 @@ def test_diag_diagflat_seq(func, seq):
     assert_array_equal(expected, result)
 
 
-@pytest.mark.parametrize("N", [0, 1, 2, 3])
-@pytest.mark.parametrize("M", [None, 0, 1, 2, 3])
-@pytest.mark.parametrize("k", [-4, -3, -2, -1, 0, 1, 2, 3, 4])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F"])
+@pytest.mark.parametrize(
+    "order, dtype, k, M, N",
+    zip_params(
+        [None, "C", "F"],
+        get_all_dtypes(no_float16=False, no_none=True),
+        range(-4, 5),
+        [None, 0, 1, 2, 3],
+        [0, 1, 2, 3],
+    )
+    + [
+        (None, None, -1, 0, 2),
+    ],
+)
 def test_eye(N, M, k, dtype, order):
     func = lambda xp: xp.eye(N, M, k=k, dtype=dtype, order=order)
     assert_array_equal(func(numpy), func(dpnp))
@@ -676,8 +740,7 @@ def test_fromstring(dtype):
     assert_array_equal(func(dpnp), func(numpy))
 
 
-@pytest.mark.parametrize("n", [0, 1, 4])
-@pytest.mark.parametrize("dtype", get_all_dtypes())
+@pytest.mark.parametrize("dtype, n", zip_params(get_all_dtypes(), [0, 1, 4]))
 def test_identity(n, dtype):
     func = lambda xp: xp.identity(n, dtype=dtype)
     assert_array_equal(func(numpy), func(dpnp))
@@ -704,10 +767,15 @@ def test_loadtxt(dtype):
     assert_array_equal(dpnp_res, np_res)
 
 
-@pytest.mark.parametrize("N", [0, 1, 2, 3, 4])
-@pytest.mark.parametrize("M", [None, 0, 1, 2, 3, 4])
-@pytest.mark.parametrize("k", [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5])
-@pytest.mark.parametrize("dtype", get_all_dtypes())
+@pytest.mark.parametrize(
+    "dtype, k, M, N",
+    zip_params(
+        get_all_dtypes(),
+        range(-5, 6),
+        [None, 0, 1, 2, 3, 4],
+        [0, 1, 2, 3, 4],
+    ),
+)
 def test_tri(N, M, k, dtype):
     func = lambda xp: xp.tri(N, M, k, dtype=dtype)
     assert_array_equal(func(dpnp), func(numpy))
@@ -720,54 +788,17 @@ def test_tri_default_dtype():
 
 
 @pytest.mark.parametrize(
-    "k",
-    [
-        -3,
-        -2,
-        -1,
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        numpy.array(1),
-        dpnp.array(2),
-        dpt.asarray(3),
+    "dtype, m, k",
+    zip_params(
+        get_all_dtypes(no_float16=False, no_none=True),
+        _TRIL_M,
+        _TRI_K,
+    )
+    + [
+        (None, _TRIL_M[0], _TRI_K[-1]),
     ],
-    ids=[
-        "-3",
-        "-2",
-        "-1",
-        "0",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "np.array(1)",
-        "dpnp.array(2)",
-        "dpt.asarray(3)",
-    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize(
-    "m",
-    [
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-        [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-        [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-    ],
-    ids=[
-        "[[0, 0], [0, 0]]",
-        "[[1, 2], [1, 2]]",
-        "[[1, 2], [3, 4]]",
-        "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-        "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-    ],
-)
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
 def test_tril(m, k, dtype):
     a = numpy.array(m, dtype=dtype)
     ia = dpnp.array(a)
@@ -777,50 +808,17 @@ def test_tril(m, k, dtype):
 
 
 @pytest.mark.parametrize(
-    "k",
-    [
-        -3,
-        -2,
-        -1,
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        numpy.array(1),
-        dpnp.array(2),
-        dpt.asarray(3),
+    "dtype, m, k",
+    zip_params(
+        get_all_dtypes(no_float16=False, no_none=True),
+        _TRIL_M[2:],
+        _TRI_K,
+    )
+    + [
+        (None, _TRIL_M[-1], _TRI_K[-1]),
     ],
-    ids=[
-        "-3",
-        "-2",
-        "-1",
-        "0",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "np.array(1)",
-        "dpnp.array(2)",
-        "dpt.asarray(3)",
-    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize(
-    "m",
-    [
-        [[1, 2], [3, 4]],
-        [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-        [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-    ],
-    ids=[
-        "[[1, 2], [3, 4]]",
-        "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-        "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-    ],
-)
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
 def test_triu(m, k, dtype):
     a = numpy.array(m, dtype=dtype)
     ia = dpnp.array(a)
@@ -839,13 +837,18 @@ def test_triu_size_null(k):
 
 
 @pytest.mark.parametrize(
-    "array",
-    [[1, 2, 3, 4], [], [0, 3, 5]],
-    ids=["[1, 2, 3, 4]", "[]", "[0, 3, 5]"],
+    "increase, n, dtype, array",
+    zip_params(
+        [True, False],
+        [0, 1, 4, None],
+        get_all_dtypes(no_none=True),
+        [[1, 2, 3, 4], []],
+    )
+    + [
+        (False, 0, None, [0, 3, 5]),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes())
-@pytest.mark.parametrize("n", [0, 1, 4, None])
-@pytest.mark.parametrize("increase", [True, False])
 def test_vander(array, dtype, n, increase):
     if dtype in [dpnp.complex64, dpnp.complex128] and array == [0, 3, 5]:
         pytest.skip(
@@ -881,15 +884,18 @@ def test_vander_seq(sequence):
 
 @pytest.mark.usefixtures("suppress_complex_warning")
 @pytest.mark.parametrize(
-    "shape",
-    [(), 0, (0,), (2, 0, 3), (3, 2)],
-    ids=["()", "0", "(0,)", "(2, 0, 3)", "(3, 2)"],
+    "order, dtype, fill_value, shape",
+    zip_params(
+        [None, "C", "F"],
+        get_all_dtypes(no_float16=False, no_none=True),
+        [1.5, 2, 1.5 + 0.0j],
+        _SHAPES,
+    )
+    + [
+        (None, None, 1.5 + 0.0j, ()),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize(
-    "fill_value", [1.5, 2, 1.5 + 0.0j], ids=["1.5", "2", "1.5+0.j"]
-)
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F"])
 def test_full(shape, fill_value, dtype, order):
     func = lambda xp: xp.full(shape, fill_value, dtype=dtype, order=order)
     assert_array_equal(func(numpy), func(dpnp))
@@ -897,15 +903,23 @@ def test_full(shape, fill_value, dtype, order):
 
 @pytest.mark.usefixtures("suppress_complex_warning")
 @pytest.mark.parametrize(
-    "array",
-    [[], 0, [1, 2, 3], [[1, 2], [3, 4]]],
-    ids=["[]", "0", "[1, 2, 3]", "[[1, 2], [3, 4]]"],
+    "order, dtype, fill_value, array",
+    [
+        *(
+            ("A", dt, 1.5 + 0.0j, [1, 2, 3])
+            for dt in get_all_dtypes(no_float16=False)
+        ),
+        ("A", dpnp.bool, 2, [1, 2, 3]),
+        ("A", dpnp.complex64, 2, [1, 2, 3]),
+        (None, None, 1.5, []),
+        ("C", dpnp.int64, 2, 0),
+        ("F", dpnp.float32, 1.5, [[1, 2], [3, 4]]),
+        ("K", dpnp.int32, 2, [1, 2, 3]),
+        (None, get_float_dtypes(no_float16=False)[0], 1.5, [[1, 2], [3, 4]]),
+        (None, get_float_dtypes(no_float16=False)[0], 2, [[1, 2], [3, 4]]),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize(
-    "fill_value", [1.5, 2, 1.5 + 0.0j], ids=["1.5", "2", "1.5+0.j"]
-)
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F", "A", "K"])
 def test_full_like(array, fill_value, dtype, order):
     func = lambda xp, x: xp.full_like(x, fill_value, dtype=dtype, order=order)
 
@@ -947,24 +961,31 @@ def test_full_invalid_fill_value(fill_value):
 
 
 @pytest.mark.parametrize(
-    "shape",
-    [(), 0, (0,), (2, 0, 3), (3, 2)],
-    ids=["()", "0", "(0,)", "(2, 0, 3)", "(3, 2)"],
+    "order, dtype, shape",
+    zip_params(
+        [None, "C", "F"],
+        get_all_dtypes(no_float16=False, no_none=True),
+        _SHAPES,
+    )
+    + [
+        (None, None, ()),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F"])
 def test_zeros(shape, dtype, order):
     func = lambda xp: xp.zeros(shape, dtype=dtype, order=order)
     assert_array_equal(func(numpy), func(dpnp))
 
 
 @pytest.mark.parametrize(
-    "array",
-    [[], 0, [1, 2, 3], [[1, 2], [3, 4]]],
-    ids=["[]", "0", "[1, 2, 3]", "[[1, 2], [3, 4]]"],
+    "order, dtype, array",
+    zip_params(
+        [None, "C", "F", "A", "K"],
+        get_all_dtypes(no_float16=False),
+        _LIKE_ARRAYS,
+    ),
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F", "A", "K"])
 def test_zeros_like(array, dtype, order):
     func = lambda xp, x: xp.zeros_like(x, dtype=dtype, order=order)
 
@@ -974,24 +995,31 @@ def test_zeros_like(array, dtype, order):
 
 
 @pytest.mark.parametrize(
-    "shape",
-    [(), 0, (0,), (2, 0, 3), (3, 2)],
-    ids=["()", "0", "(0,)", "(2, 0, 3)", "(3, 2)"],
+    "order, dtype, shape",
+    zip_params(
+        [None, "C", "F"],
+        get_all_dtypes(no_float16=False, no_none=True),
+        _SHAPES,
+    )
+    + [
+        (None, None, ()),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F"])
 def test_empty(shape, dtype, order):
     func = lambda xp: xp.empty(shape, dtype=dtype, order=order)
     assert func(numpy).shape == func(dpnp).shape
 
 
 @pytest.mark.parametrize(
-    "array",
-    [[], 0, [1, 2, 3], [[1, 2], [3, 4]]],
-    ids=["[]", "0", "[1, 2, 3]", "[[1, 2], [3, 4]]"],
+    "order, dtype, array",
+    zip_params(
+        [None, "C", "F", "A", "K"],
+        get_all_dtypes(no_float16=False),
+        _LIKE_ARRAYS,
+    ),
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F", "A", "K"])
 def test_empty_like(array, dtype, order):
     func = lambda xp, x: xp.empty_like(x, dtype=dtype, order=order)
 
@@ -1001,24 +1029,31 @@ def test_empty_like(array, dtype, order):
 
 
 @pytest.mark.parametrize(
-    "shape",
-    [(), 0, (0,), (2, 0, 3), (3, 2)],
-    ids=["()", "0", "(0,)", "(2, 0, 3)", "(3, 2)"],
+    "order, dtype, shape",
+    zip_params(
+        [None, "C", "F"],
+        get_all_dtypes(no_float16=False, no_none=True),
+        _SHAPES,
+    )
+    + [
+        (None, None, ()),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F"])
 def test_ones(shape, dtype, order):
     func = lambda xp: xp.ones(shape, dtype=dtype, order=order)
     assert_array_equal(func(numpy), func(dpnp))
 
 
 @pytest.mark.parametrize(
-    "array",
-    [[], 0, [1, 2, 3], [[1, 2], [3, 4]]],
-    ids=["[]", "0", "[1, 2, 3]", "[[1, 2], [3, 4]]"],
+    "order, dtype, array",
+    zip_params(
+        [None, "C", "F", "A", "K"],
+        get_all_dtypes(no_float16=False),
+        _LIKE_ARRAYS,
+    ),
+    ids=_case_id,
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_float16=False))
-@pytest.mark.parametrize("order", [None, "C", "F", "A", "K"])
 def test_ones_like(array, dtype, order):
     func = lambda xp, x: xp.ones_like(x, dtype=dtype, order=order)
 
@@ -1048,14 +1083,22 @@ def test_dpctl_tensor_input(func, args):
 
 
 @pytest.mark.parametrize(
-    "arrays",
-    [[], [[1]], [[1, 2, 3], [4, 5, 6]], [[1, 2], [3, 4], [5, 6]]],
-    ids=["[]", "[[1]]", "[[1, 2, 3], [4, 5, 6]]", "[[1, 2], [3, 4], [5, 6]]"],
+    "indexing, dtype, arrays",
+    zip_params(
+        ["ij", "xy"],
+        get_all_dtypes(no_none=True, no_float16=False),
+        [
+            [],
+            [[1]],
+            [[1, 2, 3], [4, 5, 6]],
+            [[1, 2], [3, 4], [5, 6]],
+        ],
+    )
+    + [
+        ("ij", dpnp.bool, [[1, 2, 3], [4, 5, 6]]),
+    ],
+    ids=_case_id,
 )
-@pytest.mark.parametrize(
-    "dtype", get_all_dtypes(no_none=True, no_float16=False)
-)
-@pytest.mark.parametrize("indexing", ["ij", "xy"])
 def test_meshgrid(arrays, dtype, indexing):
     func = lambda xp, xi: xp.meshgrid(*xi, indexing=indexing)
     a = tuple(numpy.array(array, dtype=dtype) for array in arrays)

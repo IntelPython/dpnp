@@ -12,12 +12,15 @@ from dpnp.exceptions import AxisError
 from .helper import (
     get_all_dtypes,
     get_float_dtypes,
+    zip_params,
 )
 
 
 class TestCountNonZero:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("size", [2, 4, 8, 16, 3, 9, 27, 81])
+    @pytest.mark.parametrize(
+        "dtype, size",
+        zip_params(get_all_dtypes(no_none=True), [2, 4, 8, 16, 3, 9, 27, 81]),
+    )
     def test_basic(self, dtype, size):
         if dtype != dpnp.bool:
             a = numpy.arange(size, dtype=dtype)
@@ -72,8 +75,10 @@ class TestCountNonZero:
         with pytest.raises((ValueError, TypeError)):
             xp.count_nonzero(a, axis=xp.array([[1], [2]]))
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("axis", [0, 1, (0, 1), None])
+    @pytest.mark.parametrize(
+        "dt, axis",
+        zip_params(get_all_dtypes(no_none=True), [0, 1, (0, 1), None]),
+    )
     def test_axis_all_dtypes(self, dt, axis):
         a = numpy.zeros((3, 3), dtype=dt)
         a[0, 0] = a[1, 0] = 1

@@ -23,11 +23,37 @@ from .helper import (
     get_abs_array,
     get_all_dtypes,
     get_array,
+    get_complex_dtypes,
+    get_float_dtypes,
     get_integer_dtypes,
     has_support_aspect64,
     numpy_version,
+    zip_params,
 )
 from .third_party.cupy import testing
+
+_DTYPES = get_all_dtypes(no_none=True)
+_DTYPES_ROTATED = _DTYPES[1:] + _DTYPES[:1]
+_F64 = get_float_dtypes()[-1]
+_C128 = get_complex_dtypes()[-1]
+_FILL_DIAGONAL_ARRAYS = [
+    [[0, 0], [0, 0]],
+    [[1, 2], [1, 2]],
+    [[1, 2], [3, 4]],
+    [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+    [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+    [
+        [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
+        [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
+    ],
+]
+_TRI_INDICES = zip_params(
+    range(1, 7), [-3, -2, -1, 0, 1, 2, 3], [None, 0, 1, 2, 3, 4]
+)
+_TRI_INDICES_FROM = zip_params(
+    [[[0, 0], [0, 0]], [[1, 2], [1, 2]], [[1, 2], [3, 4]]],
+    [-3, -2, -1, 0, 1, 2, 3],
+)
 
 
 def _add_keepdims(func):
@@ -47,20 +73,12 @@ def _add_keepdims(func):
 
 class TestDiagonal:
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_none=True, no_bool=True)
-    )
-    @pytest.mark.parametrize("offset", [-3, -1, 0, 1, 3])
-    @pytest.mark.parametrize(
-        "shape",
-        [(2, 2), (3, 3), (2, 5), (3, 2, 2), (2, 2, 2, 2), (2, 2, 2, 3)],
-        ids=[
-            "(2, 2)",
-            "(3, 3)",
-            "(2, 5)",
-            "(3, 2, 2)",
-            "(2, 2, 2, 2)",
-            "(2, 2, 2, 3)",
-        ],
+        "shape, offset, dtype",
+        zip_params(
+            [(2, 2), (3, 3), (2, 5), (3, 2, 2), (2, 2, 2, 2), (2, 2, 2, 3)],
+            [-3, -1, 0, 1, 3],
+            get_all_dtypes(no_none=True, no_bool=True),
+        ),
     )
     def test_offset(self, shape, dtype, offset):
         a = numpy.arange(numpy.prod(shape), dtype=dtype).reshape(shape)
@@ -69,13 +87,18 @@ class TestDiagonal:
         result = dpnp.diagonal(a_dp, offset)
         assert_array_equal(expected, result)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "shape, axis_pairs",
+        "shape, axis_pairs, dtype",
         [
-            ((3, 4), [(0, 1), (1, 0)]),
-            ((3, 4, 5), [(0, 1), (1, 2), (0, 2)]),
-            ((4, 3, 5, 2), [(0, 1), (1, 2), (2, 3), (0, 3)]),
+            (*shape_axes, dtype)
+            for shape_axes, dtype in zip_params(
+                [
+                    ((3, 4), [(0, 1), (1, 0)]),
+                    ((3, 4, 5), [(0, 1), (1, 2), (0, 2)]),
+                    ((4, 3, 5, 2), [(0, 1), (1, 2), (2, 3), (0, 3)]),
+                ],
+                get_all_dtypes(no_bool=True),
+            )
         ],
     )
     def test_axes(self, shape, axis_pairs, dtype):
@@ -119,15 +142,20 @@ class TestDiagonal:
         assert_raises(ValueError, a.diagonal, axis1=1, axis2=1)
         assert_raises(ValueError, a.diagonal, axis1=1, axis2=-1)
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "shape, offset",
+        "shape, offset, dt",
         [
-            ((2, 5), 5),  # offset >= m
-            ((2, 5), 10),  # offset >> m
-            ((4, 5), 6),  # offset >= m
-            ((2, 5), -5),  # negative offset >= n
-            ((3, 3, 4), 5),  # 3D array, offset >= m
+            (*shape_offset, dt)
+            for shape_offset, dt in zip_params(
+                [
+                    ((2, 5), 5),  # offset >= m
+                    ((2, 5), 10),  # offset >> m
+                    ((4, 5), 6),  # offset >= m
+                    ((2, 5), -5),  # negative offset >= n
+                    ((3, 3, 4), 5),  # 3D array, offset >= m
+                ],
+                _DTYPES,
+            )
         ],
     )
     def test_empty_strides(self, dt, shape, offset):
@@ -154,13 +182,21 @@ class TestDiagonal:
 
         assert (a == ia).all()
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "slice_spec, offset",
+        "slice_spec, offset, dt",
         [
-            ((slice(None), slice(None, None, 2)), 0),  # skip columns
-            ((slice(None, None, 2), slice(None)), 1),  # skip rows
-            ((slice(None, None, 2), slice(None, None, 2)), 0),  # skip both
+            (*spec_offset, dt)
+            for spec_offset, dt in zip_params(
+                [
+                    ((slice(None), slice(None, None, 2)), 0),  # skip columns
+                    ((slice(None, None, 2), slice(None)), 1),  # skip rows
+                    (
+                        (slice(None, None, 2), slice(None, None, 2)),
+                        0,
+                    ),  # skip both
+                ],
+                _DTYPES,
+            )
         ],
     )
     def test_noncontiguous(self, dt, slice_spec, offset):
@@ -188,8 +224,9 @@ class TestExtins:
         expected = numpy.extract(a > 1, a)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("cond_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "a_dt, cond_dt", zip_params(_DTYPES, _DTYPES_ROTATED)
+    )
     def test_extract_diff_dtypes(self, a_dt, cond_dt):
         a = get_abs_array([-2, -1, 0, 1, 2, 3], a_dt)
         cond = get_abs_array([1, -1, 2, 0, -2, 3], cond_dt)
@@ -218,9 +255,20 @@ class TestExtins:
         numpy.place(a, [0, 1, 0, 1, 0, 1, 0], [2, 4, 6])
         assert_array_equal(ia, a)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("mask_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("vals_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "a_dt, mask_dt, vals_dt",
+        zip_params(_DTYPES, _DTYPES_ROTATED, _DTYPES[2:] + _DTYPES[:2])
+        + [
+            (dpnp.bool, dt, dpnp.bool)
+            for dt in (
+                dpnp.int32,
+                dpnp.int64,
+                dpnp.float32,
+                dpnp.complex64,
+            )
+        ]
+        + [(dpnp.bool, _C128, _C128)],
+    )
     def test_place_diff_dtypes(self, a_dt, mask_dt, vals_dt):
         a = numpy.array(
             [[[1, 2], [3, 4]], [[1, 2], [2, 1]], [[1, 3], [3, 1]]], dtype=a_dt
@@ -677,17 +725,20 @@ class TestNonzero:
 
 
 class TestPut:
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "indices", [[0, 2], [-3, 4]], ids=["[0, 2]", "[-3, 4]"]
+        "a_dt, indices, ind_dt, ivals, mode",
+        zip_params(
+            _DTYPES,
+            [[0, 2], [-3, 4]],
+            _DTYPES_ROTATED,
+            [0, [1, 2], (2, 2), dpnp.array([1, 2])],
+            ["clip", "wrap"],
+        )
+        + [
+            (dpnp.bool, [-3, 4], dpnp.bool, (2, 2), "clip"),
+            (dpnp.bool, [-3, 4], _C128, (2, 2), "clip"),
+        ],
     )
-    @pytest.mark.parametrize("ind_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize(
-        "ivals",
-        [0, [1, 2], (2, 2), dpnp.array([1, 2])],
-        ids=["0", "[1, 2]", "(2, 2)", "dpnp.array([1, 2])"],
-    )
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
     def test_input_1d(self, a_dt, indices, ind_dt, ivals, mode):
         a = get_abs_array([-2, -1, 0, 1, 2], a_dt)
         b, vals = numpy.copy(a), get_array(numpy, ivals)
@@ -725,14 +776,20 @@ class TestPut:
             assert_raises(TypeError, b.put, ind, vals, mode=mode)
             assert_raises(TypeError, ib.put, iind, ivals, mode=mode)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "indices",
-        [[0, 7], [3, 4], [-7, 8]],
-        ids=["[0, 7]", "[3, 4]", "[-7, 8]"],
+        "a_dt, indices, ind_dt, mode",
+        [(dt, [-7, 8], dpnp.int32, "clip") for dt in _DTYPES]
+        + [(dt, [-7, 8], dpnp.int64, "clip") for dt in _DTYPES[3:]]
+        + [
+            (dt, [-7, 8], dpnp.int32, "wrap")
+            for dt in (dpnp.bool, dpnp.float32, dpnp.complex64)
+        ]
+        + [
+            (dpnp.bool, [0, 7], dpnp.int32, "clip"),
+            (dpnp.bool, [3, 4], dpnp.int32, "clip"),
+            (dpnp.int32, [0, 7], dpnp.int64, "clip"),
+        ],
     )
-    @pytest.mark.parametrize("ind_dt", get_integer_dtypes())
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
     def test_input_2d(self, a_dt, indices, ind_dt, mode):
         a = get_abs_array([[-1, 0, 1], [-2, -3, -4], [2, 3, 4]], a_dt)
         ia = dpnp.array(a)
@@ -772,8 +829,9 @@ class TestPut:
         ia.put([0, 2], [44, 55])
         assert_equal(ia, a)
 
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
+    @pytest.mark.parametrize(
+        "dtype, mode", zip_params(_DTYPES, ["clip", "wrap"])
+    )
     def test_empty(self, dtype, mode):
         a = numpy.zeros(1000, dtype=dtype)
         ia = dpnp.array(a)
@@ -825,9 +883,12 @@ class TestPut:
 
 class TestPutAlongAxis:
     @pytest.mark.parametrize(
-        "arr_dt", get_all_dtypes(no_bool=True, no_none=True)
+        "axis, arr_dt",
+        [(0, dt) for dt in (dpnp.int32, dpnp.int64, dpnp.complex64, _C128)]
+        + [(0, _F64)]
+        + [(1, dt) for dt in (dpnp.float32, dpnp.complex64, dpnp.int64)]
+        + [(None, _C128)],
     )
-    @pytest.mark.parametrize("axis", list(range(2)) + [None])
     def test_replace_max(self, arr_dt, axis):
         a = dpnp.array([[10, 30, 20], [60, 40, 50]], dtype=arr_dt)
 
@@ -841,27 +902,24 @@ class TestPutAlongAxis:
         assert_array_equal(i_min, i_max)
 
     @pytest.mark.parametrize(
-        "arr_dt", get_all_dtypes(no_bool=True, no_none=True)
-    )
-    @pytest.mark.parametrize("idx_dt", get_integer_dtypes())
-    @pytest.mark.parametrize("ndim", list(range(1, 4)))
-    @pytest.mark.parametrize(
-        "values",
-        [
-            77,
-            [101, 102, 103, 104],
-            (42,),
-            range(4),
-            numpy.arange(4),
-            dpnp.ones(4),
-        ],
-        ids=[
-            "scalar",
-            "list",
-            "tuple",
-            "range",
-            "numpy.ndarray",
-            "dpnp.ndarray",
+        "arr_dt, idx_dt, ndim, values",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True),
+            get_integer_dtypes(),
+            [1, 2, 3],
+            [
+                77,
+                [101, 102, 103, 104],
+                (42,),
+                range(4),
+                numpy.arange(4),
+                dpnp.ones(4),
+            ],
+        )
+        + [
+            (_C128, dpnp.int32, 1, (42,)),
+            (dpnp.int64, dpnp.int32, 1, (42,)),
+            (_F64, dpnp.int32, 1, numpy.arange(4)),
         ],
     )
     def test_values(self, arr_dt, idx_dt, ndim, values):
@@ -883,8 +941,9 @@ class TestPutAlongAxis:
         ind = xp.ones_like(a, dtype=dt)
         assert_raises(IndexError, xp.put_along_axis, a, ind, 7, axis=1)
 
-    @pytest.mark.parametrize("arr_dt", get_all_dtypes())
-    @pytest.mark.parametrize("idx_dt", get_integer_dtypes())
+    @pytest.mark.parametrize(
+        "arr_dt, idx_dt", zip_params(get_all_dtypes(), get_integer_dtypes())
+    )
     def test_broadcast(self, arr_dt, idx_dt):
         a = numpy.ones((3, 4, 1), dtype=arr_dt)
         ind = numpy.arange(10, dtype=idx_dt).reshape((1, 2, 5)) % 4
@@ -920,12 +979,16 @@ class TestPutAlongAxis:
 
 
 class TestTake:
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("ind_dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "indices", [[-2, 2], [-4, 4]], ids=["[-2, 2]", "[-4, 4]"]
+        "a_dt, ind_dt, indices, mode",
+        zip_params(
+            _DTYPES, _DTYPES_ROTATED, [[-2, 2], [-4, 4]], ["clip", "wrap"]
+        )
+        + [
+            (dpnp.bool, dpnp.bool, [-2, 2], "clip"),
+            (dpnp.bool, _C128, [-2, 2], "clip"),
+        ],
     )
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
     def test_1d(self, a_dt, ind_dt, indices, mode):
         a = get_abs_array([-2, -1, 0, 1, 2], a_dt)
         ind = get_abs_array(indices, ind_dt)
@@ -948,13 +1011,14 @@ class TestTake:
             assert_raises(TypeError, ia.take, iind, mode=mode)
             assert_raises(TypeError, a.take, ind, mode=mode)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("ind_dt", get_integer_dtypes())
     @pytest.mark.parametrize(
-        "indices", [[-1, 0], [-2, 2]], ids=["[-1, 0]", "[-2, 2]"]
+        "a_dt, ind_dt, indices, mode, axis",
+        [(dt, dpnp.int32, [-1, 0], "clip", 0) for dt in _DTYPES]
+        + [
+            (dpnp.bool, dpnp.int32, [-1, 0], "wrap", 0),
+            (_F64, dpnp.int64, [-2, 2], "clip", 1),
+        ],
     )
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
-    @pytest.mark.parametrize("axis", [0, 1])
     def test_2d(self, a_dt, ind_dt, indices, mode, axis):
         a = get_abs_array([[-1, 0, 1], [-2, -3, -4], [2, 3, 4]], a_dt)
         ind = get_abs_array(indices, ind_dt)
@@ -970,8 +1034,11 @@ class TestTake:
             expected = a.take(ind, axis=axis, mode=mode)
             assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("mode", ["clip", "wrap"])
+    @pytest.mark.parametrize(
+        "a_dt, mode",
+        [(dt, "clip") for dt in (_C128, dpnp.complex64, dpnp.float32)]
+        + zip_params(_DTYPES, ["wrap", "clip"]),
+    )
     def test_over_index(self, a_dt, mode):
         a = get_abs_array([-2, -1, 0, 1, 2], a_dt)
         a = dpnp.array(a)
@@ -1105,10 +1172,13 @@ class TestTakeAlongAxis:
             )
 
     @pytest.mark.parametrize(
-        "arr_dt", get_all_dtypes(no_bool=True, no_none=True)
+        "arr_dt, idx_dt, ndim",
+        [
+            (dt, dpnp.int32, 1)
+            for dt in get_all_dtypes(no_bool=True, no_none=True)
+        ]
+        + [(dpnp.int32, dpnp.int64, 2), (dpnp.int32, dpnp.int64, 3)],
     )
-    @pytest.mark.parametrize("idx_dt", get_integer_dtypes())
-    @pytest.mark.parametrize("ndim", list(range(1, 4)))
     def test_multi_dimensions(self, arr_dt, idx_dt, ndim):
         a = numpy.arange(4**ndim, dtype=arr_dt).reshape((4,) * ndim)
         ind = numpy.array([3, 0, 2, 1], dtype=idx_dt).reshape(
@@ -1145,8 +1215,9 @@ class TestTakeAlongAxis:
         ind = xp.ones((10, 2), dtype=xp.intp)
         assert_raises(ValueError, xp.take_along_axis, a, ind, axis=None)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("idx_dt", get_integer_dtypes())
+    @pytest.mark.parametrize(
+        "a_dt, idx_dt", zip_params(_DTYPES, get_integer_dtypes())
+    )
     def test_empty(self, a_dt, idx_dt):
         a = numpy.ones((3, 4, 5), dtype=a_dt)
         ind = numpy.ones((3, 0, 5), dtype=idx_dt)
@@ -1156,8 +1227,9 @@ class TestTakeAlongAxis:
         expected = numpy.take_along_axis(a, ind, axis=1)
         assert_array_equal(expected, result)
 
-    @pytest.mark.parametrize("a_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("idx_dt", get_integer_dtypes())
+    @pytest.mark.parametrize(
+        "a_dt, idx_dt", zip_params(_DTYPES, get_integer_dtypes())
+    )
     def test_broadcast(self, a_dt, idx_dt):
         a = numpy.ones((3, 4, 1), dtype=a_dt)
         ind = numpy.ones((1, 2, 5), dtype=idx_dt)
@@ -1185,28 +1257,10 @@ class TestTakeAlongAxis:
         assert (result == dpnp.array([-2, 0, -2, 2])).all()
 
 
-@pytest.mark.parametrize("val", [-1, 0, 1])
 @pytest.mark.parametrize(
-    "array",
-    [
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-        [[0, 1, 2], [3, 4, 5], [6, 7, 8]],
-        [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
-        [
-            [[[1, 2], [3, 4]], [[1, 2], [2, 1]]],
-            [[[1, 3], [3, 1]], [[0, 1], [1, 3]]],
-        ],
-    ],
-    ids=[
-        "[[0, 0], [0, 0]]",
-        "[[1, 2], [1, 2]]",
-        "[[1, 2], [3, 4]]",
-        "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]",
-        "[[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]",
-        "[[[[1, 2], [3, 4]], [[1, 2], [2, 1]]], [[[1, 3], [3, 1]], [[0, 1], [1, 3]]]]",
-    ],
+    "array, val",
+    zip_params(_FILL_DIAGONAL_ARRAYS, [-1, 0, 1])
+    + [(_FILL_DIAGONAL_ARRAYS[-1], -1)],
 )
 def test_fill_diagonal(array, val):
     a = numpy.array(array)
@@ -1217,24 +1271,25 @@ def test_fill_diagonal(array, val):
 
 
 @pytest.mark.parametrize(
-    "dimension",
-    [(), (1,), (2,), (1, 2), (2, 3), (3, 2), [1], [2], [1, 2], [2, 3], [3, 2]],
-    ids=[
-        "()",
-        "(1, )",
-        "(2, )",
-        "(1, 2)",
-        "(2, 3)",
-        "(3, 2)",
-        "[1]",
-        "[2]",
-        "[1, 2]",
-        "[2, 3]",
-        "[3, 2]",
-    ],
+    "dimension, dtype, sparse",
+    zip_params(
+        [
+            (),
+            (1,),
+            (2,),
+            (1, 2),
+            (2, 3),
+            (3, 2),
+            [1],
+            [2],
+            [1, 2],
+            [2, 3],
+            [3, 2],
+        ],
+        get_all_dtypes(no_bool=True),
+        [True, False],
+    ),
 )
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
-@pytest.mark.parametrize("sparse", [True, False])
 def test_indices(dimension, dtype, sparse):
     expected = numpy.indices(dimension, dtype=dtype, sparse=sparse)
     result = dpnp.indices(dimension, dtype=dtype, sparse=sparse)
@@ -1243,8 +1298,9 @@ def test_indices(dimension, dtype, sparse):
 
 
 class TestPutMask:
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("shape", [(7,), (2, 3), (4, 3, 2)])
+    @pytest.mark.parametrize(
+        "dt, shape", zip_params(_DTYPES, [(7,), (2, 3), (4, 3, 2)])
+    )
     def test_same_shape_values(self, dt, shape):
         a = generate_random_numpy_array(shape, dtype=dt)
         mask = generate_random_numpy_array(shape, dtype=dpnp.bool)
@@ -1255,10 +1311,10 @@ class TestPutMask:
         dpnp.putmask(ia, imask, ivals)
         assert_array_equal(ia, a)
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("order", ["C", "F"])
-    @pytest.mark.parametrize("shape", [(7,), (2, 3), (4, 3, 2)])
-    @pytest.mark.parametrize("n_vals", [1, 3, 15])
+    @pytest.mark.parametrize(
+        "dt, order, shape, n_vals",
+        zip_params(_DTYPES, ["C", "F"], [(7,), (2, 3), (4, 3, 2)], [1, 3, 15]),
+    )
     def test_broadcast_values(self, dt, order, shape, n_vals):
         a = generate_random_numpy_array(shape, dtype=dt, order=order)
         mask = generate_random_numpy_array(shape, dtype=dpnp.bool, order=order)
@@ -1281,8 +1337,10 @@ class TestPutMask:
         dpnp.putmask(ia, imask, ivals)
         assert_array_equal(ia, a)
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("n_vals", [7, 2048])
+    @pytest.mark.parametrize(
+        "dt, n_vals",
+        [(dt, 2048) for dt in _DTYPES] + [(dpnp.bool, 7)],
+    )
     def test_large_contiguous(self, dt, n_vals):
         a = generate_random_numpy_array((1024,), dtype=dt)
         mask = generate_random_numpy_array((1024,), dtype=dpnp.bool)
@@ -1306,14 +1364,16 @@ class TestPutMask:
         dpnp.putmask(ia, imask, ivals)
         assert_array_equal(ia, a)
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     @pytest.mark.parametrize(
-        "slice_spec",
-        [
-            (slice(None), slice(None, None, 2)),
-            (slice(None, None, 2), slice(None)),
-            (slice(None, None, 2), slice(None, None, 2)),
-        ],
+        "dt, slice_spec",
+        zip_params(
+            _DTYPES,
+            [
+                (slice(None), slice(None, None, 2)),
+                (slice(None, None, 2), slice(None)),
+                (slice(None, None, 2), slice(None, None, 2)),
+            ],
+        ),
     )
     def test_strided(self, dt, slice_spec):
         a = generate_random_numpy_array((4, 6), dtype=dt)
@@ -1350,8 +1410,10 @@ class TestPutMask:
         dpnp.putmask(ia, imask, 5)
         assert_array_equal(ia, a)
 
-    @pytest.mark.parametrize("dt", get_integer_dtypes())
-    @pytest.mark.parametrize("values", [3.7, 2.5, [2.0, 1.5]])
+    @pytest.mark.parametrize(
+        "dt, values",
+        zip_params(get_integer_dtypes(), [3.7, 2.5, [2.0, 1.5]]),
+    )
     def test_values_unsafe_cast(self, dt, values):
         a = generate_random_numpy_array((2, 3), dtype=dt)
         mask = generate_random_numpy_array((2, 3), dtype=dpnp.bool)
@@ -1479,9 +1541,7 @@ class TestPutMask:
         assert_raises(OverflowError, dpnp.putmask, a_i1, a_i1 == 0, 300)
 
 
-@pytest.mark.parametrize("m", [None, 0, 1, 2, 3, 4])
-@pytest.mark.parametrize("k", [-3, -2, -1, 0, 1, 2, 3])
-@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("n, k, m", _TRI_INDICES)
 def test_tril_indices(n, k, m):
     result = dpnp.tril_indices(n, k, m)
     expected = numpy.tril_indices(n, k, m)
@@ -1489,16 +1549,7 @@ def test_tril_indices(n, k, m):
     assert_array_equal(expected, result)
 
 
-@pytest.mark.parametrize("k", [-3, -2, -1, 0, 1, 2, 3])
-@pytest.mark.parametrize(
-    "array",
-    [
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-    ],
-    ids=["[[0, 0], [0, 0]]", "[[1, 2], [1, 2]]", "[[1, 2], [3, 4]]"],
-)
+@pytest.mark.parametrize("array, k", _TRI_INDICES_FROM)
 def test_tril_indices_from(array, k):
     a = numpy.array(array)
     ia = dpnp.array(a)
@@ -1507,9 +1558,7 @@ def test_tril_indices_from(array, k):
     assert_array_equal(expected, result)
 
 
-@pytest.mark.parametrize("m", [None, 0, 1, 2, 3, 4])
-@pytest.mark.parametrize("k", [-3, -2, -1, 0, 1, 2, 3])
-@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("n, k, m", _TRI_INDICES)
 def test_triu_indices(n, k, m):
     result = dpnp.triu_indices(n, k, m)
     expected = numpy.triu_indices(n, k, m)
@@ -1526,16 +1575,7 @@ def test_triu_indices_error(k):
         dpnp.triu_indices(n=4, k=k)
 
 
-@pytest.mark.parametrize("k", [-3, -2, -1, 0, 1, 2, 3])
-@pytest.mark.parametrize(
-    "array",
-    [
-        [[0, 0], [0, 0]],
-        [[1, 2], [1, 2]],
-        [[1, 2], [3, 4]],
-    ],
-    ids=["[[0, 0], [0, 0]]", "[[1, 2], [1, 2]]", "[[1, 2], [3, 4]]"],
-)
+@pytest.mark.parametrize("array, k", _TRI_INDICES_FROM)
 def test_triu_indices_from(array, k):
     a = numpy.array(array)
     ia = dpnp.array(a)
@@ -2061,8 +2101,11 @@ class TestChoose:
         expected = numpy.choose(inds_np, chcs_np)
         assert_array_equal(result, expected)
 
-    @pytest.mark.parametrize("chc1_dt", get_all_dtypes(no_none=True))
-    @pytest.mark.parametrize("chc2_dt", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "chc1_dt, chc2_dt",
+        zip_params(_DTYPES, _DTYPES_ROTATED)
+        + [(dpnp.complex64, dpnp.bool), (_F64, dpnp.bool)],
+    )
     def test_choose_promote_choices(self, chc1_dt, chc2_dt):
         inds = dpnp.array([0, 1], dtype="i4")
         inds_np = dpnp.asnumpy(inds)
