@@ -636,33 +636,29 @@ void copy_and_cast_from_host_impl(
     sycl::event stage_ev = q.copy<srcTy>(
         reinterpret_cast<const srcTy *>(host_src_p) + src_min_nelem_offset,
         npy_owner.get(), nelems_range);
+    // the staging copy still reads the host data if the cast's submission
+    // throws
+    const dpnp::tensor::alloc_utils::wait_on_throw stage_ev_guard(stage_ev);
 
-    sycl::event copy_and_cast_from_host_ev;
-    try {
-        copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(depends);
-            cgh.depends_on(additional_depends);
-            cgh.depends_on(stage_ev);
+    sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
+        cgh.depends_on(depends);
+        cgh.depends_on(additional_depends);
+        cgh.depends_on(stage_ev);
 
-            const TwoOffsets_StridedIndexer indexer{
-                nd, src_offset - src_min_nelem_offset, dst_offset,
-                const_cast<const ssize_t *>(shape_and_strides)};
+        const TwoOffsets_StridedIndexer indexer{
+            nd, src_offset - src_min_nelem_offset, dst_offset,
+            const_cast<const ssize_t *>(shape_and_strides)};
 
-            dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p);
+        dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p);
 
-            cgh.parallel_for<copy_cast_from_host_kernel<
-                srcTy, dstTy, TwoOffsets_StridedIndexer>>(
-                sycl::range<1>(nelems),
-                GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
-                                           Caster<srcTy, dstTy>,
-                                           TwoOffsets_StridedIndexer>(
-                    npy_acc, dst_tp, indexer));
-        });
-    } catch (...) {
-        // the staging memory is freed on unwinding
-        stage_ev.wait();
-        throw;
-    }
+        cgh.parallel_for<copy_cast_from_host_kernel<srcTy, dstTy,
+                                                    TwoOffsets_StridedIndexer>>(
+            sycl::range<1>(nelems),
+            GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
+                                       Caster<srcTy, dstTy>,
+                                       TwoOffsets_StridedIndexer>(
+                npy_acc, dst_tp, indexer));
+    });
 
     // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();
@@ -740,34 +736,29 @@ void copy_and_cast_from_host_contig_impl(
     sycl::event stage_ev =
         q.copy<srcTy>(reinterpret_cast<const srcTy *>(host_src_p) + src_offset,
                       npy_owner.get(), nelems);
+    // the staging copy still reads the host data if the cast's submission
+    // throws
+    const dpnp::tensor::alloc_utils::wait_on_throw stage_ev_guard(stage_ev);
 
-    sycl::event copy_and_cast_from_host_ev;
-    try {
-        copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(depends);
-            cgh.depends_on(stage_ev);
+    sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
+        cgh.depends_on(depends);
+        cgh.depends_on(stage_ev);
 
-            using IndexerT =
-                TwoOffsets_CombinedIndexer<NoOpIndexer, NoOpIndexer>;
-            static constexpr NoOpIndexer src_indexer{};
-            static constexpr NoOpIndexer dst_indexer{};
-            static constexpr TwoOffsets_CombinedIndexer indexer{src_indexer,
-                                                                dst_indexer};
+        using IndexerT = TwoOffsets_CombinedIndexer<NoOpIndexer, NoOpIndexer>;
+        static constexpr NoOpIndexer src_indexer{};
+        static constexpr NoOpIndexer dst_indexer{};
+        static constexpr TwoOffsets_CombinedIndexer indexer{src_indexer,
+                                                            dst_indexer};
 
-            dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p) + dst_offset;
+        dstTy *dst_tp = reinterpret_cast<dstTy *>(dst_p) + dst_offset;
 
-            cgh.parallel_for<
-                copy_cast_from_host_contig_kernel<srcTy, dstTy, IndexerT>>(
-                sycl::range<1>(nelems),
-                GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
-                                           Caster<srcTy, dstTy>, IndexerT>(
-                    npy_acc, dst_tp, indexer));
-        });
-    } catch (...) {
-        // the staging memory is freed on unwinding
-        stage_ev.wait();
-        throw;
-    }
+        cgh.parallel_for<
+            copy_cast_from_host_contig_kernel<srcTy, dstTy, IndexerT>>(
+            sycl::range<1>(nelems),
+            GenericCopyFromHostFunctor<decltype(npy_acc), dstTy,
+                                       Caster<srcTy, dstTy>, IndexerT>(
+                npy_acc, dst_tp, indexer));
+    });
 
     // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();

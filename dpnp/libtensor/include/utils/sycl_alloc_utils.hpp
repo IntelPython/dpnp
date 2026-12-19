@@ -244,4 +244,39 @@ sycl::event async_smart_free(sycl::queue &exec_q,
 
     return async_release(exec_q, depends, std::move(unique_pointers)...);
 }
+
+/*!
+ * @brief When destroyed by a thrown exception, waits for the event `ev` refers
+ * to, so that the work it covers is done before the memory it uses is freed.
+ *
+ * `ev` is the last of a chain of kernels, each depending on the one before,
+ * and is updated by the caller as it submits them. Temporaries declared before
+ * the guard are freed after the wait. A function submitting such a chain thus
+ * leaves no work queued when it throws, which keeps the guards of its callers
+ * correct.
+ */
+class wait_on_throw
+{
+public:
+    explicit wait_on_throw(sycl::event &ev)
+        : ev_(ev), n_uncaught_(std::uncaught_exceptions())
+    {
+    }
+    wait_on_throw(const wait_on_throw &) = delete;
+    wait_on_throw &operator=(const wait_on_throw &) = delete;
+
+    ~wait_on_throw()
+    {
+        if (std::uncaught_exceptions() > n_uncaught_) {
+            try {
+                ev_.wait();
+            } catch (...) {
+            }
+        }
+    }
+
+private:
+    sycl::event &ev_;
+    int n_uncaught_;
+};
 } // namespace dpnp::tensor::alloc_utils

@@ -166,32 +166,35 @@ sycl::event
 
     using dpnp::tensor::kernels::sort_utils_detail::iota_impl;
 
-    sycl::event populate_indexed_data_ev = iota_impl<IotaKernelName, IndexTy>(
+    // the last kernel submitted, each one depends on the one before; if a
+    // submission throws, the index data are freed after it
+    sycl::event last_ev{};
+    const dpnp::tensor::alloc_utils::wait_on_throw last_ev_guard(last_ev);
+
+    last_ev = iota_impl<IotaKernelName, IndexTy>(
         exec_q, index_data, iter_nelems * axis_nelems, depends);
 
     std::size_t sorted_block_size;
     // Sort segments of the array
-    sycl::event base_sort_ev =
-        merge_sort_detail::sort_over_work_group_contig_impl(
-            exec_q, iter_nelems, axis_nelems, index_data, index_data, comp,
-            sorted_block_size, // modified in place with size of sorted block
-                               // size
-            {populate_indexed_data_ev});
+    last_ev = merge_sort_detail::sort_over_work_group_contig_impl(
+        exec_q, iter_nelems, axis_nelems, index_data, index_data, comp,
+        sorted_block_size, // modified in place with size of sorted block
+                           // size
+        {last_ev});
 
     // Merge segments in parallel until all elements are sorted
-    sycl::event merges_ev = merge_sort_detail::merge_sorted_block_contig_impl(
+    last_ev = merge_sort_detail::merge_sorted_block_contig_impl(
         exec_q, iter_nelems, axis_nelems, index_data, comp, sorted_block_size,
-        {base_sort_ev});
+        {last_ev});
 
     using WriteOutKernelName = topk_full_merge_map_back_krn<argTy, IndexTy>;
 
-    sycl::event write_out_ev =
-        topk_detail::write_out_impl<WriteOutKernelName, argTy, IndexTy>(
-            exec_q, iter_nelems, k, arg_tp, index_data, axis_nelems,
-            axis_nelems, vals_tp, inds_tp, {merges_ev});
+    last_ev = topk_detail::write_out_impl<WriteOutKernelName, argTy, IndexTy>(
+        exec_q, iter_nelems, k, arg_tp, index_data, axis_nelems, axis_nelems,
+        vals_tp, inds_tp, {last_ev});
 
     sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
-        exec_q, {write_out_ev}, index_data_owner);
+        exec_q, {last_ev}, index_data_owner);
 
     return cleanup_event;
 };
@@ -313,7 +316,12 @@ sycl::event topk_merge_impl(
         // no need to populate index data: SLM will be populated with default
         // values
 
-        sycl::event base_sort_ev = exec_q.submit([&](sycl::handler &cgh) {
+        // the last kernel submitted, each one depends on the one before; if a
+        // submission throws, the index data are freed after it
+        sycl::event last_ev{};
+        const dpnp::tensor::alloc_utils::wait_on_throw last_ev_guard(last_ev);
+
+        last_ev = exec_q.submit([&](sycl::handler &cgh) {
             cgh.depends_on(depends);
 
             cgh.use_kernel_bundle(kb);
@@ -416,22 +424,21 @@ sycl::event topk_merge_impl(
         });
 
         // Merge segments in parallel until all elements are sorted
-        sycl::event merges_ev =
-            merge_sort_detail::merge_sorted_block_contig_impl(
-                exec_q, iter_nelems, alloc_len, index_data, index_comp,
-                k_rounded, {base_sort_ev});
+        last_ev = merge_sort_detail::merge_sorted_block_contig_impl(
+            exec_q, iter_nelems, alloc_len, index_data, index_comp, k_rounded,
+            {last_ev});
 
         // Write out top k of the merge-sorted memory
         using WriteOutKernelName =
             topk_partial_merge_map_back_krn<argTy, IndexTy>;
 
-        sycl::event write_topk_ev =
+        last_ev =
             topk_detail::write_out_impl<WriteOutKernelName, argTy, IndexTy>(
                 exec_q, iter_nelems, k, arg_tp, index_data, alloc_len,
-                axis_nelems, vals_tp, inds_tp, {merges_ev});
+                axis_nelems, vals_tp, inds_tp, {last_ev});
 
         sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
-            exec_q, {write_topk_ev}, index_data_owner);
+            exec_q, {last_ev}, index_data_owner);
 
         return cleanup_event;
     }

@@ -1,1 +1,1 @@
-Removed the `sycl::buffer` specializations of `GetValueType`, `GetReadOnlyAccess`, `GetWriteDiscardAccess` and `GetReadWriteAccess` from the libtensor header `kernels/sorting/merge_sort.hpp`
+Removed `GetValueType`, `GetReadOnlyAccess`, `GetWriteDiscardAccess` and `GetReadWriteAccess` from the libtensor header `kernels/sorting/merge_sort.hpp` and `get_accessor_pointer` from `kernels/sorting/radix_sort.hpp`, as the sorts take USM pointers only
