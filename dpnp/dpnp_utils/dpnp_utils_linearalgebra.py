@@ -244,10 +244,19 @@ def _gemm_batch_matmul(exec_q, x1, x2, res):
     res = dpnp.reshape(res, (-1, orig_shape[-2], orig_shape[-1]))
     res_shape = res.shape
 
+    # oneMKL fp16 and int8 -> int32 gemm_batch on CPU writes the gaps
+    # between C matrices (internal MKLD-20571)
+    res_has_gaps = (
+        res.dtype in (dpnp.float16, dpnp.int32)
+        and exec_q.sycl_device.is_cpu
+        and res_shape[0] > 1
+        and dpnp.get_usm_ndarray(res).strides[0] > res_shape[1] * res_shape[2]
+    )
+
     # gemm_batch does not handle negative strides, make a copy if needed
     x1 = _copy_array(x1, copy_flag=x1.strides[0] < 0)
     x2 = _copy_array(x2, copy_flag=x2.strides[0] < 0)
-    res = _copy_array(res, copy_flag=res.strides[0] < 0)
+    res = _copy_array(res, copy_flag=res.strides[0] < 0 or res_has_gaps)
 
     _manager = dpu.SequentialOrderManager[exec_q]
 
