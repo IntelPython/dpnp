@@ -284,10 +284,14 @@ class dpnp_array:
         Used if :func:`copy.deepcopy` is called on an array. Return a copy of
         the array.
 
-        Equivalent to ``a.copy(order="K")``.
+        Equivalent to ``a.copy(order="K")``, except that a subclass of
+        :class:`dpnp.ndarray` keeps its type.
 
         """
-        return self.copy(order="K")
+        res = self.copy(order="K")
+        if self.__class__ is not dpnp_array:
+            res = res.view(type=self.__class__)
+        return res
 
     # '__dir__',
 

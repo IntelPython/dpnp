@@ -973,6 +973,16 @@ class TestDeepCopy:
         assert result.flags.c_contiguous == expected.flags.c_contiguous
         assert result.flags.f_contiguous == expected.flags.f_contiguous
 
+    def test_subclass(self):
+        ia = dpnp.arange(3).view(type=_PickleSubclass)
+
+        result = copy.deepcopy(ia)
+        assert type(result) is _PickleSubclass
+        assert_array_equal(result, ia)
+
+        result[...] = 0
+        assert_array_equal(ia, [0, 1, 2])
+
 
 class TestUsmNdarrayProtocol:
     def test_basic(self):
