@@ -1607,9 +1607,18 @@ class TestLinAlgebra:
 
     @pytest.mark.parametrize(
         "func, shape, usm_type",
+        # every function gets a non-empty shape before the empty ones
         zip_params(
             ["eig", "eigvals", "eigh", "eigvalsh"],
-            [(4, 4), (0, 0), (2, 3, 3), (0, 2, 2), (1, 0, 0)],
+            [
+                (4, 4),
+                (2, 3, 3),
+                (2, 3, 3),
+                (4, 4),
+                (0, 0),
+                (0, 2, 2),
+                (1, 0, 0),
+            ],
             list_of_usm_types,
         )
         + [("eigh", (0, 0), "shared")],
