@@ -684,13 +684,14 @@ class TestChoSolve:
         expected = numpy.linalg.solve(a_np, b_np)
         assert_allclose(x, expected, rtol=tol, atol=tol)
 
+    @pytest.mark.parametrize("fold", [True, False])
     @pytest.mark.parametrize(
-        "dtype, order, lower, fold, c_shape",
+        "dtype, order, lower, c_shape",
+        # lower twice as long as order gives every layout both triangles
         zip_params(
             get_float_complex_dtypes(),
             ["C", "F"],
-            [True, False],
-            [True, False],
+            [True, True, False, False],
             [(4, 4), (1, 4, 4), (1, 1, 4, 4)],
         ),
     )
@@ -1129,13 +1130,14 @@ class TestSolveTriangular:
             assert_dtype_allclose(x, _solve_tri_np(a_np, b_np, trans))
             assert_array_equal(b, b_np)
 
+    @pytest.mark.parametrize("fold", [True, False])
     @pytest.mark.parametrize(
-        "dtype, order, lower, fold, a_shape",
+        "dtype, order, lower, a_shape",
+        # lower twice as long as order gives every layout both triangles
         zip_params(
             get_float_complex_dtypes(),
             ["C", "F"],
-            [True, False],
-            [True, False],
+            [True, True, False, False],
             [(4, 4), (1, 4, 4), (1, 1, 4, 4)],
         ),
     )
