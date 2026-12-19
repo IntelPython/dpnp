@@ -1262,13 +1262,14 @@ class TestMatmul:
             ((2, 4), (4, 3)),
             ((4, 2, 3), (4, 3, 5)),
             ((512, 512), (512, 512)),
+            ((2, 256, 256), (2, 256, 256)),
             ((2, 2**17), (2**17, 2)),
         ],
-        ids=["gemm", "gemm_batch", "large", "large_k"],
+        ids=["gemm", "gemm_batch", "large", "large_batch", "large_k"],
     )
     def test_special_case_int8(self, shape1, shape2):
         # gemm computes in int32 and the result wraps to int8, unless the
-        # int32 sums could overflow or, on CPU, the product is small
+        # int32 sums could overflow or, on CPU, each matrix is small
         a = generate_random_numpy_array(shape1, numpy.int8, low=-99, high=99)
         b = generate_random_numpy_array(shape2, numpy.int8, low=-99, high=99)
         ia, ib = dpnp.array(a), dpnp.array(b)

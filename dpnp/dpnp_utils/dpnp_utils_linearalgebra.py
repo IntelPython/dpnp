@@ -364,9 +364,9 @@ def _gemm_special_case(x1, x2, res_dtype, res_shape, call_flag):
     max_k = 2**17 - 1 if device.has_aspect_fp64 else 2**10
     is_int8_res = res_dtype == dpnp.int8 and k <= max_k
     if is_int8_res and device.is_cpu:
-        # on CPU, oneMKL int8 gemm costs about 3 ms a call, which only pays
-        # off for large products
-        is_int8_res = numpy.prod(res_shape) * k >= 2**27
+        # on CPU, oneMKL int8 gemm is slower than the generic kernel for
+        # matrices of fewer than 2**24 multiply-adds, gemm_batch most of all
+        is_int8_res = numpy.prod(res_shape[-2:]) * k >= 2**24
     flag = (
         is_int8
         and (is_int32_or_f32 or is_int8_res)
