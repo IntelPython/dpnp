@@ -78,9 +78,9 @@ Differences from NumPy
 * The integer results of :class:`RandomState` and of the :mod:`dpnp.random`
   functions are ``int64`` by default, such as those of ``randint``,
   ``random_integers``, ``choice``, ``permutation`` of an integer and the
-  discrete distributions, and :meth:`RandomState.tomaxint` reaches the
-  largest ``int64``. NumPy returns a C ``long`` instead, which is ``int32``
-  on Windows.
+  discrete distributions, :meth:`RandomState.tomaxint` reaches the
+  largest ``int64`` and :meth:`RandomState.multinomial` takes an ``int64``
+  ``n``. NumPy uses a C ``long`` instead, which is ``int32`` on Windows.
 * :meth:`RandomState.hypergeometric` requires ``ngood`` and ``nbad`` below
   ``10**9``, as NumPy's ``Generator`` does.
 * ``multivariate_hypergeometric`` requires ``sum(colors)`` below ``10**9``
