@@ -67,23 +67,18 @@ std::uint32_t get_results_num(const std::uint32_t wpi,
     return std::min(SizeT(wpi), CeilDiv(size_, sbg_size));
 }
 
-template <typename Results,
-          typename AData,
-          typename VData,
-          typename Op,
-          typename Red>
+template <typename Results, typename AData, typename VData, typename MulAdd>
 void process_block(Results &results,
                    std::uint32_t r_size,
                    AData &a_data,
                    VData &v_data,
                    std::uint32_t block_size,
-                   Op op,
-                   Red red)
+                   MulAdd mul_add)
 {
     for (std::uint32_t i = 0; i < block_size; ++i) {
         auto v_val = v_data.broadcast(i);
         for (std::uint32_t r = 0; r < r_size; ++r) {
-            results[r] = red(results[r], op(a_data[r], v_val));
+            results[r] = mul_add(results[r], a_data[r], v_val);
         }
         a_data.advance_left();
     }
@@ -93,8 +88,7 @@ void process_block(Results &results,
 template <std::uint32_t WorkPI,
           typename SpanT,
           typename KernelT,
-          typename OpT,
-          typename RedT,
+          typename MulAddT,
           typename ResultT,
           template <typename, std::uint32_t> class RegistryDataT,
           template <typename, std::uint32_t> class RegistryWindowT>
@@ -103,8 +97,7 @@ class SlidingWindow1dFunctor
 private:
     const SpanT a;
     const KernelT v;
-    const OpT op;
-    const RedT red;
+    const MulAddT mul_add;
     ResultT out;
 
     static constexpr std::uint32_t default_reg_data_size = 1;
@@ -113,10 +106,9 @@ private:
 public:
     SlidingWindow1dFunctor(const SpanT &a_,
                            const KernelT &v_,
-                           const OpT &op_,
-                           const RedT &red_,
+                           const MulAddT &mul_add_,
                            ResultT &out_)
-        : a(a_), v(v_), op(op_), red(red_), out(out_)
+        : a(a_), v(v_), mul_add(mul_add_), out(out_)
     {
     }
 
@@ -160,7 +152,7 @@ public:
             std::uint32_t chunk_size_ =
                 std::min(v_size, SizeT(v_data.total_size()));
             detail::process_block(results, results_num, a_data, v_data,
-                                  chunk_size_, op, red);
+                                  chunk_size_, mul_add);
 
             if (b != chunks_count - 1) {
                 a_ptr = a_data.load_lane(a_data.size_y() - 1, a_ptr,
@@ -189,8 +181,7 @@ public:
 template <std::uint32_t WorkPI,
           typename SpanT,
           typename KernelT,
-          typename OpT,
-          typename RedT,
+          typename MulAddT,
           typename ResultT,
           template <typename, std::uint32_t> class RegistryDataT,
           template <typename, std::uint32_t> class RegistryWindowT>
@@ -199,8 +190,7 @@ class SlidingWindow1dSmallFunctor
 private:
     const SpanT a;
     const KernelT v;
-    const OpT op;
-    const RedT red;
+    const MulAddT mul_add;
     ResultT out;
 
     static constexpr std::uint32_t default_reg_data_size = 1;
@@ -209,10 +199,9 @@ private:
 public:
     SlidingWindow1dSmallFunctor(const SpanT &a_,
                                 const KernelT &v_,
-                                const OpT &op_,
-                                const RedT &red_,
+                                const MulAddT &mul_add_,
                                 ResultT &out_)
-        : a(a_), v(v_), op(op_), red(red_), out(out_)
+        : a(a_), v(v_), mul_add(mul_add_), out(out_)
     {
     }
 
@@ -252,8 +241,8 @@ public:
         auto results_num =
             detail::get_results_num<SizeT>(WorkPI, out.size(), glid, item);
 
-        detail::process_block(results, results_num, a_data, v_data, v_size, op,
-                              red);
+        detail::process_block(results, results_num, a_data, v_data, v_size,
+                              mul_add);
 
         auto *const out_ptr = out.begin();
         // auto *const out_end = out.end();
