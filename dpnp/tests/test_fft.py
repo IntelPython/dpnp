@@ -1021,8 +1021,11 @@ class TestDescriptorCache:
         monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
         a = generate_random_numpy_array(64, dtype=dpnp.complex64)
         ia = dpnp.array(a)
+        expected = numpy.fft.fft(a)
+        flag = True if numpy_version() < "2.0.0" else False
         for _ in range(2):
-            assert_dtype_allclose(dpnp.fft.fft(ia), numpy.fft.fft(a))
+            result = dpnp.fft.fft(ia)
+            assert_dtype_allclose(result, expected, check_only_type_kind=flag)
         dpnp.fft.fft(dpnp.ones(32, dtype=dpnp.complex64))
 
         assert calls[0][0] is calls[1][0]
