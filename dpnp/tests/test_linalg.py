@@ -956,6 +956,7 @@ class TestSolveTriangular:
         + [
             (get_complex_dtypes()[-1], False, 0, "strided"),
             (dpnp.complex64, False, 0, "strided"),
+            (dpnp.complex64, True, 2, "F"),
         ],
     )
     def test_layout(self, layout, trans, lower, dtype):
