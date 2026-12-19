@@ -66,13 +66,11 @@ repos:
     rev: 26.10.1
     hooks:
     -   id: black
-        exclude: "dpnp/_version.py"
 -   repo: https://github.com/pycqa/isort
     rev: 9.0.2
     hooks:
     -   id: isort
         name: isort (python)
-        exclude: "dpnp/_version.py"
     -   id: isort
         name: isort (cython)
         types: [cython]

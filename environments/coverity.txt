@@ -1,7 +1,7 @@
 cmake==4.5.1
+cython-cmake==0.3.0
 ninja==1.13.2
 numpy==2.5.5
-scikit-build==0.19.1
+scikit-build-core==1.1.2
 setuptools==84.2.1
-versioneer[toml]==0.29
-wheel==0.48.0
+setuptools-scm==10.3.4

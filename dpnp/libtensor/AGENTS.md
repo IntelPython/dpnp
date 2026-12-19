@@ -29,9 +29,9 @@ A new extension's `CMakeLists.txt` lists its sources and calls `build_dpnp_pybin
 
 ## Build
 ```bash
-python scripts/build_locally.py                  # Release, Ninja, icx/icpx, then pip install -e
-python scripts/build_locally.py --clean --debug  # remove _skbuild first; Debug build
+python scripts/build_locally.py                  # Release, Ninja, icx/icpx, pip install -e
+python scripts/build_locally.py --clean --debug  # remove build/ first; Debug build
 python scripts/build_locally.py --onemath        # oneMath instead of oneMKL
 python scripts/build_locally.py --target-cuda    # plus NVIDIA sm_50 (or --target-cuda=sm_80); --target-hip=<gfx> for AMD
 ```
-`--target-cuda`, `--target-hip` and `--onemath-dir` imply oneMath. Extra CMake options go through `--cmake-opts="..."`; the `--onemkl_interfaces*` options are deprecated. The in-place build copies the `.so` files into the source tree; they are gitignored.
+`--target-cuda`, `--target-hip` and `--onemath-dir` imply oneMath. Extra CMake options go through `--cmake-opts="..."`; the `--onemkl_interfaces*` options are deprecated. The editable install keeps the Python files in the source tree and puts the compiled modules and the headers into site-packages; `--skip-editable` makes a regular install.
