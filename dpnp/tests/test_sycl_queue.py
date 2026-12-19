@@ -1711,7 +1711,8 @@ def test_choose(device):
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
 @pytest.mark.parametrize(
     "left, right, period",
-    zip_params([None, -1.0], [None, 99.0], [None, 180.0]),
+    # interp ignores left and right with a period
+    zip_params([None, -1.0], [None, 99.0], [180.0, None]),
 )
 def test_interp(device, left, right, period):
     x = dpnp.linspace(0.1, 9.9, 20, device=device)
