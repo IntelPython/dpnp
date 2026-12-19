@@ -1,4 +1,5 @@
 import copy
+import io
 import pickle
 import tempfile
 
@@ -261,9 +262,12 @@ def test_pickle_in_order_queue(device):
 @pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
 def test_pickle_non_default_context(device):
     q = dpctl.SyclQueue(dpctl.SyclContext([device]), device)
-    x = dpnp.arange(3, sycl_queue=q)
+    # data over the 64 KiB pickle frame size goes to the file at once
+    x = dpnp.ones(2**17, dtype="u1", sycl_queue=q)
+    f = io.BytesIO()
     with pytest.raises(pickle.PicklingError, match="default context"):
-        pickle.dumps(x)
+        pickle.dump(x, f, protocol=5)
+    assert f.tell() < x.nbytes  # failed before the data was written
 
 
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)

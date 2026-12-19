@@ -95,7 +95,7 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
-def _reconstruct_from_host(array_class, host_array, usm_type, sycl_queue):
+def _reconstruct_from_host(array_class, usm_type, sycl_queue, host_array):
     """
     Rebuild an unpickled array from its host copy on `sycl_queue`.
 
@@ -599,13 +599,14 @@ class dpnp_array:
         the device is not available.
 
         """
+        # the queue comes first, so if it can't be pickled no data is written
         return (
             _reconstruct_from_host,
             (
                 type(self),
-                self.asnumpy(order="A"),
                 self.usm_type,
                 self.sycl_queue,
+                self.asnumpy(order="A"),
             ),
         )
 
