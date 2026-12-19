@@ -14,8 +14,11 @@ from .helper import generate_random_numpy_array, zip_params
 list_of_usm_types = ["device", "shared", "host"]
 usm_type_rotated = list_of_usm_types[1:] + list_of_usm_types[:1]
 usm_type_rotated2 = list_of_usm_types[2:] + list_of_usm_types[:2]
-# pair different usm types, so that the coercion is checked
-usm_type_pairs = zip_params(list_of_usm_types, usm_type_rotated)
+# pair different usm types, so that the coercion is checked, and host with
+# itself, as the coercion of different types never gives host
+usm_type_pairs = zip_params(list_of_usm_types, usm_type_rotated) + [
+    ("host", "host")
+]
 usm_type_triples = zip_params(
     list_of_usm_types, usm_type_rotated, usm_type_rotated2
 )
@@ -1306,9 +1309,7 @@ def test_bincount(usm_type_v, usm_type_w):
     assert hist.usm_type == dpt.get_coerced_usm_type([usm_type_v, usm_type_w])
 
 
-@pytest.mark.parametrize(
-    "usm_type_v, usm_type_w", usm_type_pairs + [("host", "host")]
-)
+@pytest.mark.parametrize("usm_type_v, usm_type_w", usm_type_pairs)
 def test_histogramdd(usm_type_v, usm_type_w):
     v = dpnp.arange(5, usm_type=usm_type_v)
     w = dpnp.arange(7, 12, usm_type=usm_type_w)
