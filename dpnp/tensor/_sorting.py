@@ -85,8 +85,11 @@ _bitonic_max_padded_nelems_per_key_byte = 128
 
 # A row of a handful of elements leaves the network too little work per row to
 # pay for the comparators its padding adds, so the merge sort's one work-item
-# per row is faster
+# per row is faster. The exceptions are keys of at least 8 bytes in rows which
+# need no padding, and complex64 keys in any short row, which the network
+# sorted faster on Data Center GPU Max 1100 and Arc(TM) B580.
 _bitonic_min_padded_nelems = 16
+_bitonic_min_key_bytes_for_short_rows = 8
 
 # A row too long for local memory is sorted through global memory, one pass per
 # few steps of the network, and the number of those passes grows with the square
@@ -160,7 +163,13 @@ def _use_bitonicsort_by_default(
 
     # the padded row is held in local memory, where a single kernel sorts it
     if sorting_values:
-        return padded_nelems >= _bitonic_min_padded_nelems
+        if padded_nelems >= _bitonic_min_padded_nelems:
+            return True
+        return (
+            dt.itemsize >= _bitonic_min_key_bytes_for_short_rows
+            and not slow_compare
+            and (padded_nelems == sort_nelems or dt.kind == "c")
+        )
 
     max_work_ratio = (
         _bitonic_max_work_ratio_slow_compare
