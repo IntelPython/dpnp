@@ -606,3 +606,48 @@ def test_sort_default_long_rows(dtype, stable):
     )
     s = dpt.sort(x, descending=True, stable=stable)
     assert np.array_equal(dpt.asnumpy(s), expected, equal_nan=True)
+
+
+# NaNs of either sign and of any payload compare equal to the NaN the rows are
+# padded with, yet each must come out of the network bit for bit, in rows the
+# network sorts in registers, in local memory and through global memory
+@pytest.mark.parametrize("dtype", ["f2", "f4", "f8", "c8", "c16"])
+@pytest.mark.parametrize("n", [10, 1000, 70001])
+def test_bitonic_sort_keeps_nan_bits(dtype, n):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    dt = np.dtype(dtype)
+    real_dt = np.empty(0, dtype=dt).real.dtype
+    nbits = 8 * real_dt.itemsize
+    mant_bits = {2: 10, 4: 23, 8: 52}[real_dt.itemsize]
+    uint_dt = np.dtype(f"u{real_dt.itemsize}")
+    rng = np.random.default_rng(11)
+
+    def parts(shape):
+        exp_bits = ((1 << (nbits - 1 - mant_bits)) - 1) << mant_bits
+        mant = rng.integers(1, 1 << mant_bits, size=shape, dtype=np.uint64)
+        sign = rng.integers(0, 2, size=shape, dtype=np.uint64) << (nbits - 1)
+        nans = (sign | exp_bits | mant).astype(uint_dt).view(real_dt)
+        vals = rng.standard_normal(shape).astype(real_dt)
+        return np.where(rng.random(shape) < 0.5, nans, vals)
+
+    x_np = np.empty((2, n), dtype=dt)
+    if dt.kind == "c":
+        x_np.real = parts((2, n))
+        x_np.imag = parts((2, n))
+    else:
+        x_np[...] = parts((2, n))
+    x = dpt.asarray(x_np, sycl_queue=q)
+
+    def bit_patterns(a):
+        return np.sort(a.view(f"V{dt.itemsize}"), axis=-1)
+
+    for descending in (False, True):
+        s = dpt.asnumpy(dpt.sort(x, descending=descending, kind="bitonicsort"))
+        assert np.array_equal(bit_patterns(s), bit_patterns(x_np))
+
+        expected = dpt.sort(x, descending=descending, kind="mergesort")
+        # NumPy warns when it compares complex NaNs
+        with np.errstate(invalid="ignore"):
+            assert np.array_equal(s, dpt.asnumpy(expected), equal_nan=True)

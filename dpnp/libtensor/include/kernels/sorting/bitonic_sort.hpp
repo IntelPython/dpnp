@@ -97,14 +97,29 @@ inline constexpr bool is_real_fp_v =
     (std::is_same_v<T, sycl::half> || std::is_same_v<T, float> ||
      std::is_same_v<T, double>);
 
+/*! @brief Unsigned integer type of the size of `T` */
+template <typename T>
+using same_size_uint_t = std::conditional_t<
+    sizeof(T) == 2,
+    std::uint16_t,
+    std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>>;
+
+/*! @brief NaN with every bit set, which the comparisons of the value network
+ *  order after every other NaN */
+template <typename T>
+T all_ones_nan()
+{
+    return sycl::bit_cast<T>(static_cast<same_size_uint_t<T>>(~0ull));
+}
+
 /*! @brief Value of type `T` which the sorting order places after every value an
  *  input array may hold
  *
  *  A bitonic network only sorts sequences whose length is a power of two, so
  *  rows are padded up to the next power of two with this value. The padding
  *  ends up in the tail of the sorted row, leaving the leading `sort_nelems`
- *  entries to be the sorted row. Input values which compare equal to the
- *  padding are interchangeable with it, so the result is correct even when the
+ *  entries to be the sorted row. Only input values bit for bit equal to the
+ *  padding may be ordered with it, so the result is correct even when the
  *  input holds the padding value itself.
  */
 template <typename T, bool is_ascending>
@@ -116,8 +131,9 @@ struct PadValue
             return is_ascending;
         }
         else if constexpr (is_real_fp_v<T>) {
-            // NaN is ordered after every other value in both directions
-            return static_cast<T>(std::numeric_limits<float>::quiet_NaN());
+            // NaN is ordered after every other value in both directions, and
+            // this NaN after every other one by the value network
+            return all_ones_nan<T>();
         }
         else {
             return (is_ascending) ? std::numeric_limits<T>::max()
@@ -133,8 +149,9 @@ struct PadValue<std::complex<T>, is_ascending>
     {
         // complex values are ordered by the pair of NaN-ness of their parts
         // first, so (NaN, NaN) is ordered after every other value in both
-        // directions
-        const T nan_v = static_cast<T>(std::numeric_limits<float>::quiet_NaN());
+        // directions, and this one after every other (NaN, NaN) by the value
+        // network
+        const T nan_v = all_ones_nan<T>();
 
         return std::complex<T>{nan_v, nan_v};
     }
@@ -933,6 +950,91 @@ struct BranchFreeCompare<KeyIndexCompare<T, IndexTy, ValueCompare>>
         typename BranchFreeCompare<ValueCompare>::type>;
 };
 
+/*! @brief Comparisons of the value network, which order NaNs among
+ *  themselves by their bits
+ *
+ *  The comparisons of `utils/rich_comparisons.hpp` leave NaNs unordered among
+ *  themselves, so the network could swap a NaN of the row with a NaN of the
+ *  padding, and the row would lose the sign and payload of that NaN. Ordered by
+ *  their bits, NaNs sort before the padding, whose bits are all set.
+ */
+template <typename fpT, bool is_ascending>
+struct ValueNetworkRealFPCompare
+{
+    bool operator()(const fpT v1, const fpT v2) const
+    {
+        using UIntT = same_size_uint_t<fpT>;
+
+        const bool v1_nan = std::isnan(v1);
+        const bool v2_nan = std::isnan(v2);
+        const bool lt = (is_ascending) ? (v1 < v2) : (v2 < v1);
+        const bool bits_lt =
+            sycl::bit_cast<UIntT>(v1) < sycl::bit_cast<UIntT>(v2);
+
+        return ((!v1_nan) & (v2_nan | lt)) | (v1_nan & v2_nan & bits_lt);
+    }
+};
+
+template <typename cT, bool is_ascending>
+struct ValueNetworkComplexFPCompare
+{
+    bool operator()(const cT &v1, const cT &v2) const
+    {
+        using realT = typename cT::value_type;
+        using UIntT = same_size_uint_t<realT>;
+
+        const realT real1 = std::real(v1);
+        const realT real2 = std::real(v2);
+        const realT imag1 = std::imag(v1);
+        const realT imag2 = std::imag(v2);
+
+        // the comparison leaves the values whose parts are both NaN unordered
+        const bool v1_nan = std::isnan(real1) & std::isnan(imag1);
+        const bool v2_nan = std::isnan(real2) & std::isnan(imag2);
+
+        const UIntT r1 = sycl::bit_cast<UIntT>(real1);
+        const UIntT r2 = sycl::bit_cast<UIntT>(real2);
+        const UIntT i1 = sycl::bit_cast<UIntT>(imag1);
+        const UIntT i2 = sycl::bit_cast<UIntT>(imag2);
+        const bool bits_lt = (r1 < r2) | ((r1 == r2) & (i1 < i2));
+
+        const BranchFreeComplexFPCompare<cT, is_ascending> comp{};
+        return comp(v1, v2) | (v1_nan & v2_nan & bits_lt);
+    }
+};
+
+/*! @brief Comparison of the value network in place of `Compare` */
+template <typename Compare>
+struct ValueNetworkCompare
+{
+    using type = Compare;
+};
+
+template <typename fpT>
+struct ValueNetworkCompare<rich_comparisons::detail::ExtendedRealFPLess<fpT>>
+{
+    using type = ValueNetworkRealFPCompare<fpT, true>;
+};
+
+template <typename fpT>
+struct ValueNetworkCompare<rich_comparisons::detail::ExtendedRealFPGreater<fpT>>
+{
+    using type = ValueNetworkRealFPCompare<fpT, false>;
+};
+
+template <typename cT>
+struct ValueNetworkCompare<rich_comparisons::detail::ExtendedComplexFPLess<cT>>
+{
+    using type = ValueNetworkComplexFPCompare<cT, true>;
+};
+
+template <typename cT>
+struct ValueNetworkCompare<
+    rich_comparisons::detail::ExtendedComplexFPGreater<cT>>
+{
+    using type = ValueNetworkComplexFPCompare<cT, false>;
+};
+
 /*! @brief Bytes of a padded row a work-item may hold in private memory
  *
  *  Beyond this the row no longer fits in the registers of a work-item, and is
@@ -1190,9 +1292,11 @@ sycl::event bitonic_sort_axis1_contig_impl(
 
     using bitonic_sort_detail::PadValue;
     using Network = bitonic_sort_detail::ValueNetwork<argTy>;
+    using NetworkComp =
+        typename bitonic_sort_detail::ValueNetworkCompare<Comp>::type;
 
-    return bitonic_sort_detail::bitonic_sort_impl<Network, Comp>(
-        exec_q, iter_nelems, sort_nelems, arg_tp, res_tp, Comp{},
+    return bitonic_sort_detail::bitonic_sort_impl<Network, NetworkComp>(
+        exec_q, iter_nelems, sort_nelems, arg_tp, res_tp, NetworkComp{},
         PadValue<argTy, is_ascending>::get(), depends);
 }
 
