@@ -41,6 +41,7 @@ available as a pybind11 extension.
 
 import atexit
 import threading
+from collections import OrderedDict
 from collections.abc import Sequence
 
 import dpctl
@@ -99,8 +100,75 @@ def _check_norm(norm):
         )
 
 
+class _CachedDescriptor:  # pylint: disable=too-few-public-methods
+    """A committed descriptor and the event of its last transform."""
+
+    __slots__ = ("dsc", "last_event", "lock")
+
+    def __init__(self, dsc):
+        self.dsc = dsc
+        self.last_event = None
+        self.lock = threading.Lock()
+
+
+class _DescriptorCache:
+    """
+    Least recently used committed descriptors, by queue and configuration.
+
+    Committing a descriptor takes most of the time of a transform that is not
+    large, so transforms with the same configuration on the same queue reuse
+    it.
+    """
+
+    def __init__(self, size=16):
+        self._size = size
+        self._entries = OrderedDict()
+        self._lock = threading.Lock()
+
+    def __len__(self):
+        with self._lock:
+            return len(self._entries)
+
+    def __contains__(self, key):
+        with self._lock:
+            return key in self._entries
+
+    def get(self, key, make_descriptor):
+        """
+        Return the entry for `key`, committing a descriptor with
+        `make_descriptor` if there is none.
+        """
+
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is not None:
+                self._entries.move_to_end(key)
+                return entry
+
+        # committing takes long, so the cache stays usable meanwhile
+        entry = _CachedDescriptor(make_descriptor())
+        with self._lock:
+            # another thread may have committed one for `key` meanwhile
+            entry = self._entries.setdefault(key, entry)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._size:
+                self._entries.popitem(last=False)
+        return entry
+
+    def clear(self):
+        """Drop every entry."""
+        with self._lock:
+            self._entries.clear()
+
+
+_descriptor_cache = _DescriptorCache()
+
+
 def _commit_descriptor(a, forward, in_place, c2c, a_strides, index, batch_fft):
-    """Commit the FFT descriptor for the input array."""
+    """
+    Return the cached entry of the committed FFT descriptor for the input
+    array, and the strides of the result.
+    """
 
     a_shape = a.shape
     shape = a_shape[index:]
@@ -108,37 +176,59 @@ def _commit_descriptor(a, forward, in_place, c2c, a_strides, index, batch_fft):
     if c2c:  # c2c FFT
         assert dpnp.issubdtype(a.dtype, dpnp.complexfloating)
         if a.dtype == dpnp.complex64:
-            dsc = fi.Complex64Descriptor(shape)
+            dsc_type = fi.Complex64Descriptor
         else:
-            dsc = fi.Complex128Descriptor(shape)
+            dsc_type = fi.Complex128Descriptor
     else:  # r2c/c2r FFT
         assert dpnp.issubdtype(a.dtype, dpnp.inexact)
         if a.dtype in [dpnp.float32, dpnp.complex64]:
-            dsc = fi.Real32Descriptor(shape)
+            dsc_type = fi.Real32Descriptor
         else:
-            dsc = fi.Real64Descriptor(shape)
+            dsc_type = fi.Real64Descriptor
 
-    dsc.fwd_strides = strides
-    dsc.bwd_strides = dsc.fwd_strides
-    dsc.transform_in_place = in_place
-    out_strides = dsc.bwd_strides[1:]
+    fwd_distance = bwd_distance = n_transforms = None
     if batch_fft:
-        dsc.fwd_distance = a_strides[0]
+        fwd_distance = a_strides[0]
         if c2c:
-            dsc.bwd_distance = dsc.fwd_distance
-        elif dsc.fwd_strides[-1] == 1:
+            bwd_distance = fwd_distance
+        elif strides[-1] == 1:
             if forward:
-                dsc.bwd_distance = shape[-1] // 2 + 1
+                bwd_distance = shape[-1] // 2 + 1
             else:
-                dsc.bwd_distance = dsc.fwd_distance
+                bwd_distance = fwd_distance
         else:
-            dsc.bwd_distance = dsc.fwd_distance
-        dsc.number_of_transforms = a_shape[0]  # batch_size
-        out_strides.insert(0, dsc.bwd_distance)
+            bwd_distance = fwd_distance
+        n_transforms = a_shape[0]  # batch_size
 
-    dsc.commit(a.sycl_queue)
+    def make_descriptor():
+        dsc = dsc_type(shape)
+        dsc.fwd_strides = strides
+        dsc.bwd_strides = dsc.fwd_strides
+        dsc.transform_in_place = in_place
+        if batch_fft:
+            dsc.fwd_distance = fwd_distance
+            dsc.bwd_distance = bwd_distance
+            dsc.number_of_transforms = n_transforms
+        dsc.commit(a.sycl_queue)
+        return dsc
 
-    return dsc, out_strides
+    key = (
+        a.sycl_queue,
+        dsc_type,
+        tuple(shape),
+        tuple(strides),
+        in_place,
+        fwd_distance,
+        bwd_distance,
+        n_transforms,
+    )
+    entry = _descriptor_cache.get(key, make_descriptor)
+
+    out_strides = entry.dsc.bwd_strides[1:]
+    if batch_fft:
+        out_strides.insert(0, bwd_distance)
+
+    return entry, out_strides
 
 
 def _c2c_nd_fft(
@@ -206,20 +296,38 @@ def _c2c_nd_fft(
     )
 
 
-def _compute_result(dsc, a, out, forward, c2c, out_strides):
+def _submit(entry, fft_fn, *args, depends):
+    """
+    Submit a transform with the cached descriptor of `entry`, after its
+    previous transform.
+    """
+
+    # the descriptor and its workspace may be used by a transform submitted
+    # from another thread, which the order manager of this one does not see
+    with entry.lock:
+        if entry.last_event is not None:
+            depends = [*depends, entry.last_event]
+        events = fft_fn(entry.dsc, *args, depends=depends)
+        # the extension returns the event of the transform first
+        entry.last_event = events[0]
+    return events
+
+
+def _compute_result(entry, a, out, forward, c2c, out_strides):
     """Compute the result of the FFT."""
 
     exec_q = a.sycl_queue
     _manager = dpu.SequentialOrderManager[exec_q]
     dep_evs = _manager.submitted_events
 
+    dsc = entry.dsc
     a_usm = dpnp.get_usm_ndarray(a)
     if dsc.transform_in_place:
         # in-place transform
         # TODO: investigate the performance of in-place implementation
         # for r2c/c2r, see SAT-7154
-        ht_fft_event, fft_event = fi._fft_in_place(
-            dsc, a_usm, forward, depends=dep_evs
+        ht_fft_event, fft_event = _submit(
+            entry, fi._fft_in_place, a_usm, forward, depends=dep_evs
         )
         result = a
     else:
@@ -266,8 +374,13 @@ def _compute_result(dsc, a, out, forward, c2c, out_strides):
                 sycl_queue=exec_q,
             )
             res_usm = result.get_array()
-        ht_fft_event, fft_event = fi._fft_out_of_place(
-            dsc, a_usm, res_usm, forward, depends=dep_evs
+        ht_fft_event, fft_event = _submit(
+            entry,
+            fi._fft_out_of_place,
+            a_usm,
+            res_usm,
+            forward,
+            depends=dep_evs,
         )
     _manager.add_event_pair(ht_fft_event, fft_event)
     _keep_descriptor_alive(dsc, fft_event)
@@ -474,10 +587,10 @@ def _fft(a, norm, out, forward, in_place, c2c, axes, batch_fft=True):
     a_strides = _standardize_strides_to_nonzero(
         dpnp.get_usm_ndarray(a).strides, a.shape
     )
-    dsc, out_strides = _commit_descriptor(
+    entry, out_strides = _commit_descriptor(
         a, forward, in_place, c2c, a_strides, index, batch_fft
     )
-    res = _compute_result(dsc, a, out, forward, c2c, out_strides)
+    res = _compute_result(entry, a, out, forward, c2c, out_strides)
     res = _scale_result(res, a.shape, norm, forward, index)
 
     # Revert swapped axes
