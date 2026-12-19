@@ -988,9 +988,9 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
     calls = []
 
     def _fft(dsc, *args, **kwargs):
-        ht_ev, fft_ev = fft_fn(dsc, *args, **kwargs)
+        fft_ev, args_ev = fft_fn(dsc, *args, **kwargs)
         calls.append((weakref.ref(dsc), fft_ev))
-        return ht_ev, fft_ev
+        return fft_ev, args_ev
 
     monkeypatch.setattr(fi, name, _fft)
     a = dpnp.ones(64, dtype=dpnp.complex64)
@@ -1014,9 +1014,9 @@ class TestDescriptorCache:
         calls = []
 
         def _fft(dsc, *args, depends, **kwargs):
-            fft_ev, ht_ev = fft_fn(dsc, *args, depends=depends, **kwargs)
+            fft_ev, args_ev = fft_fn(dsc, *args, depends=depends, **kwargs)
             calls.append((dsc, depends, fft_ev))
-            return fft_ev, ht_ev
+            return fft_ev, args_ev
 
         monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
         a = generate_random_numpy_array(64, dtype=dpnp.complex64)

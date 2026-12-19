@@ -326,7 +326,7 @@ def _compute_result(entry, a, out, forward, c2c, out_strides):
         # in-place transform
         # TODO: investigate the performance of in-place implementation
         # for r2c/c2r, see SAT-7154
-        ht_fft_event, fft_event = _submit(
+        fft_event, args_ev = _submit(
             entry, fi._fft_in_place, a_usm, forward, depends=dep_evs
         )
         result = a
@@ -374,7 +374,7 @@ def _compute_result(entry, a, out, forward, c2c, out_strides):
                 sycl_queue=exec_q,
             )
             res_usm = result.get_array()
-        ht_fft_event, fft_event = _submit(
+        fft_event, args_ev = _submit(
             entry,
             fi._fft_out_of_place,
             a_usm,
@@ -382,7 +382,7 @@ def _compute_result(entry, a, out, forward, c2c, out_strides):
             forward,
             depends=dep_evs,
         )
-    _manager.add_event_pair(ht_fft_event, fft_event)
+    _manager.add_event_pair(args_ev, fft_event)
     _keep_descriptor_alive(dsc, fft_event)
 
     if not isinstance(result, dpnp_array):
