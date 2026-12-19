@@ -205,6 +205,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../overview.html">Overview</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../quick_start_guide.html">Quick Start Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../building_from_source.html">Building dpnp from Source</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../reference/index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/ndarray.html">The N-dimensional array (<code class="xref py py-class docutils literal notranslate"><span class="pre">ndarray</span></code>)</a><input aria-label="Toggle navigation of The N-dimensional array (ndarray)" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.html">dpnp.ndarray</a></li>
@@ -1206,7 +1207,7 @@
     <span class="k">return</span> <span class="n">_unwrap_index_element</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_reconstruct_from_host</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">host_array</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reconstruct_from_host</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="p">,</span> <span class="n">host_array</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Rebuild an unpickled array from its host copy on `sycl_queue`.</span>
 
@@ -1397,10 +1398,17 @@
 <span class="sd">        Used if :func:`copy.deepcopy` is called on an array. Return a copy of</span>
 <span class="sd">        the array.</span>
 
-<span class="sd">        Equivalent to ``a.copy(order="K")``.</span>
+<span class="sd">        Equivalent to ``a.copy(order="K")``, except that a subclass of</span>
+<span class="sd">        :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``</span>
+<span class="sd">        is called with ``a``.</span>
 
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"K"</span><span class="p">)</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"K"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">dpnp_array</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_subclass_from_usm_ndarray</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">get_array</span><span class="p">(),</span> <span class="bp">self</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">res</span>
 
     <span class="c1"># '__dir__',</span>
 
@@ -1708,13 +1716,14 @@
 <span class="sd">        the device is not available.</span>
 
 <span class="sd">        """</span>
+        <span class="c1"># the queue comes first, so if it can't be pickled no data is written</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">_reconstruct_from_host</span><span class="p">,</span>
             <span class="p">(</span>
                 <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"A"</span><span class="p">),</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">usm_type</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"A"</span><span class="p">),</span>
             <span class="p">),</span>
         <span class="p">)</span>
 
@@ -1849,6 +1858,23 @@
         <span class="k">return</span> <span class="n">res</span>
 
     <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_create_subclass_from_usm_ndarray</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_ary</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return an instance of `array_class`, a subclass of</span>
+<span class="sd">        :class:`dpnp.ndarray`, from `usm_ary`, calling its</span>
+<span class="sd">        ``__array_finalize__`` with `obj`.</span>
+
+<span class="sd">        """</span>
+
+        <span class="n">res</span> <span class="o">=</span> <span class="n">array_class</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">array_class</span><span class="p">)</span>
+        <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span> <span class="o">=</span> <span class="n">usm_ary</span>
+        <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span><span class="o">.</span><span class="n">_set_namespace</span><span class="p">(</span><span class="n">dpnp</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="s2">"__array_finalize__"</span><span class="p">):</span>
+            <span class="n">res</span><span class="o">.</span><span class="n">__array_finalize__</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">res</span>
+
+    <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_rescaled_element_offset</span><span class="p">(</span><span class="n">usm_ary</span><span class="p">,</span> <span class="n">new_dtype</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the element offset of `usm_ary` within its USM allocation,</span>
@@ -1917,13 +1943,9 @@
         <span class="k">if</span> <span class="n">array_class</span> <span class="ow">is</span> <span class="n">dpnp_array</span><span class="p">:</span>
             <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_from_usm_ndarray</span><span class="p">(</span><span class="n">usm_view</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># for subclasses, create using __new__ and set up manually</span>
-            <span class="n">res</span> <span class="o">=</span> <span class="n">array_class</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">array_class</span><span class="p">)</span>
-            <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span> <span class="o">=</span> <span class="n">usm_view</span>
-            <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span><span class="o">.</span><span class="n">_set_namespace</span><span class="p">(</span><span class="n">dpnp</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="s2">"__array_finalize__"</span><span class="p">):</span>
-                <span class="n">res</span><span class="o">.</span><span class="n">__array_finalize__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_subclass_from_usm_ndarray</span><span class="p">(</span>
+                <span class="n">array_class</span><span class="p">,</span> <span class="n">usm_view</span><span class="p">,</span> <span class="bp">self</span>
+            <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">res</span>
 

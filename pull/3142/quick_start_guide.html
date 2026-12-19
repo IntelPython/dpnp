@@ -12,7 +12,7 @@
         gtag('js', new Date());
         gtag('config', 'G-554F8VNE28');
     </script>
-    <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="API Reference" href="reference/index.html"><link rel="prev" title="Overview" href="overview.html">
+    <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Building dpnp from Source" href="building_from_source.html"><link rel="prev" title="Overview" href="overview.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Quick Start Guide - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
@@ -206,6 +206,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Quick Start Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="building_from_source.html">Building dpnp from Source</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="reference/index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="reference/ndarray.html">The N-dimensional array (<code class="xref py py-class docutils literal notranslate"><span class="pre">ndarray</span></code>)</a><input aria-label="Toggle navigation of The N-dimensional array (ndarray)" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.html">dpnp.ndarray</a></li>
@@ -1162,121 +1163,10 @@ advisable to use the <a class="reference external" href="https://github.com/cond
 <p>Before installing with conda or pip it is strongly advised to update <code class="docutils literal notranslate"><span class="pre">conda</span></code> and <code class="docutils literal notranslate"><span class="pre">pip</span></code> to latest versions</p>
 </div>
 </section>
-<section id="build-and-install-conda-package">
-<h3>Build and Install Conda Package<a class="headerlink" href="#build-and-install-conda-package" title="Link to this heading">¶</a></h3>
-<p>Alternatively you can create and activate a local conda build environment:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>conda-build
-conda<span class="w"> </span>activate<span class="w"> </span>build-env
-</pre></div>
-</div>
-<p>And to build dpnp package from the sources, with <code class="docutils literal notranslate"><span class="pre">dpctl</span></code>'s dev build from <code class="docutils literal notranslate"><span class="pre">dppy/label/dev</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda-build<span class="w"> </span>conda-recipe<span class="w"> </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.14
-</pre></div>
-</div>
-<p>Finally, to install the result package:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>install<span class="w"> </span>dpnp<span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
-</pre></div>
-</div>
-</section>
-<section id="build-and-install-with-scikit-build">
-<h3>Build and Install with scikit-build<a class="headerlink" href="#build-and-install-with-scikit-build" title="Link to this heading">¶</a></h3>
-<p>Another way to build and install dpnp package from the source is to use Python
-<code class="docutils literal notranslate"><span class="pre">setuptools</span></code> and <code class="docutils literal notranslate"><span class="pre">scikit-build</span></code>. You will need to create a local conda
-build environment by command below depending on hosting OS.</p>
-<p>On Linux:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>dpcpp_linux-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w">              </span><span class="se">\</span>
-<span class="w">      </span>cmake<span class="w"> </span><span class="s2">"scikit-build&lt;1.0"</span><span class="w"> </span>ninja<span class="w"> </span>versioneer<span class="w"> </span>pytest<span class="w"> </span>ocl-icd-system<span class="w">                        </span><span class="se">\</span>
-<span class="w">      </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
-conda<span class="w"> </span>activate<span class="w"> </span>build-env
-</pre></div>
-</div>
-<p>On Windows:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>dpcpp_win-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w">                </span><span class="se">\</span>
-<span class="w">      </span>cmake<span class="w"> </span><span class="s2">"scikit-build&lt;1.0"</span><span class="w"> </span>ninja<span class="w"> </span>versioneer<span class="w"> </span>pytest<span class="w"> </span>khronos-opencl-icd-loader<span class="w">             </span><span class="se">\</span>
-<span class="w">      </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
-conda<span class="w"> </span>activate<span class="w"> </span>build-env
-</pre></div>
-</div>
-<p>To build and install the package on Linux OS, run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace<span class="w"> </span>--<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-DCMAKE_C_COMPILER:PATH<span class="o">=</span>icx<span class="w"> </span>-DCMAKE_CXX_COMPILER:PATH<span class="o">=</span>icpx
-python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
-</pre></div>
-</div>
-<p>To build and install the package on Windows OS, run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace<span class="w"> </span>--<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-DCMAKE_C_COMPILER:PATH<span class="o">=</span>icx<span class="w"> </span>-DCMAKE_CXX_COMPILER:PATH<span class="o">=</span>icx
-python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
-</pre></div>
-</div>
-<p>Alternatively, to develop on Linux or Windows OS, you can use the driver script:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py
-</pre></div>
-</div>
-</section>
-<section id="building-for-custom-sycl-targets">
-<h3>Building for custom SYCL targets<a class="headerlink" href="#building-for-custom-sycl-targets" title="Link to this heading">¶</a></h3>
-<p>Project <code class="docutils literal notranslate"><span class="pre">dpnp</span></code> is written using generic SYCL and supports building for multiple SYCL targets,
-subject to limitations of <a class="reference external" href="https://codeplay.com/">CodePlay</a> plugins implementing SYCL
-programming model for classes of devices.</p>
-<p>Building <code class="docutils literal notranslate"><span class="pre">dpnp</span></code> for these targets requires that these CodePlay plugins be installed into DPC++
-installation layout of compatible version. The following plugins from CodePlay are supported:</p>
-<blockquote>
-<div><ul class="simple">
-<li><p><a class="reference external" href="https://developer.codeplay.com/products/oneapi/nvidia/">oneAPI for NVIDIA(R) GPUs</a></p></li>
-<li><p><a class="reference external" href="https://developer.codeplay.com/products/oneapi/amd/">oneAPI for AMD GPUs</a></p></li>
-</ul>
-</div></blockquote>
-<p>Building <code class="docutils literal notranslate"><span class="pre">dpnp</span></code> also requires <a class="reference external" href="https://intelpython.github.io/dpctl/latest/beginners_guides/installation.html#building-for-custom-sycl-targets">building Data Parallel Control Library for custom SYCL targets.</a></p>
-<p>Builds for CUDA and AMD devices internally use SYCL alias targets that are passed to the compiler.
-A full list of available SYCL alias targets is available in the
-<a class="reference external" href="https://intel.github.io/llvm/UsersManual.html">DPC++ Compiler User Manual</a>.</p>
-<section id="cuda-build">
-<h4>CUDA build<a class="headerlink" href="#cuda-build" title="Link to this heading">¶</a></h4>
-<p>To build for CUDA devices, use the <code class="docutils literal notranslate"><span class="pre">--target-cuda</span></code> argument.</p>
-<p>To target a specific architecture (e.g., <code class="docutils literal notranslate"><span class="pre">sm_80</span></code>):</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--target-cuda<span class="o">=</span>sm_80
-</pre></div>
-</div>
-<p>To use the default architecture (<code class="docutils literal notranslate"><span class="pre">sm_50</span></code>), run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--target-cuda
-</pre></div>
-</div>
-<p>Note that kernels are built for the default architecture (<code class="docutils literal notranslate"><span class="pre">sm_50</span></code>), allowing them to work on a
-wider range of architectures, but limiting the usage of more recent CUDA features.</p>
-<p>For reference, compute architecture strings like <code class="docutils literal notranslate"><span class="pre">sm_80</span></code> correspond to specific
-CUDA Compute Capabilities (e.g., Compute Capability 8.0 corresponds to <code class="docutils literal notranslate"><span class="pre">sm_80</span></code>).
-A complete mapping between NVIDIA GPU models and their respective
-Compute Capabilities can be found in the official
-<a class="reference external" href="https://developer.nvidia.com/cuda-gpus">CUDA GPU Compute Capability</a> documentation.</p>
-</section>
-<section id="amd-build">
-<h4>AMD build<a class="headerlink" href="#amd-build" title="Link to this heading">¶</a></h4>
-<p>To build for AMD devices, use the <code class="docutils literal notranslate"><span class="pre">--target-hip=&lt;arch&gt;</span></code> argument:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--target-hip<span class="o">=</span>&lt;arch&gt;
-</pre></div>
-</div>
-<p>Note that the <em>oneAPI for AMD GPUs</em> plugin requires the architecture be specified and only
-one architecture can be specified at a time.</p>
-<p>To determine the architecture code (<code class="docutils literal notranslate"><span class="pre">&lt;arch&gt;</span></code>) for your AMD GPU, run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>rocminfo<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'Name: *gfx.*'</span>
-</pre></div>
-</div>
-<p>This will print names like <code class="docutils literal notranslate"><span class="pre">gfx90a</span></code>, <code class="docutils literal notranslate"><span class="pre">gfx1030</span></code>, etc.
-You can then use one of them as the argument to <code class="docutils literal notranslate"><span class="pre">--target-hip</span></code>.</p>
-<p>For example:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--target-hip<span class="o">=</span>gfx90a
-</pre></div>
-</div>
-</section>
-<section id="multi-target-build">
-<h4>Multi-target build<a class="headerlink" href="#multi-target-build" title="Link to this heading">¶</a></h4>
-<p>The default <code class="docutils literal notranslate"><span class="pre">dpnp</span></code> build from the source enables support of Intel devices only.
-Extending the build with a custom SYCL target additionally enables support of CUDA or AMD
-device in <code class="docutils literal notranslate"><span class="pre">dpnp</span></code>. Besides, the support can be also extended to enable both CUDA and AMD
-devices at the same time:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py<span class="w"> </span>--target-cuda<span class="w"> </span>--target-hip<span class="o">=</span>gfx90a
-</pre></div>
-</div>
-</section>
+<section id="build-from-source">
+<h3>Build from source<a class="headerlink" href="#build-from-source" title="Link to this heading">¶</a></h3>
+<p>For Conda package builds, local development installs, and custom SYCL targets,
+see the <a class="reference internal" href="building_from_source.html"><span class="doc">guide to building dpnp from source</span></a>.</p>
 </section>
 </section>
 <section id="command-line-interface">
@@ -1296,7 +1186,7 @@ compiled as C++20 or later.</p>
 <section id="testing">
 <h2>Testing<a class="headerlink" href="#testing" title="Link to this heading">¶</a></h2>
 <p>To run the test suite from the source tree, after building the package as
-described above, run:</p>
+described in the <a class="reference internal" href="building_from_source.html"><span class="doc">build guide</span></a>, run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>dpnp/tests
 </pre></div>
 </div>
@@ -1356,12 +1246,12 @@ described above, run:</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="reference/index.html">
+          <a class="next-page" href="building_from_source.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">API Reference</div>
+                <div class="title">Building dpnp from Source</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -1411,14 +1301,7 @@ described above, run:</p>
 <li><a class="reference internal" href="#python-interpreter">Python Interpreter</a></li>
 <li><a class="reference internal" href="#installation">Installation</a><ul>
 <li><a class="reference internal" href="#install-package-from-conda-forge-or-pypi">Install Package from conda-forge or PyPI</a></li>
-<li><a class="reference internal" href="#build-and-install-conda-package">Build and Install Conda Package</a></li>
-<li><a class="reference internal" href="#build-and-install-with-scikit-build">Build and Install with scikit-build</a></li>
-<li><a class="reference internal" href="#building-for-custom-sycl-targets">Building for custom SYCL targets</a><ul>
-<li><a class="reference internal" href="#cuda-build">CUDA build</a></li>
-<li><a class="reference internal" href="#amd-build">AMD build</a></li>
-<li><a class="reference internal" href="#multi-target-build">Multi-target build</a></li>
-</ul>
-</li>
+<li><a class="reference internal" href="#build-from-source">Build from source</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#command-line-interface">Command-Line Interface</a></li>
