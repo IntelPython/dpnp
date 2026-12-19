@@ -105,7 +105,8 @@ def _boolean_reduction(x, axis, keepdims, func, identity):
             sycl_queue=exec_q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(hev0, ev0)
+        _manager.add_cleanup_event(hev0)
+        _manager.add_event(ev0)
 
         # copy to boolean result array
         res = dpt.empty(
@@ -117,7 +118,8 @@ def _boolean_reduction(x, axis, keepdims, func, identity):
         hev1, ev1 = ti._copy_usm_ndarray_into_usm_ndarray(
             src=res_tmp, dst=res, sycl_queue=exec_q, depends=[ev0]
         )
-        _manager.add_event_pair(hev1, ev1)
+        _manager.add_cleanup_event(hev1)
+        _manager.add_event(ev1)
 
     if keepdims:
         res_shape = res_shape + (1,) * red_nd

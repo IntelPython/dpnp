@@ -294,7 +294,8 @@ def _bincount_run_native(
         depends=_manager.submitted_events,
     )
 
-    _manager.add_event_pair(mem_ev, bc_ev)
+    _manager.add_cleanup_event(mem_ev)
+    _manager.add_event(bc_ev)
 
     return n_casted
 
@@ -660,7 +661,8 @@ def histogram(a, bins=10, range=None, density=None, weights=None):
         n_usm,
         depends=_manager.submitted_events,
     )
-    _manager.add_event_pair(mem_ev, ht_ev)
+    _manager.add_cleanup_event(mem_ev)
+    _manager.add_event(ht_ev)
 
     n = dpnp.asarray(n_casted, dtype=ntype, usm_type=usm_type)
 
@@ -1044,7 +1046,8 @@ def _histdd_run_native(
         depends=_manager.submitted_events,
     )
 
-    _manager.add_event_pair(mem_ev, hdd_ev)
+    _manager.add_cleanup_event(mem_ev)
+    _manager.add_event(hdd_ev)
 
     return n
 
