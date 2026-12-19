@@ -1277,10 +1277,10 @@ class TestMatmul:
         expected = numpy.matmul(a, b)
         assert_array_equal(result, expected, strict=True)
 
-    @pytest.mark.parametrize("k", [1024, 1041, 4097])
+    @pytest.mark.parametrize("k", [1024, 2081, 4097])
     def test_special_case_int8_large_sums(self, k):
-        # the int8 gemm of some GPUs rounds the sums above 2**24, as float32
-        # does, which changes these sums of 127 * 127 from k = 1041
+        # the int8 gemm of some GPUs (Xe-LP) rounds the sums above 2**25,
+        # which changes these sums of 127 * 127 from k = 2081
         a = numpy.full((2, k), 127, dtype=numpy.int8)
         b = numpy.full((k, 2), 127, dtype=numpy.int8)
         ia, ib = dpnp.array(a), dpnp.array(b)
