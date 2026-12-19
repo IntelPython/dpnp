@@ -1,9 +1,10 @@
+import threading
 import weakref
 
 import dpctl
 import numpy
 import pytest
-from numpy.testing import assert_raises
+from numpy.testing import assert_array_equal, assert_raises
 
 import dpnp
 import dpnp.tensor as dpt
@@ -1032,6 +1033,73 @@ class TestDescriptorCache:
         # ordered after the previous transform with the descriptor
         assert calls[0][2] in calls[1][1]
         assert calls[2][0] is not calls[0][0]
+
+    def test_orders_transforms_of_other_threads(self, monkeypatch):
+        import dpnp.libtensor._fft_impl as fi
+
+        fft_fn = fi._fft_out_of_place
+        entered = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        def _fft(dsc, *args, depends, **kwargs):
+            call = {"depends": depends}
+            calls.append(call)
+            if len(calls) == 1:
+                entered.set()
+                release.wait(timeout=30)
+            call["event"], args_ev = fft_fn(
+                dsc, *args, depends=depends, **kwargs
+            )
+            return call["event"], args_ev
+
+        monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
+        ia = dpnp.ones(48, dtype=dpnp.complex64)
+        threads = [
+            threading.Thread(target=dpnp.fft.fft, args=(ia,)) for _ in range(2)
+        ]
+        threads[0].start()
+        try:
+            assert entered.wait(timeout=30)
+            threads[1].start()
+            # the other thread waits while the descriptor is in use
+            threads[1].join(timeout=0.5)
+            assert len(calls) == 1
+        finally:
+            release.set()
+            for t in threads:
+                if t.ident is not None:
+                    t.join()
+
+        assert len(calls) == 2
+        assert calls[0]["event"] in calls[1]["depends"]
+
+    def test_concurrent_transforms(self):
+        ia = [
+            dpnp.array(
+                generate_random_numpy_array(
+                    (64, 4097), dtype=dpnp.float32, seed_value=i
+                )
+            )
+            for i in range(8)
+        ]
+        # oneMKL differs from NumPy by more than float32 resolution here
+        expected = [dpnp.asnumpy(dpnp.fft.rfft(x)) for x in ia]
+        results = [[] for _ in ia]
+
+        def work(i):
+            for _ in range(20):
+                results[i].append(dpnp.fft.rfft(ia[i]))
+
+        threads = [threading.Thread(target=work, args=(i,)) for i in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        for exp, res in zip(expected, results):
+            for r in res:
+                assert_array_equal(dpnp.asnumpy(r), exp)
 
     def test_evicts_least_recently_used(self):
         cache = _DescriptorCache(size=2)
