@@ -68,28 +68,14 @@ _radixsort_by_default_dtypes = [
     dpt.uint16,
 ]
 
-# The merge sort sorts a row of up to this many elements with one work-item per
-# row, which beats both the radix sort and the bitonic network on such rows of
-# the data types above
-_mergesort_sequential_max_nelems = 15
-
 # Parameters of the heuristic that lets the default `kind` reach for the
 # bitonic network. They were tuned on a sweep of row lengths, row counts and
-# data types on Intel(R) Graphics [0x7d41], with the cut-offs for short rows
-# checked on Data Center GPU Max 1100 and Arc(TM) B580, and are a starting point
-# for other devices rather than a portable optimum.
+# data types on Intel(R) Graphics [0x7d41], and are a starting point for other
+# devices rather than a portable optimum.
 
 # The radix sort makes a pass over the row per four bits of the key, so the
 # wider the key, the longer the row over which the network still competes
 _bitonic_max_padded_nelems_per_key_byte = 128
-
-# A row of a handful of elements leaves the network too little work per row to
-# pay for the comparators its padding adds, so the merge sort's one work-item
-# per row is faster. The exceptions are keys of at least 8 bytes in rows which
-# need no padding, and complex64 keys in any short row, which the network
-# sorted faster on Data Center GPU Max 1100 and Arc(TM) B580.
-_bitonic_min_padded_nelems = 16
-_bitonic_min_key_bytes_for_short_rows = 8
 
 # A row too long for local memory is sorted through global memory, one pass per
 # few steps of the network, and the number of those passes grows with the square
@@ -143,8 +129,6 @@ def _use_bitonicsort_by_default(
     padded_nelems = _bitonic_padded_nelems(sort_nelems)
 
     if dt in _radixsort_by_default_dtypes:
-        if sorting_values and sort_nelems <= _mergesort_sequential_max_nelems:
-            return False
         return (
             padded_nelems
             <= _bitonic_max_padded_nelems_per_key_byte * dt.itemsize
@@ -161,15 +145,10 @@ def _use_bitonicsort_by_default(
             <= _bitonic_max_local_memory_blocks * local_memory_nelems
         )
 
-    # the padded row is held in local memory, where a single kernel sorts it
+    # the padded row is held in local memory, or in registers when it is short,
+    # where a single kernel sorts it faster than the merge sort does
     if sorting_values:
-        if padded_nelems >= _bitonic_min_padded_nelems:
-            return True
-        return (
-            dt.itemsize >= _bitonic_min_key_bytes_for_short_rows
-            and not slow_compare
-            and (padded_nelems == sort_nelems or dt.kind == "c")
-        )
+        return True
 
     max_work_ratio = (
         _bitonic_max_work_ratio_slow_compare
@@ -297,10 +276,7 @@ def sort(x, /, *, axis=-1, descending=False, stable=True, kind=None):
             sorting_values=True,
         ):
             impl_fn = _get_bitonicsort_impl_fn(descending)
-        elif (
-            dt in _radixsort_by_default_dtypes
-            and arr.shape[-1] > _mergesort_sequential_max_nelems
-        ):
+        elif dt in _radixsort_by_default_dtypes:
             impl_fn = _get_radixsort_impl_fn(descending)
         else:
             impl_fn = _get_mergesort_impl_fn(descending)
