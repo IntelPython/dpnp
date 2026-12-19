@@ -468,6 +468,8 @@ class TestMatmul:
         + [
             ((2, 4), (4, 3), dpnp.int32, "host", "host"),
             ((2, 4), (4, 3), dpnp.int32, "shared", "host"),
+            ((2, 4), (4, 3), dpnp.float32, "device", "host"),
+            ((2, 4), (4,), dpnp.float32, "host", "shared"),
         ],
     )
     def test_basic(self, usm_type_x, usm_type_y, dtype, shape1, shape2):

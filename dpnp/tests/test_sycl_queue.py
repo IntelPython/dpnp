@@ -809,7 +809,8 @@ class TestMatmul:
                 ]
             ),
             [dpnp.int32, dpnp.float32],
-        ),
+        )
+        + [((2, 4), (4, 3), dpnp.float32), ((2, 4), (4,), dpnp.float32)],
     )
     def test_matmul(self, device, dtype, shape1, shape2):
         # int32 checks dpctl implementation and float32 checks oneMKL
