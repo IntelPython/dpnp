@@ -16,6 +16,7 @@ from .helper import (
     assert_dtype_allclose,
     generate_random_numpy_array,
     get_all_dtypes,
+    has_support_aspect64,
     numpy_version,
 )
 from .third_party.cupy import testing
@@ -1410,6 +1411,29 @@ class TestMatmulInplace:
         ia @= ib
         assert id(ia) == ia_id
         assert_dtype_allclose(ia, a)
+
+    def test_out_cast_error(self):
+        a = numpy.ones((2, 2), dtype=numpy.int64)
+        b = numpy.ones((2, 2), dtype=numpy.uint64)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        # the float result type of the inputs can't be cast to int64
+        with pytest.raises(TypeError):
+            a @= b
+
+        with pytest.raises(TypeError):
+            ia @= ib
+
+    @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
+    def test_compute_dtype(self):
+        a = numpy.ones((1, 2), dtype=numpy.float32)
+        b = numpy.array([[2.0**25 + 1, 0], [-(2.0**25), 0]])
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        # computed in float64, not in float32 which would round 2**25 + 1
+        a @= b
+        ia @= ib
+        assert_array_equal(ia, a, strict=True)
 
     @pytest.mark.parametrize(
         "a_sh, b_sh",
