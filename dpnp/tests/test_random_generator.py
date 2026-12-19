@@ -562,6 +562,7 @@ class TestPCG64DXSM:
         assert ri.halves_per_item == {
             "_random_raw": {u4: 1, u8: 2},
             "_uniform": {f4: 1, f8: 2},
+            "_permutation_keys": {u4: 1, u8: 2},
         }
 
     def test_jumped_streams_differ(self):
@@ -2888,6 +2889,28 @@ class TestMultivariate:
         res = default_rng(0).multinomial(10**9, pvals, size=size)
         res = dpnp.asnumpy(res).reshape(n, 2)
         assert abs(res[:, 1].mean() - 10.0) < 5 * numpy.sqrt(10.0 / n)
+
+    @pytest.mark.parametrize("q_size", [2, 4])
+    def test_multinomial_complements_unlike_pvals(self, q_size):
+        p = dpnp.get_usm_ndarray(dpnp.full(4, 0.25, dtype=dpnp.float32))
+        q_dt = dpnp.float32 if q_size == 2 else dpnp.int64
+        qv = dpnp.get_usm_ndarray(dpnp.zeros(q_size, dtype=q_dt))
+        res = dpnp.get_usm_ndarray(dpnp.empty((2, 4), dtype=dpnp.int64))
+        q = res.sycl_queue
+        assert_raises_regex(
+            ValueError,
+            "size and type of pvals",
+            ri._multinomial,
+            q,
+            int(ri.engine_id.philox4x32x10),
+            [1],
+            0,
+            0,
+            [10, p, qv],
+            res,
+            double_precision=False,
+            depends=dpu.SequentialOrderManager[q].submitted_events,
+        )
 
     @pytest.mark.parametrize("method", ["marginals", "count"])
     @pytest.mark.parametrize("nsample", [0, 7, 25, 45, 60])
