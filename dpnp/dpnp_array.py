@@ -106,7 +106,6 @@ class dpnp_array:
 
     """
 
-    # pylint: disable=too-many-positional-arguments
     def __init__(
         self,
         shape,

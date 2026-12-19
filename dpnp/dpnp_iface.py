@@ -420,7 +420,7 @@ def get_dpnp_descriptor(
             ext_obj = dpnp.array(ext_obj, sycl_queue=default_queue)
 
     dpnp_desc = dpnp_descriptor(ext_obj)
-    if dpnp_desc.is_valid:  # pylint: disable=using-constant-test
+    if dpnp_desc.is_valid:
         return dpnp_desc
 
     return False
