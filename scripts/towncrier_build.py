@@ -49,8 +49,10 @@ def _natural_key(name):
 
 
 # towncrier keeps the entries of one PR in os.listdir() order
-if "os.listdir(" not in inspect.getsource(towncrier._builder.find_fragments):
-    raise RuntimeError("towncrier no longer lists fragments with os.listdir")
+if "files = os.listdir(section_dir)\n" not in inspect.getsource(
+    towncrier._builder.find_fragments
+):
+    raise RuntimeError("towncrier changed how it lists fragments")
 
 _os = types.ModuleType("os")
 _os.__dict__.update(os.__dict__)
