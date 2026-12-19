@@ -11,11 +11,31 @@
       .. autosummary::
          :toctree:
       
+         Generator.beta
+         Generator.chisquare
+         Generator.exponential
+         Generator.f
+         Generator.gamma
+         Generator.gumbel
+         Generator.laplace
+         Generator.logistic
+         Generator.lognormal
          Generator.normal
+         Generator.pareto
+         Generator.power
          Generator.random
+         Generator.rayleigh
          Generator.spawn
+         Generator.standard_cauchy
+         Generator.standard_exponential
+         Generator.standard_gamma
          Generator.standard_normal
+         Generator.standard_t
+         Generator.triangular
          Generator.uniform
+         Generator.vonmises
+         Generator.wald
+         Generator.weibull
 
 
 
