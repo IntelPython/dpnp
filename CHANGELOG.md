@@ -41,6 +41,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Changed `dpnp.asarray`, `dpnp.tensor.asarray` and assignment through basic indexing (e.g. `x[0] = 1`, `x[:, 0] = 0`) to fill a scalar or 0-d NumPy array on the device instead of copying it from the host, which waited for all work queued on the device, so binary operators and functions with a Python or NumPy scalar operand (e.g. `2 * x`, `x == 0`, `dpnp.clip(x, 0, 1)`) no longer block the host. Code that reads the memory directly, e.g. with `x.usm_data.copy_to_host()`, must call `x.sycl_queue.wait()` first, and a scalar written through an array on another queue that shares the memory, e.g. from `dpnp.from_dlpack(x)` or `x.to_device(q)`, needs a wait for that queue before it is read through `x` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of filling an array with a nonzero value on a CPU device, e.g. in `dpnp.full`, `dpnp.tensor.full` and `x[...] = 1` [#3182](https://github.com/IntelPython/dpnp/pull/3182)
 * Improved performance of `dpnp.ptp`, `dpnp.bincount`, `dpnp.histogram`, `dpnp.histogram_bin_edges`, `dpnp.histogram2d`, `dpnp.histogramdd`, `dpnp.insert`, `dpnp.trim_zeros` and indexing of `dpnp.ndarray.flat` with an integer array by computing the minimum and the maximum in a single pass with `dpnp.minmax` [#3214](https://github.com/IntelPython/dpnp/pull/3214)
+* Improved performance of `dpnp.matmul` of `int8` arrays, up to 6x, by computing it with the oneMKL `int8` `gemm` on GPU devices, and on CPU devices for large products [#3262](https://github.com/IntelPython/dpnp/pull/3262)
 
 ### Deprecated
 
@@ -89,6 +90,7 @@ This release drops support for Python 3.10, making Python 3.11 the minimum requi
 * Fixed a `SystemError`, a crash or a hang under coverage in place of the pending exception when a DLPack capsule of `dpnp.ndarray` or `dpnp.tensor.usm_ndarray` was released while that exception propagated with a trace function set, as for an invalid `stream` in `__dlpack__` [#3237](https://github.com/IntelPython/dpnp/pull/3237)
 * Fixed `dpnp.lcm` returning the absolute value of the wrapped product, instead of the least common multiple modulo `2**n` as NumPy does, when the result overflows a signed integer data type [#3236](https://github.com/IntelPython/dpnp/pull/3236)
 * Released the GIL while `dpnp.repeat` and `dpnp.tensor.repeat` with an array of repeats, and `dpnp.linalg.solve` and `dpnp.linalg.inv` of a singular matrix, wait for the device, which blocked other Python threads and could deadlock on an in-order queue [#3227](https://github.com/IntelPython/dpnp/pull/3227)
+* Fixed `dpnp.matmul`, `dpnp.matvec`, `dpnp.vecmat` and `dpnp.vecdot` to compute in `dtype` or in the result type of the inputs and then cast to `out`, checking `casting` for each input. They computed in the data type of `out`, ignored `dtype` in `dpnp.vecdot` and in some cases of `dpnp.matmul`, and did not raise for `casting="no"` with inputs of different data types [#3262](https://github.com/IntelPython/dpnp/pull/3262)
 
 ### Security
 

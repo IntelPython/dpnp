@@ -16,6 +16,7 @@ from .helper import (
     assert_dtype_allclose,
     generate_random_numpy_array,
     get_all_dtypes,
+    has_support_aspect64,
     numpy_version,
 )
 from .third_party.cupy import testing
@@ -334,6 +335,28 @@ class TestDot:
 
         assert result is dp_out
         assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize(
+        "shape1, shape2",
+        [((3,), (3,)), ((2, 3), (3, 4)), ((2, 3), (3,)), ((3,), (3, 4))],
+        ids=["1d_1d", "2d_2d", "2d_1d", "1d_2d"],
+    )
+    def test_out_mixed_dtypes(self, shape1, shape2):
+        a = generate_random_numpy_array(shape1, numpy.int16, low=-5, high=5)
+        b = generate_random_numpy_array(shape2, numpy.int32, low=-5, high=5)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        out = numpy.empty(numpy.dot(a, b).shape, dtype=numpy.int32)
+        iout = dpnp.array(out)
+        result = dpnp.dot(ia, ib, out=iout)
+        assert result is iout
+        assert_array_equal(result, numpy.dot(a, b, out=out))
+
+        # out must have the result type of the inputs
+        out = numpy.empty(out.shape, dtype=numpy.int64)
+        iout = dpnp.array(out)
+        assert_raises(TypeError, dpnp.dot, ia, ib, out=iout)
+        assert_raises(ValueError, numpy.dot, a, b, out=out)
 
     @pytest.mark.parametrize("dtype1", get_all_dtypes())
     @pytest.mark.parametrize("dtype2", get_all_dtypes())
@@ -866,17 +889,18 @@ class TestMatmul:
             result = dpnp.matmul(ia, ib, out=iout)
             assert result is iout
             expected = numpy.matmul(a, b, out=out)
-            # dpnp gives the exact same result when `dtype` or `out` is specified
-            # while NumPy give slightly different results. NumPy result obtained
-            # with `dtype` is much closer to dpnp (a smaller `tol`) while the
-            # result obtained with `out` needs a larger `tol` to match dpnp
             assert_allclose(result, expected, rtol=1e-5, atol=1e-5)
         else:
-            assert_raises(TypeError, dpnp.matmul, ia, ib, dtype=dt_out)
-            # If one of the inputs is `uint64`, and dt_out is not unsigned int
-            # NumPy raises TypeError when `out` is provide but not when `dtype`
-            # is provided. dpnp raises TypeError in both cases as expected
-            if a.dtype != numpy.uint64 and b.dtype != numpy.uint64:
+            # `dtype` is checked against each input: uint64 and int64 inputs
+            # can be cast to int64, while their float64 result type can't
+            if numpy.can_cast(dt_in1, dt_out, "same_kind") and numpy.can_cast(
+                dt_in2, dt_out, "same_kind"
+            ):
+                result = dpnp.matmul(ia, ib, dtype=dt_out)
+                expected = numpy.matmul(a, b, dtype=dt_out)
+                assert_dtype_allclose(result, expected)
+            else:
+                assert_raises(TypeError, dpnp.matmul, ia, ib, dtype=dt_out)
                 assert_raises(TypeError, numpy.matmul, a, b, dtype=dt_out)
 
             assert_raises(TypeError, dpnp.matmul, ia, ib, out=iout)
@@ -1225,9 +1249,46 @@ class TestMatmul:
         expected = numpy.matmul(a, b, dtype=dt_out)
         assert_dtype_allclose(result, expected)
 
-        iout = dpnp.empty(result.shape, dtype=dt_out)
+        # computed in int8 and then cast to `out`
+        out = numpy.empty(result.shape, dtype=dt_out)
+        iout = dpnp.array(out)
         result = dpnp.matmul(ia, ib, out=iout)
+        expected = numpy.matmul(a, b, out=out)
         assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize(
+        "shape1, shape2",
+        [
+            ((2, 4), (4, 3)),
+            ((4, 2, 3), (4, 3, 5)),
+            ((512, 512), (512, 512)),
+            ((2, 256, 256), (2, 256, 256)),
+            ((2, 2**17), (2**17, 2)),
+        ],
+        ids=["gemm", "gemm_batch", "large", "large_batch", "large_k"],
+    )
+    def test_special_case_int8(self, shape1, shape2):
+        # gemm computes in int32 and the result wraps to int8, unless the
+        # int32 sums could overflow or, on CPU, each matrix is small
+        a = generate_random_numpy_array(shape1, numpy.int8, low=-99, high=99)
+        b = generate_random_numpy_array(shape2, numpy.int8, low=-99, high=99)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = dpnp.matmul(ia, ib)
+        expected = numpy.matmul(a, b)
+        assert_array_equal(result, expected, strict=True)
+
+    @pytest.mark.parametrize("k", [1024, 2081, 4097])
+    def test_special_case_int8_large_sums(self, k):
+        # the int8 gemm of some GPUs (Xe-LP) rounds the sums above 2**25,
+        # which changes these sums of 127 * 127 from k = 2081
+        a = numpy.full((2, k), 127, dtype=numpy.int8)
+        b = numpy.full((k, 2), 127, dtype=numpy.int8)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = dpnp.matmul(ia, ib)
+        expected = numpy.matmul(a, b)
+        assert_array_equal(result, expected, strict=True)
 
     @pytest.mark.parametrize("dt", get_all_dtypes(no_none=True))
     def test_syrk(self, dt):
@@ -1363,6 +1424,29 @@ class TestMatmulInplace:
         ia @= ib
         assert id(ia) == ia_id
         assert_dtype_allclose(ia, a)
+
+    def test_out_cast_error(self):
+        a = numpy.ones((2, 2), dtype=numpy.int64)
+        b = numpy.ones((2, 2), dtype=numpy.uint64)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        # the float result type of the inputs can't be cast to int64
+        with pytest.raises(TypeError):
+            a @= b
+
+        with pytest.raises(TypeError):
+            ia @= ib
+
+    @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
+    def test_compute_dtype(self):
+        a = numpy.ones((1, 2), dtype=numpy.float32)
+        b = numpy.array([[2.0**25 + 1, 0], [-(2.0**25), 0]])
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        # computed in float64, not in float32 which would round 2**25 + 1
+        a @= b
+        ia @= ib
+        assert_array_equal(ia, a, strict=True)
 
     @pytest.mark.parametrize(
         "a_sh, b_sh",
@@ -1549,6 +1633,94 @@ class TestMatmulInvalidCases:
         # axes item should be a tuple with a single element, or an integer
         axes = [(1, 0), (0), (0, 1)]
         assert_raises(AxisError, xp.matmul, a, b, axes=axes)
+
+
+@testing.with_requires("numpy>=2.2")
+@pytest.mark.parametrize(
+    "func, shape1, shape2",
+    [
+        ("matmul", (3,), (3,)),
+        ("matmul", (2, 1), (1, 3)),
+        ("matmul", (2, 3), (3,)),
+        ("matmul", (2, 3), (3, 4)),
+        ("matmul", (2, 2, 3), (2, 3, 4)),
+        ("matvec", (2, 2, 3), (2, 3)),
+        ("vecmat", (2, 3), (2, 3, 4)),
+        ("vecdot", (3,), (3,)),
+        ("vecdot", (2, 3), (2, 3)),
+    ],
+    ids=[
+        "matmul_dot",
+        "matmul_multiply",
+        "matmul_gemv",
+        "matmul_gemm",
+        "matmul_gemm_batch",
+        "matvec",
+        "vecmat",
+        "vecdot_1d",
+        "vecdot_2d",
+    ],
+)
+class TestComputeDtype:
+    # as for a NumPy ufunc, the result is computed in `dtype` or in the
+    # result type of the inputs, and then cast to `out`
+
+    def test_out(self, func, shape1, shape2):
+        # int8 overflow wraps before the result is cast to int16
+        a = generate_random_numpy_array(shape1, numpy.int8, low=-99, high=99)
+        b = generate_random_numpy_array(shape2, numpy.int8, low=-99, high=99)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        out = numpy.empty(getattr(numpy, func)(a, b).shape, dtype=numpy.int16)
+        iout = dpnp.array(out)
+        result = getattr(dpnp, func)(ia, ib, out=iout)
+        assert result is iout
+        assert_array_equal(result, getattr(numpy, func)(a, b, out=out))
+
+    def test_out_unsafe(self, func, shape1, shape2):
+        # the float32 result is truncated, not the inputs
+        a = generate_random_numpy_array(shape1, numpy.int8, low=-3, high=3)
+        b = generate_random_numpy_array(shape2, numpy.int8, low=-3, high=3)
+        a, b = (a + 0.5).astype(numpy.float32), (b + 0.5).astype(numpy.float32)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        out = numpy.empty(getattr(numpy, func)(a, b).shape, dtype=numpy.int16)
+        iout = dpnp.array(out)
+        result = getattr(dpnp, func)(ia, ib, out=iout, casting="unsafe")
+        expected = getattr(numpy, func)(a, b, out=out, casting="unsafe")
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dt_in, dt", [(numpy.int8, numpy.int16), (numpy.bool, numpy.int32)]
+    )
+    def test_dtype(self, func, shape1, shape2, dt_in, dt):
+        a = generate_random_numpy_array(shape1, dt_in, low=-99, high=99)
+        b = generate_random_numpy_array(shape2, dt_in, low=-99, high=99)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = getattr(dpnp, func)(ia, ib, dtype=dt)
+        expected = getattr(numpy, func)(a, b, dtype=dt)
+        assert_array_equal(result, expected, strict=True)
+
+    def test_casting_safe(self, func, shape1, shape2):
+        # a device without fp64 promotes int32 and float32 to float32
+        a = generate_random_numpy_array(shape1, numpy.int32, low=-5, high=5)
+        b = generate_random_numpy_array(shape2, numpy.float32, low=-5, high=5)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        result = getattr(dpnp, func)(ia, ib, casting="safe")
+        expected = getattr(numpy, func)(a, b, casting="safe")
+        assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize("xp", [numpy, dpnp])
+    def test_casting_no(self, func, shape1, shape2, xp):
+        # int8 input must be cast to int16
+        a = xp.ones(shape1, dtype=xp.int8)
+        b = xp.ones(shape2, dtype=xp.int16)
+        assert_raises(TypeError, getattr(xp, func), a, b, casting="no")
+        assert_raises(
+            TypeError, getattr(xp, func), a, b, dtype=xp.int16, casting="no"
+        )
 
 
 @testing.with_requires("numpy>=2.2")
