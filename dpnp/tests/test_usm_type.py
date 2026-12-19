@@ -1,5 +1,6 @@
 import copy
 import tempfile
+import warnings
 from math import prod
 
 import numpy
@@ -296,7 +297,6 @@ def test_copy_operation(usm_type):
     assert x.usm_type == y.usm_type == usm_type
 
 
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize(
     "func, usm_type_x, usm_type_y",
     zip_params(
@@ -317,7 +317,10 @@ def test_array_copy(func, usm_type_x, usm_type_y):
     sh = (3, 7, 5)
     x = dpnp.arange(1, prod(sh) + 1, 1, usm_type=usm_type_x).reshape(sh)
 
-    y = getattr(dpnp, func)(x, usm_type=usm_type_y)
+    with warnings.catch_warnings():
+        if func == "asfarray":
+            warnings.simplefilter("ignore", DeprecationWarning)
+        y = getattr(dpnp, func)(x, usm_type=usm_type_y)
 
     assert x.usm_type == usm_type_x
     assert y.usm_type == usm_type_y

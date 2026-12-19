@@ -1,5 +1,6 @@
 import copy
 import tempfile
+import warnings
 
 import dpctl
 import numpy
@@ -1212,7 +1213,6 @@ class TestToDevice:
 
 # device= picks the cached queue, so this runs on devices
 @pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize(
     "func, device_param, queue_param",
     zip_params(
@@ -1231,7 +1231,10 @@ class TestToDevice:
 )
 def test_array_copy(device, func, device_param, queue_param):
     data = numpy.ones(100)
-    dpnp_data = getattr(dpnp, func)(data, device=device)
+    with warnings.catch_warnings():
+        if func == "asfarray":
+            warnings.simplefilter("ignore", DeprecationWarning)
+        dpnp_data = getattr(dpnp, func)(data, device=device)
 
     kwargs_items = {"device": device_param, "sycl_queue": queue_param}.items()
     kwargs = {
