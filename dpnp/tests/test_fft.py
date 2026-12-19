@@ -1034,6 +1034,23 @@ class TestDescriptorCache:
         assert calls[0][2] in calls[1][1]
         assert calls[2][0] is not calls[0][0]
 
+    def test_skips_large_transforms(self, monkeypatch):
+        import dpnp.fft.dpnp_utils_fft as fu
+
+        monkeypatch.setattr(fu, "_MAX_CACHED_BYTES", 40 * 8)
+        _descriptor_cache.clear()
+        a = generate_random_numpy_array(41, dtype=dpnp.complex64)
+        ia = dpnp.array(a)
+
+        result = dpnp.fft.fft(ia)
+        assert len(_descriptor_cache) == 0
+        flag = True if numpy_version() < "2.0.0" else False
+        expected = numpy.fft.fft(a)
+        assert_dtype_allclose(result, expected, check_only_type_kind=flag)
+
+        dpnp.fft.fft(ia[:40])
+        assert len(_descriptor_cache) == 1
+
     def test_orders_transforms_of_other_threads(self, monkeypatch):
         import dpnp.libtensor._fft_impl as fi
 

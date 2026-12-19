@@ -163,11 +163,15 @@ class _DescriptorCache:
 
 _descriptor_cache = _DescriptorCache()
 
+# A larger transform takes long next to its commit, while its workspace, a few
+# times its data, would stay taken in the cache.
+_MAX_CACHED_BYTES = 2**23
+
 
 def _commit_descriptor(a, forward, in_place, c2c, a_strides, index, batch_fft):
     """
-    Return the cached entry of the committed FFT descriptor for the input
-    array, and the strides of the result.
+    Return the entry of the committed FFT descriptor for the input array,
+    cached unless the array is large, and the strides of the result.
     """
 
     a_shape = a.shape
@@ -212,17 +216,20 @@ def _commit_descriptor(a, forward, in_place, c2c, a_strides, index, batch_fft):
         dsc.commit(a.sycl_queue)
         return dsc
 
-    key = (
-        a.sycl_queue,
-        dsc_type,
-        tuple(shape),
-        tuple(strides),
-        in_place,
-        fwd_distance,
-        bwd_distance,
-        n_transforms,
-    )
-    entry = _descriptor_cache.get(key, make_descriptor)
+    if a.nbytes > _MAX_CACHED_BYTES:
+        entry = _CachedDescriptor(make_descriptor())
+    else:
+        key = (
+            a.sycl_queue,
+            dsc_type,
+            tuple(shape),
+            tuple(strides),
+            in_place,
+            fwd_distance,
+            bwd_distance,
+            n_transforms,
+        )
+        entry = _descriptor_cache.get(key, make_descriptor)
 
     out_strides = entry.dsc.bwd_strides[1:]
     if batch_fft:
