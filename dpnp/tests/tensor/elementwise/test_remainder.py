@@ -31,6 +31,7 @@ import pytest
 
 import dpnp.tensor as dpt
 from dpnp.tensor._type_utils import _can_cast
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -41,9 +42,22 @@ from .utils import (
     _no_complex_dtypes,
 )
 
+_nonbool_real_dtypes = _no_complex_dtypes[1:]
 
-@pytest.mark.parametrize("op1_dtype", _no_complex_dtypes)
-@pytest.mark.parametrize("op2_dtype", _no_complex_dtypes)
+
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_no_complex_dtypes, _no_complex_dtypes)
+    + zip_params(
+        _no_complex_dtypes, _no_complex_dtypes[1:] + _no_complex_dtypes[:1]
+    )
+    + [
+        ("u1", "b1"),
+        ("u2", "b1"),
+        ("u4", "b1"),
+        ("u8", "b1"),
+    ],
+)
 def test_remainder_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
@@ -151,8 +165,20 @@ def test_remainder_special_cases():
         np.allclose(dpt.asnumpy(res), np.remainder(x_np, y_np))
 
 
-@pytest.mark.parametrize("op1_dtype", _no_complex_dtypes[1:])
-@pytest.mark.parametrize("op2_dtype", _no_complex_dtypes[1:])
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_nonbool_real_dtypes, _nonbool_real_dtypes)
+    + zip_params(
+        _nonbool_real_dtypes,
+        _nonbool_real_dtypes[1:] + _nonbool_real_dtypes[:1],
+    )
+    + [
+        ("i2", "i1"),
+        ("u2", "u1"),
+        ("u4", "u1"),
+        ("u8", "u1"),
+    ],
+)
 def test_remainder_inplace_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
