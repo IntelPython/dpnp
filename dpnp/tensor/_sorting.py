@@ -68,6 +68,11 @@ _radixsort_by_default_dtypes = [
     dpt.uint16,
 ]
 
+# sizes in bytes of the other keys whose values the default `kind` sorts with
+# the radix sort once their rows are too long for the bitonic network, as the
+# radix sort is faster than the merge sort on them
+_radixsort_values_key_bytes = (2, 4)
+
 # Parameters of the heuristic that lets the default `kind` reach for the
 # bitonic network. They were tuned on a sweep of row lengths, row counts and
 # data types on Intel(R) Graphics [0x7d41], and are a starting point for other
@@ -128,7 +133,9 @@ def _use_bitonicsort_by_default(
 
     padded_nelems = _bitonic_padded_nelems(sort_nelems)
 
-    if dt in _radixsort_by_default_dtypes:
+    if dt in _radixsort_by_default_dtypes or (
+        sorting_values and dt.itemsize in _radixsort_values_key_bytes
+    ):
         return (
             padded_nelems
             <= _bitonic_max_padded_nelems_per_key_byte * dt.itemsize
@@ -158,6 +165,19 @@ def _use_bitonicsort_by_default(
 
     return _bitonic_comparator_count(padded_nelems) <= (
         max_work_ratio * sort_nelems * math.log2(sort_nelems)
+    )
+
+
+def _use_radixsort_for_values_by_default(dt, stable):
+    """Whether the default `kind` sorts values of data type `dt`, which the
+    bitonic network is not used for, with the radix sort rather than with the
+    merge sort
+    """
+    if dt in _radixsort_by_default_dtypes:
+        return True
+    # the radix sort orders -0.0 before 0.0, so it is only stable for integers
+    return dt.itemsize in _radixsort_values_key_bytes and (
+        not stable or dpt.isdtype(dt, "integral")
     )
 
 
@@ -276,7 +296,7 @@ def sort(x, /, *, axis=-1, descending=False, stable=True, kind=None):
             sorting_values=True,
         ):
             impl_fn = _get_bitonicsort_impl_fn(descending)
-        elif dt in _radixsort_by_default_dtypes:
+        elif _use_radixsort_for_values_by_default(dt, stable):
             impl_fn = _get_radixsort_impl_fn(descending)
         else:
             impl_fn = _get_mergesort_impl_fn(descending)

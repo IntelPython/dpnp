@@ -510,16 +510,18 @@ def test_sort_stable_signed_zeros(dtype, descending, stable_kw):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
-    # -0.0 and 0.0 compare equal, so a stable sort keeps their order
+    # -0.0 and 0.0 compare equal, so a stable sort keeps their order, in rows
+    # short enough for the bitonic network and long enough for the radix sort
     vals = np.array([0.0, -0.0, 1.0, -1.0], dtype=dtype)
-    x_np = np.random.default_rng(1).choice(vals, size=(3, 64))
-    x = dpt.asarray(x_np, sycl_queue=q)
+    for n in (64, 1025):
+        x_np = np.random.default_rng(1).choice(vals, size=(3, n))
+        x = dpt.asarray(x_np, sycl_queue=q)
 
-    s = dpt.asnumpy(dpt.sort(x, descending=descending, **stable_kw))
-    idx = np.argsort(-x_np if descending else x_np, axis=-1, kind="stable")
-    expected = np.take_along_axis(x_np, idx, axis=-1)
-    assert_array_equal(s, expected)
-    assert_array_equal(np.signbit(s.real), np.signbit(expected.real))
+        s = dpt.asnumpy(dpt.sort(x, descending=descending, **stable_kw))
+        idx = np.argsort(-x_np if descending else x_np, axis=-1, kind="stable")
+        expected = np.take_along_axis(x_np, idx, axis=-1)
+        assert_array_equal(s, expected)
+        assert_array_equal(np.signbit(s.real), np.signbit(expected.real))
 
 
 # rows of every padded length a work-item sorts in registers, and a number of
@@ -566,3 +568,41 @@ def test_bitonic_sort_short_rows(n, dtype):
     assert np.array_equal(
         dpt.asnumpy(dpt.sort(x, kind="bitonicsort")), np_s, equal_nan=True
     )
+
+
+# rows long enough for the default kind to sort 2- and 4-byte keys with the
+# radix sort, which it does for floating-point values only when not stable
+@pytest.mark.parametrize("dtype", ["i4", "u4", "f2", "f4"])
+@pytest.mark.parametrize("stable", [False, True])
+def test_sort_default_long_rows(dtype, stable):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    rng = np.random.default_rng(5)
+    dt = np.dtype(dtype)
+    if dt.kind == "f":
+        vals = np.array([np.nan, np.inf, -np.inf, 0.0, -0.0, 1.0], dtype=dt)
+        x_np = np.where(
+            rng.random((3, 1025)) < 0.2,
+            rng.choice(vals, (3, 1025)),
+            rng.standard_normal((3, 1025)).astype(dt),
+        )
+    else:
+        info = np.iinfo(dt)
+        x_np = rng.integers(info.min, info.max, (3, 1025), dtype=dt)
+    x = dpt.asarray(x_np, sycl_queue=q)
+
+    s = dpt.sort(x, stable=stable)
+    assert np.array_equal(
+        dpt.asnumpy(s), np.sort(x_np, axis=-1), equal_nan=True
+    )
+
+    # NaNs are sorted to the end for descending order too
+    expected = np.stack(
+        [
+            np.concatenate((np.flip(r[~np.isnan(r)]), r[np.isnan(r)]))
+            for r in np.sort(x_np, axis=-1)
+        ]
+    )
+    s = dpt.sort(x, descending=True, stable=stable)
+    assert np.array_equal(dpt.asnumpy(s), expected, equal_nan=True)
