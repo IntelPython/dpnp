@@ -1095,7 +1095,8 @@ def cumprod(a, axis=None, dtype=None, out=None):
     """
 
     dpnp.check_supported_arrays_type(a)
-    if a.ndim > 1 and axis is None:
+    # NumPy accumulates a 0-d array as a 1-D one, whatever the axis
+    if a.ndim == 0 or (a.ndim > 1 and axis is None):
         usm_a = dpnp.ravel(a).get_array()
     else:
         usm_a = dpnp.get_usm_ndarray(a)
@@ -1187,7 +1188,8 @@ def cumsum(a, axis=None, dtype=None, out=None):
     """
 
     dpnp.check_supported_arrays_type(a)
-    if a.ndim > 1 and axis is None:
+    # NumPy accumulates a 0-d array as a 1-D one, whatever the axis
+    if a.ndim == 0 or (a.ndim > 1 and axis is None):
         usm_a = dpnp.ravel(a).get_array()
     else:
         usm_a = dpnp.get_usm_ndarray(a)
@@ -1281,8 +1283,13 @@ def cumulative_prod(
 
     """
 
+    usm_x = dpnp.get_usm_ndarray(x)
+    # NumPy returns a 1-D array for a 0-d one
+    if usm_x.ndim == 0:
+        usm_x = dpt.reshape(usm_x, (1,))
+
     return dpnp_wrap_reduction_call(
-        dpnp.get_usm_ndarray(x),
+        usm_x,
         out,
         dpt.cumulative_prod,
         _get_reduction_res_dt(x, dtype),
@@ -1377,8 +1384,13 @@ def cumulative_sum(
 
     """
 
+    usm_x = dpnp.get_usm_ndarray(x)
+    # NumPy returns a 1-D array for a 0-d one
+    if usm_x.ndim == 0:
+        usm_x = dpt.reshape(usm_x, (1,))
+
     return dpnp_wrap_reduction_call(
-        dpnp.get_usm_ndarray(x),
+        usm_x,
         out,
         dpt.cumulative_sum,
         _get_reduction_res_dt(x, dtype),
