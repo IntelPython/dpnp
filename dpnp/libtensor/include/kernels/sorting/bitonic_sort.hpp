@@ -42,13 +42,16 @@
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <sycl/sycl.hpp>
 
 #include "kernels/dpnp_tensor_types.hpp"
 #include "kernels/sorting/search_sorted_detail.hpp"
+#include "utils/rich_comparisons.hpp"
 #include "utils/sycl_alloc_utils.hpp"
+#include "utils/type_utils.hpp"
 
 namespace dpnp::tensor::kernels
 {
@@ -775,6 +778,305 @@ sycl::event
     return dep_ev;
 }
 
+/*! @brief Order `lhs` before `rhs` when `in_order` is set, and after it
+ *  otherwise, by selecting rather than by branching on the comparison */
+template <typename ElemT, typename Compare>
+__attribute__((always_inline)) inline void
+    compare_exchange_select(ElemT &lhs,
+                            ElemT &rhs,
+                            const Compare &comp,
+                            const bool in_order)
+{
+    const ElemT lhs_v = lhs;
+    const ElemT rhs_v = rhs;
+
+    const bool swap = (in_order) ? comp(rhs_v, lhs_v) : comp(lhs_v, rhs_v);
+
+    lhs = (swap) ? rhs_v : lhs_v;
+    rhs = (swap) ? lhs_v : rhs_v;
+}
+
+/*! @brief Comparisons equivalent to those of `utils/rich_comparisons.hpp`,
+ *  written without the short-circuiting which the GPU compiler otherwise turns
+ *  into branches around the `isnan` tests
+ *
+ *  Lanes of a sub-group which branch differently run both sides one after the
+ *  other, so on random data a branchy comparison costs the network about twice
+ *  the comparisons, while one evaluated in full feeds `select`s.
+ */
+template <typename fpT, bool is_ascending>
+struct BranchFreeRealFPCompare
+{
+    bool operator()(const fpT v1, const fpT v2) const
+    {
+        const bool v1_nan = std::isnan(v1);
+        const bool v2_nan = std::isnan(v2);
+        const bool lt = (is_ascending) ? (v1 < v2) : (v2 < v1);
+
+        // NaNs are ordered last in either direction
+        return (!v1_nan) & (v2_nan | lt);
+    }
+};
+
+template <bool is_ascending>
+struct BranchFreeBoolCompare
+{
+    bool operator()(const bool &v1, const bool &v2) const
+    {
+        using dpnp::tensor::type_utils::normalize_bool;
+
+        const unsigned int u1 = normalize_bool(v1);
+        const unsigned int u2 = normalize_bool(v2);
+
+        return (is_ascending) ? (u1 < u2) : (u2 < u1);
+    }
+};
+
+template <typename cT, bool is_ascending>
+struct BranchFreeComplexFPCompare
+{
+    bool operator()(const cT &v1, const cT &v2) const
+    {
+        const auto real1 = std::real(v1);
+        const auto real2 = std::real(v2);
+        const auto imag1 = std::imag(v1);
+        const auto imag2 = std::imag(v2);
+
+        const bool r1_nan = std::isnan(real1);
+        const bool r2_nan = std::isnan(real2);
+        const bool i1_nan = std::isnan(imag1);
+        const bool i2_nan = std::isnan(imag2);
+
+        // values are grouped by which of their parts are NaN, in the order
+        // (R, R), (R, nan), (nan, R), (nan, nan) in either direction
+        const int idx1 = (int(r1_nan) << 1) | int(i1_nan);
+        const int idx2 = (int(r2_nan) << 1) | int(i2_nan);
+
+        const bool real_lt = (is_ascending) ? (real1 < real2) : (real2 < real1);
+        const bool real_gt = (is_ascending) ? (real2 < real1) : (real1 < real2);
+        const bool imag_lt = (is_ascending) ? (imag1 < imag2) : (imag2 < imag1);
+
+        const bool within_group =
+            (r1_nan & !i1_nan & imag_lt) | (!r1_nan & i1_nan & real_lt) |
+            (!r1_nan & !i1_nan & (real_lt | (!real_gt & imag_lt)));
+
+        return !(r1_nan & i1_nan) &
+               ((idx1 < idx2) | ((idx1 == idx2) & within_group));
+    }
+};
+
+template <typename T, typename IndexTy, typename ValueCompare>
+struct BranchFreeKeyIndexCompare
+{
+    bool operator()(const KeyIndexPair<T, IndexTy> &lhs,
+                    const KeyIndexPair<T, IndexTy> &rhs) const
+    {
+        const bool lt = value_comp(lhs.key, rhs.key);
+        const bool gt = value_comp(rhs.key, lhs.key);
+
+        return lt | (!gt & (lhs.idx < rhs.idx));
+    }
+
+private:
+    ValueCompare value_comp{};
+};
+
+/*! @brief Branch-free counterpart of the comparison `Compare` */
+template <typename Compare>
+struct BranchFreeCompare
+{
+    using type = Compare;
+};
+
+template <typename fpT>
+struct BranchFreeCompare<rich_comparisons::detail::ExtendedRealFPLess<fpT>>
+{
+    using type = BranchFreeRealFPCompare<fpT, true>;
+};
+
+template <typename fpT>
+struct BranchFreeCompare<rich_comparisons::detail::ExtendedRealFPGreater<fpT>>
+{
+    using type = BranchFreeRealFPCompare<fpT, false>;
+};
+
+template <>
+struct BranchFreeCompare<rich_comparisons::detail::BoolLess>
+{
+    using type = BranchFreeBoolCompare<true>;
+};
+
+template <>
+struct BranchFreeCompare<rich_comparisons::detail::BoolGreater>
+{
+    using type = BranchFreeBoolCompare<false>;
+};
+
+template <typename cT>
+struct BranchFreeCompare<rich_comparisons::detail::ExtendedComplexFPLess<cT>>
+{
+    using type = BranchFreeComplexFPCompare<cT, true>;
+};
+
+template <typename cT>
+struct BranchFreeCompare<rich_comparisons::detail::ExtendedComplexFPGreater<cT>>
+{
+    using type = BranchFreeComplexFPCompare<cT, false>;
+};
+
+template <typename T, typename IndexTy, typename ValueCompare>
+struct BranchFreeCompare<KeyIndexCompare<T, IndexTy, ValueCompare>>
+{
+    using type = BranchFreeKeyIndexCompare<
+        T,
+        IndexTy,
+        typename BranchFreeCompare<ValueCompare>::type>;
+};
+
+/*! @brief Bytes of a padded row a work-item may hold in private memory
+ *
+ *  Beyond this the row no longer fits in the registers of a work-item, and is
+ *  better sorted in local memory by a group of them.
+ */
+inline constexpr std::size_t max_register_row_bytes = 256;
+
+/*! @brief Longest padded row of `ElemT` elements sorted in registers */
+template <typename ElemT>
+inline constexpr std::size_t max_register_row_nelems =
+    (sizeof(ElemT) * 16 <= max_register_row_bytes)  ? 16
+    : (sizeof(ElemT) * 8 <= max_register_row_bytes) ? 8
+    : (sizeof(ElemT) * 4 <= max_register_row_bytes) ? 4
+                                                    : 2;
+
+/*! @brief Position of the lower element of pair `p` of a network step of
+ *  stride `j`, obtained by inserting an unset bit at position log2(j) */
+template <std::size_t j>
+constexpr std::size_t pair_lower_position(const std::size_t p)
+{
+    return ((p & ~(j - 1)) << 1) | (p & (j - 1));
+}
+
+/*! @brief Compare-exchange step of stride `j` of stage `k` of the network
+ *  sorting `elems`, with every position a compile-time constant */
+template <std::size_t k,
+          std::size_t j,
+          typename ElemT,
+          std::size_t padded_nelems,
+          typename Compare,
+          std::size_t... ps>
+__attribute__((always_inline)) inline void
+    register_network_step(ElemT (&elems)[padded_nelems],
+                          const Compare &comp,
+                          std::index_sequence<ps...>)
+{
+    (compare_exchange_select(elems[pair_lower_position<j>(ps)],
+                             elems[pair_lower_position<j>(ps) + j], comp,
+                             (pair_lower_position<j>(ps) & k) == 0),
+     ...);
+}
+
+/*! @brief Stages `k, 2 * k, ..., padded_nelems` of the network, each with its
+ *  strides `k / 2, k / 4, ..., 1` */
+template <std::size_t k,
+          std::size_t j,
+          typename ElemT,
+          std::size_t padded_nelems,
+          typename Compare>
+__attribute__((always_inline)) inline void
+    register_network_stages(ElemT (&elems)[padded_nelems], const Compare &comp)
+{
+    register_network_step<k, j>(elems, comp,
+                                std::make_index_sequence<padded_nelems / 2>{});
+
+    if constexpr (j > 1) {
+        register_network_stages<k, j / 2>(elems, comp);
+    }
+    else if constexpr (k < padded_nelems) {
+        register_network_stages<2 * k, k>(elems, comp);
+    }
+}
+
+template <typename ElemT, typename Compare, std::size_t padded_nelems>
+class bitonic_sort_rows_in_registers_krn;
+
+/*! @brief Sort every row with a work-item of its own, which holds the padded
+ *  row in registers and runs the whole network on it, fully unrolled
+ *
+ *  Applicable to rows short enough for the work-items' registers. Unlike the
+ *  local memory kernel, this one needs neither local memory nor barriers, and
+ *  pads the row in registers rather than in memory.
+ */
+template <typename Network, typename Compare, std::size_t padded_nelems>
+sycl::event sort_rows_in_registers(sycl::queue &exec_q,
+                                   const std::size_t iter_nelems,
+                                   const std::size_t sort_nelems,
+                                   const typename Network::input_type *src,
+                                   typename Network::result_type *dst,
+                                   const typename Network::input_type &pad,
+                                   const std::vector<sycl::event> &depends)
+{
+    using ElemT = typename Network::element_type;
+    using KernelName =
+        bitonic_sort_rows_in_registers_krn<ElemT, Compare, padded_nelems>;
+
+    // the comparisons are stateless, so the branch-free one is made afresh
+    using RegisterCompare = typename BranchFreeCompare<Compare>::type;
+
+    // a global size the runtime cannot only divide into tiny work-groups
+    static constexpr std::size_t global_size_multiple = 256;
+    const std::size_t n_items =
+        quotient_ceil(iter_nelems, global_size_multiple) * global_size_multiple;
+
+    return exec_q.submit([&](sycl::handler &cgh) {
+        cgh.depends_on(depends);
+
+        cgh.parallel_for<KernelName>(
+            sycl::range<1>{n_items}, [=](sycl::id<1> id) {
+                const std::size_t row = id[0];
+                if (row >= iter_nelems) {
+                    return;
+                }
+
+                const typename Network::input_type *row_src =
+                    src + row * sort_nelems;
+                const RegisterCompare comp{};
+
+                // the loads, the network and the stores are all generated
+                // rather than looped over, so that every position in `elems`
+                // is a constant and the row stays in registers
+                constexpr auto slots =
+                    std::make_index_sequence<padded_nelems>{};
+                ElemT elems[padded_nelems];
+
+                // every slot loads an element of the row, so that the loads
+                // need no branches, and the padding slots then take the pad
+                auto load_slot = [&](const std::size_t u) __attribute__((
+                                     always_inline)) {
+                    const bool is_valid = (u < sort_nelems);
+                    const auto v = row_src[(is_valid) ? u : sort_nelems - 1];
+                    return Network::make_element((is_valid) ? v : pad, u);
+                };
+                [&]<std::size_t... us>(std::index_sequence<us...>) {
+                    ((elems[us] = load_slot(us)), ...);
+                }(slots);
+
+                register_network_stages</* k */ 2, /* j */ 1>(elems, comp);
+
+                typename Network::result_type *row_dst =
+                    dst + row * sort_nelems;
+                auto store_slot =
+                    [&](const std::size_t u) __attribute__((always_inline)) {
+                        if (u < sort_nelems) {
+                            row_dst[u] = Network::result_of(elems[u]);
+                        }
+                    };
+                [&]<std::size_t... us>(std::index_sequence<us...>) {
+                    (store_slot(us), ...);
+                }(slots);
+            });
+    });
+}
+
 /*! @brief Sort rows of a contiguous array with a bitonic sorting network
  *
  *  Rows are padded up to a power of two length, sorted by the network, and the
@@ -799,6 +1101,32 @@ sycl::event bitonic_sort_impl(sycl::queue &exec_q,
     using ElemT = typename Network::element_type;
 
     const std::size_t padded_nelems = ceil_pow2(sort_nelems);
+
+    if (padded_nelems <= max_register_row_nelems<ElemT>) {
+        switch (padded_nelems) {
+        case 2:
+            return sort_rows_in_registers<Network, Compare, 2>(
+                exec_q, iter_nelems, sort_nelems, src, dst, pad, depends);
+        case 4:
+            return sort_rows_in_registers<Network, Compare, 4>(
+                exec_q, iter_nelems, sort_nelems, src, dst, pad, depends);
+        case 8:
+            if constexpr (max_register_row_nelems<ElemT> >= 8) {
+                return sort_rows_in_registers<Network, Compare, 8>(
+                    exec_q, iter_nelems, sort_nelems, src, dst, pad, depends);
+            }
+            break;
+        case 16:
+            if constexpr (max_register_row_nelems<ElemT> >= 16) {
+                return sort_rows_in_registers<Network, Compare, 16>(
+                    exec_q, iter_nelems, sort_nelems, src, dst, pad, depends);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
     const auto params = get_local_network_params<ElemT>(
         exec_q.get_device(), iter_nelems, padded_nelems);
 

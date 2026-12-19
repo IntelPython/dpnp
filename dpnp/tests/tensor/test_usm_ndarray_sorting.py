@@ -520,3 +520,49 @@ def test_sort_stable_signed_zeros(dtype, descending, stable_kw):
     expected = np.take_along_axis(x_np, idx, axis=-1)
     assert_array_equal(s, expected)
     assert_array_equal(np.signbit(s.real), np.signbit(expected.real))
+
+
+# rows of every padded length a work-item sorts in registers, and a number of
+# rows which leaves the last work-group partly idle
+@pytest.mark.parametrize("n", [2, 3, 8, 13])
+@pytest.mark.parametrize("dtype", ["?", "i1", "i4", "i8", "f4", "f8", "c8"])
+def test_bitonic_sort_short_rows(n, dtype):
+    q = get_queue_or_skip()
+    skip_if_dtype_not_supported(dtype, q)
+
+    # ties show an unstable argsort, and NaN and the integer extremes are the
+    # values the rows are padded with
+    dt = np.dtype(dtype)
+    if dt.kind == "b":
+        vals = [False, True]
+    elif dt.kind in "iu":
+        info = np.iinfo(dt)
+        vals = [info.min, info.max, 0, 1, 1]
+    else:
+        vals = [np.nan, np.inf, -np.inf, 0.0, -0.0, 1.0, 1.0]
+    rng = np.random.default_rng(7)
+    x_np = rng.choice(np.asarray(vals, dtype=dt), (300, n))
+    if dt.kind == "c":
+        # set the parts directly, as multiplying an infinity by 1j makes a NaN
+        x_np.imag = rng.choice(
+            np.asarray(vals, dtype=x_np.real.dtype), (300, n)
+        )
+    x = dpt.asarray(x_np, sycl_queue=q)
+
+    for descending in (False, True):
+        expected = dpt.asnumpy(
+            dpt.sort(x, descending=descending, kind="mergesort")
+        )
+        s = dpt.sort(x, descending=descending, kind="bitonicsort")
+        assert np.array_equal(dpt.asnumpy(s), expected, equal_nan=True)
+
+        expected_idx = dpt.asnumpy(
+            dpt.argsort(x, descending=descending, kind="mergesort")
+        )
+        idx = dpt.argsort(x, descending=descending, kind="bitonicsort")
+        assert_array_equal(dpt.asnumpy(idx), expected_idx)
+
+    np_s = np.sort(x_np, axis=-1)
+    assert np.array_equal(
+        dpt.asnumpy(dpt.sort(x, kind="bitonicsort")), np_s, equal_nan=True
+    )
