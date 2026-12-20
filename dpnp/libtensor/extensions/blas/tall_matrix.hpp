@@ -70,6 +70,10 @@ inline bool is_intel_gpu(const sycl::queue &q)
 // alternatives only add to it
 inline constexpr std::int64_t min_rows = 32768;
 
+// gemv of contiguous rows throws from 2**24 rows, so it runs on blocks of this
+// many
+inline constexpr std::int64_t max_gemv_rows = std::int64_t(1) << 23;
+
 // up to this many columns, one work-item per row reads A at close to the
 // bandwidth limit
 inline constexpr std::int64_t max_cols_per_item = 32;
@@ -111,6 +115,36 @@ struct RowPerWorkItem
 
 template <typename T>
 class gemv_row_per_work_item_krn;
+
+template <typename T>
+sycl::event gemv_row_per_work_item(sycl::queue &q,
+                                   const std::int64_t rows,
+                                   const std::int64_t cols,
+                                   const T alpha,
+                                   const T *a,
+                                   const std::int64_t lda,
+                                   const T *x,
+                                   const std::int64_t incx,
+                                   const T beta,
+                                   T *y,
+                                   const std::int64_t incy,
+                                   const std::vector<sycl::event> &deps)
+{
+    // the logical first elements of x and y
+    const T *x0 = (incx < 0) ? x + (cols - 1) * (-incx) : x;
+    T *y0 = (incy < 0) ? y + (rows - 1) * (-incy) : y;
+    const std::size_t wg_size = std::min(
+        max_wg_size,
+        q.get_device().get_info<sycl::info::device::max_work_group_size>());
+    const std::size_t n_wg = (rows + wg_size - 1) / wg_size;
+    return q.submit([&](sycl::handler &cgh) {
+        cgh.depends_on(deps);
+        cgh.parallel_for<gemv_row_per_work_item_krn<T>>(
+            sycl::nd_range<1>(n_wg * wg_size, wg_size),
+            RowPerWorkItem<T>{a, lda, x0, incx, y0, incy, rows, cols, alpha,
+                              beta});
+    });
+}
 
 // gemm with one column beats gemv up to this many columns, but past it the
 // reduction-heavy gemm kernels lose, earlier for wider elements
@@ -158,29 +192,32 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
         return std::nullopt;
     }
 
-    if (cols <= detail::max_cols_per_item) {
-        // the logical first elements of x and y
-        const T *x0 = (incx < 0) ? x + (cols - 1) * (-incx) : x;
-        T *y0 = (incy < 0) ? y + (rows - 1) * (-incy) : y;
-        const std::size_t wg_size = std::min(
-            detail::max_wg_size,
-            q.get_device().get_info<sycl::info::device::max_work_group_size>());
-        const std::size_t n_wg = (rows + wg_size - 1) / wg_size;
-        return q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(deps);
-            cgh.parallel_for<detail::gemv_row_per_work_item_krn<T>>(
-                sycl::nd_range<1>(n_wg * wg_size, wg_size),
-                detail::RowPerWorkItem<T>{a, lda, x0, incx, y0, incy, rows,
-                                          cols, alpha, beta});
-        });
+    const bool as_gemm = cols <= detail::max_cols_as_gemm<T>();
+    // gemm takes no negative strides
+    if (cols <= detail::max_cols_per_item ||
+        (as_gemm && (incx <= 0 || incy <= 0))) {
+        return detail::gemv_row_per_work_item<T>(q, rows, cols, alpha, a, lda,
+                                                 x, incx, beta, y, incy, deps);
     }
-    if (cols <= detail::max_cols_as_gemm<T>() && incx > 0 && incy > 0) {
+    if (as_gemm) {
         // x and y as one-column matrices, their strides as leading dimensions
         return mkl_blas::row_major::gemm(q, transpose::N, transpose::N, rows, 1,
                                          cols, alpha, a, lda, x, incx, beta, y,
                                          incy, deps);
     }
-    return std::nullopt;
+    if (rows <= detail::max_gemv_rows) {
+        return std::nullopt;
+    }
+    sycl::event ev;
+    for (std::int64_t r0 = 0; r0 < rows; r0 += detail::max_gemv_rows) {
+        const std::int64_t r = std::min(detail::max_gemv_rows, rows - r0);
+        T *y_blk = (incy < 0) ? y + (rows - r0 - r) * (-incy) : y + r0 * incy;
+        // in order, so that the last event covers them all
+        ev = mkl_blas::row_major::gemv(
+            q, transpose::N, r, cols, alpha, a + r0 * lda, lda, x, incx, beta,
+            y_blk, incy, (r0 == 0) ? deps : std::vector<sycl::event>{ev});
+    }
+    return ev;
 }
 
 // C = op(A) op(B) for a tiny m x n output C and a long reduction k, with C

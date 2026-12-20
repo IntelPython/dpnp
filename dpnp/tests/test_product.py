@@ -1460,7 +1460,8 @@ class TestGemv:
     # on Intel GPUs, a C-contiguous A with trans_op=0 or an F-contiguous A
     # with trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own
     # kernel for up to 32 columns, by oneMKL's gemm as one column for up to
-    # 64 to 256, and with gemv beyond, as other layouts are.
+    # 64 to 256 (by the kernel for a negative stride), and with gemv beyond,
+    # as other layouts are.
     @staticmethod
     def _gemv(ia, ix, iy, trans_op, alpha, beta):
         exec_q = ia.sycl_queue
@@ -1541,6 +1542,31 @@ class TestGemv:
     @pytest.mark.parametrize("k", [3, 64, 257])
     def test_beta_zero_ignores_y(self, dtype, k):
         self._check(dtype, 2**15 + 37, k, "C", 0, 1, 1, beta=0)
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize(
+        "k, incx, incy", [(40, -2, 1), (40, 1, -3), (257, 1, 1), (257, -2, -3)]
+    )
+    def test_2_24_rows(self, k, incx, incy):
+        # oneMKL's gemv threw from 2**24 rows; negative strides go to dpnp's
+        # kernel, and more than 256 columns to gemv on blocks of fewer rows
+        m = 2**24 + 37
+        dev = dpctl.select_default_device()
+        nbytes = m * k * 4
+        if nbytes > dev.max_mem_alloc_size or 2 * nbytes > dev.global_mem_size:
+            pytest.skip("Not enough device memory")
+
+        ia = dpnp.ones((m, k), dtype=dpnp.float32)
+        # rows that differ, so that a misplaced block shows
+        ia[:, 0] = dpnp.arange(m) % 1024
+        ix = dpnp.arange(1, abs(incx) * k + 1, dtype=dpnp.float32)[::incx]
+        Y = dpnp.full(abs(incy) * m, dpnp.nan, dtype=dpnp.float32)
+        iy = Y[::incy]
+
+        self._gemv(ia, ix, iy, 0, 1.0, 0.0)
+        expected = (dpnp.arange(m) % 1024) * ix[0] + dpnp.sum(ix[1:])
+        assert dpnp.all(iy == expected.astype(dpnp.float32))
+        assert int(dpnp.isnan(Y).sum()) == (abs(incy) - 1) * m
 
 
 class TestGemmLongReduction:
