@@ -288,20 +288,27 @@ std::optional<sycl::event>
 
     std::vector<sycl::event> submitted;
     submitted.reserve(4);
-    submitted.push_back(q.fill<R>(ones, R(1), n_parts));
-    submitted.push_back(mkl_blas::row_major::gemm_batch(
-        q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
-        chunk * ldb, T(0), parts_t, n, out_size, n_chunks, deps));
-    if (tail > 0) {
-        submitted.push_back(mkl_blas::row_major::gemm(
-            q, trans_a, trans_b, m, n, tail, T(1), a + n_chunks * chunk * lda,
-            lda, b + n_chunks * chunk * ldb, ldb, T(0),
-            parts_t + n_chunks * out_size, n, deps));
+    try {
+        submitted.push_back(q.fill<R>(ones, R(1), n_parts));
+        submitted.push_back(mkl_blas::row_major::gemm_batch(
+            q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
+            chunk * ldb, T(0), parts_t, n, out_size, n_chunks, deps));
+        if (tail > 0) {
+            submitted.push_back(mkl_blas::row_major::gemm(
+                q, trans_a, trans_b, m, n, tail, T(1),
+                a + n_chunks * chunk * lda, lda, b + n_chunks * chunk * ldb,
+                ldb, T(0), parts_t + n_chunks * out_size, n, deps));
+        }
+        const sycl::event sum_ev = mkl_blas::row_major::gemv(
+            q, transpose::T, n_parts, part_len, R(1), parts, part_len, ones, 1,
+            R(0), reinterpret_cast<R *>(c), 1, submitted);
+        submitted.push_back(sum_ev);
+        alloc_utils::async_smart_free(q, {sum_ev}, parts_owner);
+        return sum_ev;
+    } catch (...) {
+        // work submitted before the throw may still use the partials
+        sycl::event::wait(submitted);
+        throw;
     }
-    const sycl::event sum_ev = mkl_blas::row_major::gemv(
-        q, transpose::T, n_parts, part_len, R(1), parts, part_len, ones, 1,
-        R(0), reinterpret_cast<R *>(c), 1, submitted);
-    alloc_utils::async_smart_free(q, {sum_ev}, parts_owner);
-    return sum_ev;
 }
 } // namespace dpnp::extensions::blas::tall_matrix
