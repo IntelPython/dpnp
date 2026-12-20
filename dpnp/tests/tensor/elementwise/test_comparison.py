@@ -62,7 +62,7 @@ def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     skip_if_dtype_not_supported(op2_dtype, q)
     dpt_fn, np_fn = getattr(dpt, name), getattr(np, name)
 
-    sz = 127
+    sz = 128
     # alternating zeros and ones give both equal and unequal operands
     ar1_np = (np.arange(sz) % 2).astype(op1_dtype)
     ar2_np = np.ones(sz, dtype=op2_dtype)
@@ -77,13 +77,16 @@ def test_comparison_dtype_matrix(name, op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == expected).all()
     assert r.sycl_queue == ar1.sycl_queue
 
-    ar4 = dpt.ones(2 * sz, dtype=op2_dtype)
+    # random data, so a misread stride changes the result
+    rng = np.random.default_rng(42)
+    ar4_np = rng.integers(0, 2, 2 * sz).astype(op2_dtype)
+    ar4 = dpt.asarray(ar4_np)
 
     r = dpt_fn(ar1[::-1], ar4[::2])
     assert isinstance(r, dpt.usm_ndarray)
     assert _compare_dtypes(r.dtype, expected.dtype, sycl_queue=q)
     assert r.shape == ar1.shape
-    assert (dpt.asnumpy(r) == np_fn(ar1_np[::-1], ar2_np)).all()
+    assert (dpt.asnumpy(r) == np_fn(ar1_np[::-1], ar4_np[::2])).all()
 
 
 @pytest.mark.parametrize("name", _cmp_names)
