@@ -108,10 +108,12 @@ static sycl::event gemm_impl(sycl::queue &exec_q,
             if constexpr (std::is_same_v<Tab, Tc> &&
                           (std::is_floating_point_v<Tab> ||
                            type_utils::is_complex_v<Tab>)) {
-                if (const auto ev = tall_matrix::gemm_long_reduction<Tab>(
-                        q, is_row_major, transA, transB, m, n, k, a, lda, b,
-                        ldb, c, ldc, deps)) {
-                    return *ev;
+                if (is_row_major && alpha == Tab(1) && beta == Tab(0)) {
+                    if (const auto ev = tall_matrix::gemm_long_reduction<Tab>(
+                            q, transA, transB, m, n, k, a, lda, b, ldb, c, ldc,
+                            deps)) {
+                        return *ev;
+                    }
                 }
             }
 #endif // USE_ONEMATH_CUBLAS

@@ -222,13 +222,12 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
     return ev;
 }
 
-// C = op(A) op(B) for a tiny m x n output C and a long reduction k, with C
-// contiguous: one gemm_batch over chunks of k, then their sum. Returns
-// nothing when a single gemm is the better call.
+// C = op(A) op(B), row-major, for a tiny m x n output C and a long reduction
+// k, with C contiguous: one gemm_batch over chunks of k, then their sum.
+// Returns nothing when a single gemm is the better call.
 template <typename T>
 std::optional<sycl::event>
     gemm_long_reduction(sycl::queue &q,
-                        const bool is_row_major,
                         const transpose trans_a,
                         const transpose trans_b,
                         const std::int64_t m,
@@ -244,15 +243,13 @@ std::optional<sycl::event>
 {
     const std::int64_t out_size = m * n;
     if (out_size > detail::max_tiny_output || k < detail::min_long_reduction ||
-        ldc != (is_row_major ? n : m) || !detail::is_intel_gpu(q)) {
+        ldc != n || !detail::is_intel_gpu(q)) {
         return std::nullopt;
     }
-    // whether consecutive elements along k are a leading dimension apart
-    const bool a_k_is_major = is_row_major == (trans_a != transpose::N);
-    const bool b_k_is_major = is_row_major == (trans_b == transpose::N);
-    // with k contiguous and millions long, oneMKL's gemm and gemm_batch give
-    // wrong results on Intel Data Center GPU Max
-    if (!a_k_is_major || !b_k_is_major) {
+    // On Intel Data Center GPU Max, oneMKL's gemm and gemm_batch give wrong
+    // results with millions of contiguous elements along k in A or B, as in
+    // X.T @ G for an F-contiguous X or G. Only k strided in both comes here.
+    if (trans_a == transpose::N || trans_b != transpose::N) {
         return std::nullopt;
     }
     std::int64_t chunk = detail::min_chunk;
@@ -269,17 +266,9 @@ std::optional<sycl::event>
     T *ones = parts + n_chunks * out_size;
     const sycl::event ones_ev = q.fill<T>(ones, T(1), n_chunks);
 
-    sycl::event ev;
-    if (is_row_major) {
-        ev = mkl_blas::row_major::gemm_batch(
-            q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
-            chunk * ldb, T(0), parts, n, out_size, n_chunks, deps);
-    }
-    else {
-        ev = mkl_blas::column_major::gemm_batch(
-            q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
-            chunk * ldb, T(0), parts, m, out_size, n_chunks, deps);
-    }
+    sycl::event ev = mkl_blas::row_major::gemm_batch(
+        q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
+        chunk * ldb, T(0), parts, n, out_size, n_chunks, deps);
     // C, contiguous, is the sum of the n_chunks partial outputs
     ev = mkl_blas::row_major::gemv(q, transpose::T, n_chunks, out_size, T(1),
                                    parts, out_size, ones, 1, T(0), c, 1,
@@ -288,16 +277,9 @@ std::optional<sycl::event>
     if (tail > 0) {
         const T *a_tail = a + n_chunks * chunk * lda;
         const T *b_tail = b + n_chunks * chunk * ldb;
-        if (is_row_major) {
-            ev = mkl_blas::row_major::gemm(q, trans_a, trans_b, m, n, tail,
-                                           T(1), a_tail, lda, b_tail, ldb, T(1),
-                                           c, ldc, {ev});
-        }
-        else {
-            ev = mkl_blas::column_major::gemm(q, trans_a, trans_b, m, n, tail,
-                                              T(1), a_tail, lda, b_tail, ldb,
-                                              T(1), c, ldc, {ev});
-        }
+        ev = mkl_blas::row_major::gemm(q, trans_a, trans_b, m, n, tail, T(1),
+                                       a_tail, lda, b_tail, ldb, T(1), c, ldc,
+                                       {ev});
     }
     return ev;
 }
