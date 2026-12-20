@@ -1460,8 +1460,8 @@ class TestGemv:
     # on Intel GPUs, a C-contiguous A with trans_op=0 or an F-contiguous A
     # with trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own
     # kernel for up to 32 columns, by oneMKL's gemm as one column for up to
-    # 64 to 256 (by the kernel for a negative stride), and with gemv beyond,
-    # as other layouts are.
+    # 64 to 256 (by the kernel for a negative stride or a zero alpha), and
+    # with gemv beyond, as other layouts are.
     @staticmethod
     def _gemv(ia, ix, iy, trans_op, alpha, beta):
         exec_q = ia.sycl_queue
@@ -1542,6 +1542,20 @@ class TestGemv:
     @pytest.mark.parametrize("k", [3, 64, 257])
     def test_beta_zero_ignores_y(self, dtype, k):
         self._check(dtype, 2**15 + 37, k, "C", 0, 1, 1, beta=0)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("k", [3, 64])
+    @pytest.mark.parametrize("beta", [0, 0.5])
+    def test_alpha_zero_ignores_a(self, dtype, k, beta):
+        a = numpy.ones((2**15 + 37, k), dtype=dtype)
+        a[0, 0], a[5, k - 1] = numpy.inf, numpy.nan
+        y = self._ints((a.shape[0],), dtype, 3)
+        ia, ix, iy = dpnp.array(a), dpnp.ones(k, dtype=dtype), dpnp.array(y)
+        if beta == 0:
+            iy.fill(dpnp.nan)
+
+        self._gemv(ia, ix, iy, 0, 0.0, beta)
+        assert_dtype_allclose(iy, beta * y)
 
     @pytest.mark.slow
     @pytest.mark.parametrize(

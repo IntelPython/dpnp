@@ -103,11 +103,13 @@ struct RowPerWorkItem
             return;
         }
         const T *row = a + i * lda;
+        // A and x are not read when alpha is zero, nor y when beta is, as in
+        // BLAS
+        const std::int64_t n = (alpha == T(0)) ? 0 : cols;
         T acc(0);
-        for (std::int64_t j = 0; j < cols; ++j) {
+        for (std::int64_t j = 0; j < n; ++j) {
             acc += row[j] * x[j * incx];
         }
-        // y is not read when beta is zero, as in BLAS
         T *yi = y + i * incy;
         *yi = (beta == T(0)) ? alpha * acc : alpha * acc + beta * (*yi);
     }
@@ -193,9 +195,9 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
     }
 
     const bool as_gemm = cols <= detail::max_cols_as_gemm<T>();
-    // gemm takes no negative strides
+    // gemm takes neither negative strides nor, reading A, alpha zero
     if (cols <= detail::max_cols_per_item ||
-        (as_gemm && (incx <= 0 || incy <= 0))) {
+        (as_gemm && (incx <= 0 || incy <= 0 || alpha == T(0)))) {
         return detail::gemv_row_per_work_item<T>(q, rows, cols, alpha, a, lda,
                                                  x, incx, beta, y, incy, deps);
     }
