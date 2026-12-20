@@ -1602,6 +1602,21 @@ class TestGemmLongReduction:
         assert_dtype_allclose(ig.T @ ix, g.T @ x)
 
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("row", [0, -1])
+    def test_nonfinite(self, dtype, row):
+        # an infinity in a chunk (row 0) or in the rest (row -1) stays one, as
+        # a complex sum of the partials gave NaN
+        n = 2**17 + 5
+        x = numpy.ones((n, 4), dtype=dtype)
+        x[row, 0] = numpy.inf
+        g = numpy.ones((n, 3), dtype=dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            g += 1j
+        ix, ig = dpnp.array(x), dpnp.array(g)
+
+        assert_dtype_allclose(ix.T @ ig, x.T @ g)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_out_f_contiguous(self, dtype):
         rng = numpy.random.default_rng(1)
         x = rng.integers(-3, 4, size=(2**16, 5)).astype(dtype)

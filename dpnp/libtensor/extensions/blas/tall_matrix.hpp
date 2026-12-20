@@ -164,6 +164,18 @@ constexpr std::int64_t max_cols_as_gemm()
     }
 }
 
+template <typename T>
+struct real_of
+{
+    using type = T;
+};
+
+template <typename T>
+struct real_of<std::complex<T>>
+{
+    using type = T;
+};
+
 // split a long reduction into about this many chunks of a fixed length
 inline constexpr std::int64_t target_chunks = 64;
 inline constexpr std::int64_t min_chunk = 256;
@@ -223,8 +235,9 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
 }
 
 // C = op(A) op(B), row-major, for a tiny m x n output C and a long reduction
-// k, with C contiguous: one gemm_batch over chunks of k, then their sum.
-// Returns nothing when a single gemm is the better call.
+// k, with C contiguous: one gemm_batch over chunks of k and a gemm over the
+// rest, then the sum of their outputs. Returns nothing when a single gemm is
+// the better call.
 template <typename T>
 std::optional<sycl::event>
     gemm_long_reduction(sycl::queue &q,
@@ -259,28 +272,36 @@ std::optional<sycl::event>
     }
     const std::int64_t n_chunks = k / chunk;
     const std::int64_t tail = k - n_chunks * chunk;
+    const std::int64_t n_parts = n_chunks + (tail > 0 ? 1 : 0);
+
+    // the partials are summed as real numbers, since a complex multiplication
+    // by one would turn an infinite part into NaN
+    using R = typename detail::real_of<T>::type;
+    constexpr std::int64_t n_reals = type_utils::is_complex_v<T> ? 2 : 1;
+    const std::int64_t part_len = n_reals * out_size;
 
     auto parts_owner =
-        alloc_utils::smart_malloc_device<T>(n_chunks * out_size + n_chunks, q);
-    T *parts = parts_owner.get();
-    T *ones = parts + n_chunks * out_size;
-    const sycl::event ones_ev = q.fill<T>(ones, T(1), n_chunks);
+        alloc_utils::smart_malloc_device<R>(n_parts * part_len + n_parts, q);
+    R *parts = parts_owner.get();
+    R *ones = parts + n_parts * part_len;
+    T *parts_t = reinterpret_cast<T *>(parts);
 
-    sycl::event ev = mkl_blas::row_major::gemm_batch(
+    std::vector<sycl::event> submitted;
+    submitted.reserve(4);
+    submitted.push_back(q.fill<R>(ones, R(1), n_parts));
+    submitted.push_back(mkl_blas::row_major::gemm_batch(
         q, trans_a, trans_b, m, n, chunk, T(1), a, lda, chunk * lda, b, ldb,
-        chunk * ldb, T(0), parts, n, out_size, n_chunks, deps);
-    // C, contiguous, is the sum of the n_chunks partial outputs
-    ev = mkl_blas::row_major::gemv(q, transpose::T, n_chunks, out_size, T(1),
-                                   parts, out_size, ones, 1, T(0), c, 1,
-                                   {ev, ones_ev});
-    alloc_utils::async_smart_free(q, {ev}, parts_owner);
+        chunk * ldb, T(0), parts_t, n, out_size, n_chunks, deps));
     if (tail > 0) {
-        const T *a_tail = a + n_chunks * chunk * lda;
-        const T *b_tail = b + n_chunks * chunk * ldb;
-        ev = mkl_blas::row_major::gemm(q, trans_a, trans_b, m, n, tail, T(1),
-                                       a_tail, lda, b_tail, ldb, T(1), c, ldc,
-                                       {ev});
+        submitted.push_back(mkl_blas::row_major::gemm(
+            q, trans_a, trans_b, m, n, tail, T(1), a + n_chunks * chunk * lda,
+            lda, b + n_chunks * chunk * ldb, ldb, T(0),
+            parts_t + n_chunks * out_size, n, deps));
     }
-    return ev;
+    const sycl::event sum_ev = mkl_blas::row_major::gemv(
+        q, transpose::T, n_parts, part_len, R(1), parts, part_len, ones, 1,
+        R(0), reinterpret_cast<R *>(c), 1, submitted);
+    alloc_utils::async_smart_free(q, {sum_ev}, parts_owner);
+    return sum_ev;
 }
 } // namespace dpnp::extensions::blas::tall_matrix
