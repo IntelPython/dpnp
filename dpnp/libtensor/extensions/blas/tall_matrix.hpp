@@ -58,6 +58,14 @@ using oneapi::mkl::transpose;
 
 namespace detail
 {
+// the oneMKL defects were seen on Intel GPUs only
+inline bool is_intel_gpu(const sycl::queue &q)
+{
+    const sycl::device dev = q.get_device();
+    return dev.is_gpu() &&
+           dev.get_info<sycl::info::device::vendor_id>() == 0x8086;
+}
+
 // below this many rows gemv costs little more than its launch, and the
 // alternatives only add to it
 inline constexpr std::int64_t min_rows = 32768;
@@ -146,7 +154,7 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
                                            const std::int64_t incy,
                                            const std::vector<sycl::event> &deps)
 {
-    if (rows < detail::min_rows || cols < 1 || !q.get_device().is_gpu()) {
+    if (rows < detail::min_rows || cols < 1 || !detail::is_intel_gpu(q)) {
         return std::nullopt;
     }
 
@@ -196,8 +204,8 @@ std::optional<sycl::event>
                         const std::vector<sycl::event> &deps)
 {
     const std::int64_t out_size = m * n;
-    if (!q.get_device().is_gpu() || out_size > detail::max_tiny_output ||
-        k < detail::min_long_reduction || ldc != (is_row_major ? n : m)) {
+    if (out_size > detail::max_tiny_output || k < detail::min_long_reduction ||
+        ldc != (is_row_major ? n : m) || !detail::is_intel_gpu(q)) {
         return std::nullopt;
     }
     // whether consecutive elements along k are a leading dimension apart

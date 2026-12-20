@@ -1457,10 +1457,10 @@ class TestMatmul:
 
 
 class TestGemv:
-    # on GPU, a C-contiguous A with trans_op=0 or an F-contiguous A with
-    # trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own kernel
-    # for up to 32 columns, by oneMKL's gemm as one column for up to 64 to
-    # 256, and with gemv beyond, as other layouts are.
+    # on Intel GPUs, a C-contiguous A with trans_op=0 or an F-contiguous A
+    # with trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own
+    # kernel for up to 32 columns, by oneMKL's gemm as one column for up to
+    # 64 to 256, and with gemv beyond, as other layouts are.
     @staticmethod
     def _gemv(ia, ix, iy, trans_op, alpha, beta):
         exec_q = ia.sycl_queue
@@ -1544,7 +1544,7 @@ class TestGemv:
 
 
 class TestGemmLongReduction:
-    # On GPU, a product with a tiny output, a reduction of 2**15 or more,
+    # On Intel GPUs, a product with a tiny output, a reduction of 2**15 or more,
     # strided along the reduction in both operands (X.T @ G and G.T @ X for
     # C-contiguous X and G), is a gemm_batch over chunks of it plus their sum
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
