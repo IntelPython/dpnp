@@ -867,6 +867,43 @@ class TestFloatMethods:
         assert_allclose(res.mean(axis=0), [1.0, 10.0], rtol=0.05)
 
     @pytest.mark.parametrize(
+        "name, values",
+        [
+            ("exponential", (2.0,)),
+            ("normal", (5.0, 0.5)),
+            ("triangular", (0.0, 1.0, 3.0)),
+        ],
+    )
+    def test_param_arrays_outlive_the_call(self, name, values):
+        q = dpctl.SyclQueue()
+        n = 2**16
+
+        def params():
+            return [
+                dpnp.full(n, v, dtype="f4", usm_type="host", sycl_queue=q)
+                for v in values
+            ]
+
+        kept = params()
+        expected = getattr(default_rng(0, sycl_queue=q), name)(
+            *kept, dtype="f4"
+        )
+
+        dropped = params()
+        a = dpnp.ones((3072, 3072), dtype="f4", sycl_queue=q)
+        dpu.SequentialOrderManager[q].wait()
+        # the draw waits on the matmul, so parameters freed too early get
+        # reallocated and overwritten from the host before the kernel reads them
+        dpnp.matmul(a, a)
+        res = getattr(default_rng(0, sycl_queue=q), name)(*dropped, dtype="f4")
+        del dropped
+        for _ in range(4):
+            x = dpnp.empty(n, dtype="f4", usm_type="host", sycl_queue=q)
+            mem = dpnp.get_usm_ndarray(x).usm_data
+            numpy.frombuffer(mem, dtype="f4")[:] = 1e6
+        assert_array_equal(res, expected)
+
+    @pytest.mark.parametrize(
         "param_shape, expected",
         [
             ((), True),
