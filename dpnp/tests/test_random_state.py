@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import threading
 import warnings
 
 import dpctl
@@ -389,6 +390,88 @@ class TestBitGenerator:
         assert held == [(True, True)]
         assert iface._seed_source is bg.seed_seq
         assert bg.state == _PCG(5).state
+
+    class _OrderLock:
+        """An RLock recording whether _random_states_lock was held when it
+        was first taken, which deadlocks with a caller holding it, and
+        calling `on_enter` then."""
+
+        def __init__(self, on_enter=None):
+            self._lock = threading.RLock()
+            self._depth = 0
+            self._on_enter = on_enter
+            self.held = []
+
+        def __enter__(self):
+            if self._depth == 0:
+                iface = dpnp.random.dpnp_iface_random
+                self.held.append(
+                    _held_by_another_thread(iface._random_states_lock)
+                )
+                if self._on_enter is not None:
+                    self._on_enter()
+            self._lock.acquire()
+            self._depth += 1
+            return self
+
+        def __exit__(self, *exc):
+            self._depth -= 1
+            self._lock.release()
+
+    @pytest.fixture
+    def seed_source(self, monkeypatch):
+        iface = dpnp.random.dpnp_iface_random
+        monkeypatch.setattr(iface, "_seed_source", iface._seed_source)
+        monkeypatch.setattr(iface, "_seed_source_lock", iface._seed_source_lock)
+        return iface
+
+    def test_module_seed_lock_order(self, monkeypatch, seed_source):
+        bg = dpnp.random.PCG64DXSM(1)
+        dpnp.random.set_bit_generator(bg)
+        lock = self._OrderLock()
+        monkeypatch.setattr(bg, "_lock", lock)
+        dpnp.random.seed(5)
+        assert lock.held == [False]
+
+    def test_module_spawn_lock_order(self, seed_source):
+        seed_source._seed_source = numpy.random.SeedSequence(4)
+        seed_source._seed_source_lock = lock = self._OrderLock()
+        dpnp.random.rand(3, sycl_queue=dpctl.SyclQueue())
+        assert lock.held == [False]
+        assert seed_source._seed_source.n_children_spawned == 1
+
+    def test_module_spawn_after_concurrent_seed(self, seed_source):
+        old = numpy.random.SeedSequence(4)
+        new = numpy.random.SeedSequence(5)
+
+        def _seed():
+            seed_source._seed_source = new
+            seed_source._seed_source_lock = threading.RLock()
+
+        seed_source._seed_source = old
+        seed_source._seed_source_lock = self._OrderLock(_seed)
+        queue = dpctl.SyclQueue()
+        a = dpnp.random.rand(3, sycl_queue=queue)
+        assert (old.n_children_spawned, new.n_children_spawned) == (0, 1)
+        (child,) = numpy.random.SeedSequence(5).spawn(1)
+        b = RandomState(dpnp.random.Philox4x3210(child, sycl_queue=queue))
+        assert_array_equal(a, b.rand(3))
+
+    def test_module_state_made_concurrently(self, seed_source):
+        queue = dpctl.SyclQueue()
+        rs = RandomState(sycl_queue=queue)
+        source = numpy.random.SeedSequence(4)
+
+        def _make():
+            seed_source._dpnp_random_states[queue] = rs
+
+        seed_source._seed_source = source
+        seed_source._seed_source_lock = self._OrderLock(_make)
+        try:
+            assert seed_source._get_random_state(sycl_queue=queue) is rs
+        finally:
+            seed_source._dpnp_random_states.pop(queue, None)
+        assert source.n_children_spawned == 0
 
     def test_queue(self):
         queue = dpctl.SyclQueue()

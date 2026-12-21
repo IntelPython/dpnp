@@ -132,17 +132,29 @@ def _get_random_state(device=None, sycl_queue=None, arrays=()):
     sycl_queue = dpnp.get_normalized_queue_device(
         device=device, sycl_queue=sycl_queue
     )
-    with _random_states_lock:
-        rs = _dpnp_random_states.get(sycl_queue)
-        if rs is None:
-            if _seed_source is None:
+    while True:
+        with _random_states_lock:
+            rs = _dpnp_random_states.get(sycl_queue)
+            if rs is not None:
+                return rs
+            source, source_lock = _seed_source, _seed_source_lock
+            if source is None:
                 rs = RandomState(sycl_queue=sycl_queue)
-            else:
-                with _seed_source_lock:
-                    (child,) = _seed_source.spawn(1)
+                _dpnp_random_states[sycl_queue] = rs
+                return rs
+
+        # a bit generator's lock comes before _random_states_lock, since a
+        # caller may hold it while it draws
+        with source_lock, _random_states_lock:
+            rs = _dpnp_random_states.get(sycl_queue)
+            if rs is not None:
+                return rs
+            if _seed_source is source and _seed_source_lock is source_lock:
+                (child,) = source.spawn(1)
                 rs = RandomState(Philox4x3210(child, sycl_queue=sycl_queue))
-            _dpnp_random_states[sycl_queue] = rs
-        return rs
+                _dpnp_random_states[sycl_queue] = rs
+                return rs
+        # a concurrent seed() published another source
 
 
 @_params_doc
@@ -189,7 +201,7 @@ def seed(seed=None, *, device=None, sycl_queue=None):
 
     # a concurrent seed() could otherwise publish the sequence of the other
     # seed; the lock order is that of _get_random_state
-    with _random_states_lock, bit_generator.lock:
+    with bit_generator.lock, _random_states_lock:
         _reseed_in_place(bit_generator, seeded)
         # spawn from the seed sequence of the reseeded bit generator itself,
         # so that its own children differ from those of the new states
