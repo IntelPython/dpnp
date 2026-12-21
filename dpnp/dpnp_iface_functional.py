@@ -39,8 +39,6 @@ it contains:
 
 """
 
-# pylint: disable=protected-access
-
 import dpnp
 
 # pylint: disable=no-name-in-module

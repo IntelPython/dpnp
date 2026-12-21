@@ -322,7 +322,7 @@ def _get_atol(b_norm: float, atol, rtol: float) -> float:
     return max(atol, float(rtol) * float(b_norm))
 
 
-# pylint: disable-next=too-many-locals,too-many-statements
+# pylint: disable-next=too-many-locals
 def cg(
     A,
     b,
@@ -454,7 +454,7 @@ def cg(
     return x, int(info)
 
 
-# pylint: disable-next=too-many-locals,too-many-statements,too-many-branches
+# pylint: disable-next=too-many-locals,too-many-statements
 def gmres(
     A,
     b,
