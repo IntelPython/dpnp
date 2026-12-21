@@ -297,7 +297,7 @@ class TestConvolve:
 
         assert_dtype_allclose(result, expected, factor=20)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize("mode", ["full", "same", "valid"])
     @pytest.mark.parametrize("v_size", [3, 70])
     @pytest.mark.parametrize("pos", [0, -1])
@@ -306,6 +306,8 @@ class TestConvolve:
         # the zero padding of "full" and "same" must not meet the inf or nan
         an = numpy.ones(200, dtype=dtype)
         vn = numpy.ones(v_size, dtype=dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            val = complex(1, val)  # in the imaginary part only
         vn[pos] = val
 
         expected = numpy.convolve(an, vn, mode=mode)
@@ -537,7 +539,7 @@ class TestCorrelate:
 
         assert_dtype_allclose(result, expected, factor=20)
 
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize("mode", ["full", "same", "valid"])
     @pytest.mark.parametrize("v_size", [3, 70])
     @pytest.mark.parametrize("pos", [0, -1])
@@ -546,6 +548,8 @@ class TestCorrelate:
         # the zero padding of "full" and "same" must not meet the inf or nan
         an = numpy.ones(200, dtype=dtype)
         vn = numpy.ones(v_size, dtype=dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            val = complex(1, val)  # in the imaginary part only
         vn[pos] = val
 
         expected = numpy.correlate(an, vn, mode=mode)
