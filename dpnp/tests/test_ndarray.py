@@ -941,14 +941,6 @@ class TestPickle:
         assert type(result) is _PickleSubclass
         assert_array_equal(result, ia)
 
-    @pytest.mark.skipif(has_support_aspect64(), reason="device supports fp64")
-    def test_no_fp64(self):
-        # unpickling keeps the dtype instead of downcasting float64 data
-        func, args = dpnp.ones(3, dtype="f4").__reduce__()
-        args = (*args[:-1], numpy.ones(3, dtype="f8"))
-        with pytest.raises(ValueError, match="double-precision"):
-            func(*args)
-
 
 @pytest.mark.parametrize(
     "func", [copy.copy, copy.deepcopy], ids=["copy", "deepcopy"]

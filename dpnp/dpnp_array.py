@@ -95,21 +95,15 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
-def _reconstruct_from_host(array_class, usm_type, sycl_queue, host_array):
+def _reconstruct_from_usm_ndarray(array_class, usm_ary):
     """
-    Rebuild an unpickled array from its host copy on `sycl_queue`.
+    Rebuild an unpickled array of type `array_class` from `usm_ary`.
 
     Pickles refer to this function, so keep its name and signature.
 
     """
 
-    # explicit dtype raises instead of downcasting on devices without fp64
-    res = dpnp.asarray(
-        host_array,
-        dtype=host_array.dtype,
-        usm_type=usm_type,
-        sycl_queue=sycl_queue,
-    )
+    res = dpnp_array._create_from_usm_ndarray(usm_ary)
     if array_class is not dpnp_array:
         res = res.view(type=array_class)
     return res
@@ -588,12 +582,14 @@ class dpnp_array:
         """
         Used by :mod:`pickle` to serialize the array.
 
-        The data is copied to the host and pickled together with the array
-        type, the USM type and the SYCL queue. Unpickling allocates the array
-        with the original USM type on the queue as :mod:`dpctl` restores it:
-        a queue with default properties comes back as the cached queue of its
-        device, and arrays pickled in one call that share an ``"in_order"``
-        or ``"enable_profiling"`` queue come back on one new queue.
+        The array is pickled as its type and its
+        :class:`dpnp.tensor.usm_ndarray`, whose data is copied to the host and
+        pickled together with the USM type and the SYCL queue. Unpickling
+        allocates the array with the original USM type on the queue as
+        :mod:`dpctl` restores it: a queue with default properties comes back
+        as the cached queue of its device, and arrays pickled in one call that
+        share an ``"in_order"`` or ``"enable_profiling"`` queue come back on
+        one new queue.
 
         Pickling raises :exc:`pickle.PicklingError` if the device of the
         queue is not a root device, or its context is not the default context
@@ -601,16 +597,7 @@ class dpnp_array:
         the device is not available.
 
         """
-        # the queue comes first, so if it can't be pickled no data is written
-        return (
-            _reconstruct_from_host,
-            (
-                type(self),
-                self.usm_type,
-                self.sycl_queue,
-                self.asnumpy(order="A"),
-            ),
-        )
+        return (_reconstruct_from_usm_ndarray, (type(self), self._array_obj))
 
     # '__reduce_ex__',
 
