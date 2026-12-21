@@ -1123,12 +1123,14 @@
 <dt class="sig sig-object py" id="dpnp.ndarray.__reduce__">
 <span class="sig-prename descclassname"><span class="pre">ndarray.</span></span><span class="sig-name descname"><span class="pre">__reduce__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#dpnp.ndarray.__reduce__" title="Link to this definition">¶</a></dt>
 <dd><p>Used by <a class="reference external" href="https://docs.python.org/3/library/pickle.html#module-pickle" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pickle</span></code></a> to serialize the array.</p>
-<p>The data is copied to the host and pickled together with the array
-type, the USM type and the SYCL queue. Unpickling allocates the array
-with the original USM type on the queue as <a class="reference external" href="https://intelpython.github.io/dpctl/latest/api_reference/dpctl/index.html#module-dpctl" title="(in Data Parallel Control (dpctl) v0.17.0)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dpctl</span></code></a> restores it:
-a queue with default properties comes back as the cached queue of its
-device, and arrays pickled in one call that share an <code class="docutils literal notranslate"><span class="pre">&quot;in_order&quot;</span></code>
-or <code class="docutils literal notranslate"><span class="pre">&quot;enable_profiling&quot;</span></code> queue come back on one new queue.</p>
+<p>The array is pickled as its type and its
+<a class="reference external" href="https://intelpython.github.io/dpctl/0.21.1/api_reference/dpctl/generated/dpctl.tensor.usm_ndarray.html#dpctl.tensor.usm_ndarray"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpnp.tensor.usm_ndarray</span></code></a>, whose data is copied to the host and
+pickled together with the USM type and the SYCL queue. Unpickling
+allocates the array with the original USM type on the queue as
+<a class="reference external" href="https://intelpython.github.io/dpctl/latest/api_reference/dpctl/index.html#module-dpctl" title="(in Data Parallel Control (dpctl) v0.17.0)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dpctl</span></code></a> restores it: a queue with default properties comes back
+as the cached queue of its device, and arrays pickled in one call that
+share an <code class="docutils literal notranslate"><span class="pre">&quot;in_order&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;enable_profiling&quot;</span></code> queue come back on
+one new queue.</p>
 <p>Pickling raises <a class="reference external" href="https://docs.python.org/3/library/pickle.html#pickle.PicklingError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">pickle.PicklingError</span></code></a> if the device of the
 queue is not a root device, or its context is not the default context
 of that device. Unpickling raises <a class="reference external" href="https://docs.python.org/3/library/pickle.html#pickle.UnpicklingError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">pickle.UnpicklingError</span></code></a> if

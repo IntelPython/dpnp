@@ -1207,21 +1207,15 @@
     <span class="k">return</span> <span class="n">_unwrap_index_element</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_reconstruct_from_host</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="p">,</span> <span class="n">host_array</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reconstruct_from_usm_ndarray</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_ary</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Rebuild an unpickled array from its host copy on `sycl_queue`.</span>
+<span class="sd">    Rebuild an unpickled array of type `array_class` from `usm_ary`.</span>
 
 <span class="sd">    Pickles refer to this function, so keep its name and signature.</span>
 
 <span class="sd">    """</span>
 
-    <span class="c1"># explicit dtype raises instead of downcasting on devices without fp64</span>
-    <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-        <span class="n">host_array</span><span class="p">,</span>
-        <span class="n">dtype</span><span class="o">=</span><span class="n">host_array</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
-        <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
-        <span class="n">sycl_queue</span><span class="o">=</span><span class="n">sycl_queue</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_from_usm_ndarray</span><span class="p">(</span><span class="n">usm_ary</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">array_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">dpnp_array</span><span class="p">:</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">array_class</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">res</span>
@@ -1240,7 +1234,6 @@
 
 <span class="sd">    """</span>
 
-    <span class="c1"># pylint: disable=too-many-positional-arguments</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">shape</span><span class="p">,</span>
@@ -1388,16 +1381,6 @@
 <span class="sd">        Used if :func:`copy.copy` is called on an array. Return a copy of the</span>
 <span class="sd">        array.</span>
 
-<span class="sd">        Equivalent to ``a.copy(order="K")``.</span>
-
-<span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"K"</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">,</span> <span class="o">/</span><span class="p">):</span>  <span class="c1"># pylint: disable=unused-argument</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Used if :func:`copy.deepcopy` is called on an array. Return a copy of</span>
-<span class="sd">        the array.</span>
-
 <span class="sd">        Equivalent to ``a.copy(order="K")``, except that a subclass of</span>
 <span class="sd">        :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``</span>
 <span class="sd">        is called with ``a``.</span>
@@ -1409,6 +1392,16 @@
                 <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">get_array</span><span class="p">(),</span> <span class="bp">self</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">res</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">,</span> <span class="o">/</span><span class="p">):</span>  <span class="c1"># pylint: disable=unused-argument</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Used if :func:`copy.deepcopy` is called on an array. Return a copy of</span>
+<span class="sd">        the array.</span>
+
+<span class="sd">        Same as :meth:`dpnp.ndarray.__copy__`.</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">__copy__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="c1"># '__dir__',</span>
 
@@ -1703,12 +1696,14 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Used by :mod:`pickle` to serialize the array.</span>
 
-<span class="sd">        The data is copied to the host and pickled together with the array</span>
-<span class="sd">        type, the USM type and the SYCL queue. Unpickling allocates the array</span>
-<span class="sd">        with the original USM type on the queue as :mod:`dpctl` restores it:</span>
-<span class="sd">        a queue with default properties comes back as the cached queue of its</span>
-<span class="sd">        device, and arrays pickled in one call that share an ``"in_order"``</span>
-<span class="sd">        or ``"enable_profiling"`` queue come back on one new queue.</span>
+<span class="sd">        The array is pickled as its type and its</span>
+<span class="sd">        :class:`dpnp.tensor.usm_ndarray`, whose data is copied to the host and</span>
+<span class="sd">        pickled together with the USM type and the SYCL queue. Unpickling</span>
+<span class="sd">        allocates the array with the original USM type on the queue as</span>
+<span class="sd">        :mod:`dpctl` restores it: a queue with default properties comes back</span>
+<span class="sd">        as the cached queue of its device, and arrays pickled in one call that</span>
+<span class="sd">        share an ``"in_order"`` or ``"enable_profiling"`` queue come back on</span>
+<span class="sd">        one new queue.</span>
 
 <span class="sd">        Pickling raises :exc:`pickle.PicklingError` if the device of the</span>
 <span class="sd">        queue is not a root device, or its context is not the default context</span>
@@ -1716,16 +1711,7 @@
 <span class="sd">        the device is not available.</span>
 
 <span class="sd">        """</span>
-        <span class="c1"># the queue comes first, so if it can't be pickled no data is written</span>
-        <span class="k">return</span> <span class="p">(</span>
-            <span class="n">_reconstruct_from_host</span><span class="p">,</span>
-            <span class="p">(</span>
-                <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">usm_type</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"A"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">_reconstruct_from_usm_ndarray</span><span class="p">,</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_array_obj</span><span class="p">))</span>
 
     <span class="c1"># '__reduce_ex__',</span>
 
