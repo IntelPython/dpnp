@@ -176,15 +176,22 @@ def _dot(a, b, out=None):
         return dpnp.multiply(a, b, out=out)
 
     # numpy.dot does not allow casting even if it is safe
-    # casting="no" is used in the following
+    if out is not None:
+        res_dtype = dpnp.result_type(a, b)
+        if not dpnp.can_cast(res_dtype, out.dtype, casting="no"):
+            raise TypeError(
+                f"Cannot cast from dtype({res_dtype}) to dtype({out.dtype}) "
+                "with casting rule no"
+            )
+
     if a_ndim == 1 and b_ndim == 1:
         return dpnp_dot(a, b, out=out, casting="no")
 
     if a_ndim == 2 and b_ndim == 2:
-        return dpnp.matmul(a, b, out=out, casting="no")
+        return dpnp.matmul(a, b, out=out)
 
     if a_ndim == 1 or b_ndim == 1:
-        return dpnp.matmul(a, b, out=out, casting="no")
+        return dpnp.matmul(a, b, out=out)
 
     # TODO: investigate usage of matmul for some possible
     # use cases instead of dpnp.tensordot
