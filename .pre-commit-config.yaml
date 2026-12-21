@@ -63,7 +63,7 @@ repos:
         additional_dependencies:
             - tomli
 -   repo: https://github.com/psf/black
-    rev: 26.10.1
+    rev: 26.12.0
     hooks:
     -   id: black
         exclude: "dpnp/_version.py"
@@ -86,7 +86,7 @@ repos:
         args: ["--config=.flake8"]
         additional_dependencies:
             - flake8-docstrings==1.7.0
-            - flake8-bugbear==26.11.22
+            - flake8-bugbear==26.12.10
 -   repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v23.1.5
     hooks:
@@ -137,3 +137,18 @@ repos:
     hooks:
     -   id: cython-lint
     -   id: double-quote-cython-strings
+-   repo: local
+    hooks:
+    -   id: changelog-fragment-names
+        name: changelog fragment names
+        language: fail
+        entry: changelog fragments must be named <PR>.<type>[.<n>].md with a type of [tool.towncrier] and n > 0
+        files: ^changelog\.d/
+        # The types of [tool.towncrier] in pyproject.toml; no .0, which towncrier reads as the unnumbered name
+        exclude: ^changelog\.d/(\d+\.(summary|added|changed|deprecated|removed|fixed|security)(\.[1-9]\d*)?\.md|README\.md|_template\.md)$
+    -   id: changelog-start-string
+        name: changelog start string
+        language: pygrep
+        entry: '^<!-- towncrier release notes start -->$'
+        args: [--negate]
+        files: ^CHANGELOG\.md$
