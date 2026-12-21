@@ -16,6 +16,7 @@ from .helper import (
     assert_dtype_allclose,
     generate_random_numpy_array,
     get_all_dtypes,
+    get_float_dtypes,
     has_support_aspect64,
     numpy_version,
 )
@@ -1186,6 +1187,33 @@ class TestMatmul:
         assert result.flags.c_contiguous == expected.flags.c_contiguous
         assert result.flags.f_contiguous == expected.flags.f_contiguous
         assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize("trans_out", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, out_dtype",
+        [(dt, dt) for dt in get_float_dtypes(no_float16=False)]
+        + [(numpy.int8, numpy.int32), (numpy.int8, numpy.float32)],
+    )
+    def test_out_gaps(self, trans_out, dtype, out_dtype):
+        # gemm_batch into an out with gaps between its matrices; dtype keeps
+        # int8 inputs on the int8 gemm_batch
+        a = generate_random_numpy_array((2, 5, 3, 8), dtype, low=0, high=2)
+        b = generate_random_numpy_array((2, 5, 8, 5), dtype, low=0, high=2)
+        ia, ib = dpnp.array(a), dpnp.array(b)
+
+        storage = numpy.full((2, 5, 16), -1, dtype=out_dtype)
+        istorage = dpnp.array(storage)
+        mat_shape = (5, 3) if trans_out else (3, 5)
+        out = storage[..., :15].reshape((2, 5) + mat_shape)
+        iout = istorage[..., :15].reshape((2, 5) + mat_shape, copy=False)
+        if trans_out:
+            out, iout = out.swapaxes(-1, -2), iout.swapaxes(-1, -2)
+
+        result = dpnp.matmul(ia, ib, out=iout, dtype=out_dtype)
+        assert result is iout
+
+        numpy.matmul(a, b, out=out, dtype=out_dtype)
+        assert_dtype_allclose(istorage, storage)
 
     @pytest.mark.parametrize(
         "out_shape",
