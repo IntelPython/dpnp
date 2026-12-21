@@ -1195,7 +1195,8 @@ class TestMatmul:
         + [(numpy.int8, numpy.int32), (numpy.int8, numpy.float32)],
     )
     def test_out_gaps(self, trans_out, dtype, out_dtype):
-        # gemm_batch into an out with gaps between its matrices
+        # gemm_batch into an out with gaps between its matrices; dtype keeps
+        # int8 inputs on the int8 gemm_batch
         a = generate_random_numpy_array((2, 5, 3, 8), dtype, low=0, high=2)
         b = generate_random_numpy_array((2, 5, 8, 5), dtype, low=0, high=2)
         ia, ib = dpnp.array(a), dpnp.array(b)
@@ -1208,10 +1209,10 @@ class TestMatmul:
         if trans_out:
             out, iout = out.swapaxes(-1, -2), iout.swapaxes(-1, -2)
 
-        result = dpnp.matmul(ia, ib, out=iout)
+        result = dpnp.matmul(ia, ib, out=iout, dtype=out_dtype)
         assert result is iout
 
-        numpy.matmul(a, b, out=out)
+        numpy.matmul(a, b, out=out, dtype=out_dtype)
         assert_dtype_allclose(istorage, storage)
 
     @pytest.mark.parametrize(
