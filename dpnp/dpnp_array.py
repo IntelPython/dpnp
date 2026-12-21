@@ -273,16 +273,6 @@ class dpnp_array:
         Used if :func:`copy.copy` is called on an array. Return a copy of the
         array.
 
-        Equivalent to ``a.copy(order="K")``.
-
-        """
-        return self.copy(order="K")
-
-    def __deepcopy__(self, memo, /):  # pylint: disable=unused-argument
-        """
-        Used if :func:`copy.deepcopy` is called on an array. Return a copy of
-        the array.
-
         Equivalent to ``a.copy(order="K")``, except that a subclass of
         :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``
         is called with ``a``.
@@ -294,6 +284,16 @@ class dpnp_array:
                 self.__class__, res.get_array(), self
             )
         return res
+
+    def __deepcopy__(self, memo, /):  # pylint: disable=unused-argument
+        """
+        Used if :func:`copy.deepcopy` is called on an array. Return a copy of
+        the array.
+
+        Same as :meth:`dpnp.ndarray.__copy__`.
+
+        """
+        return dpnp_array.__copy__(self)
 
     # '__dir__',
 

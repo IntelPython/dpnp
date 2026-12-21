@@ -950,40 +950,43 @@ class TestPickle:
             func(*args)
 
 
-class TestDeepCopy:
+@pytest.mark.parametrize(
+    "func", [copy.copy, copy.deepcopy], ids=["copy", "deepcopy"]
+)
+class TestCopy:
     @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
-    def test_basic(self, dtype):
+    def test_basic(self, func, dtype):
         a = generate_random_numpy_array((2, 3), dtype)
         ia = dpnp.array(a)
 
-        result = copy.deepcopy(ia)
-        assert_array_equal(result, copy.deepcopy(a))
+        result = func(ia)
+        assert_array_equal(result, func(a))
 
         result[...] = 0
         assert_array_equal(ia, a)
 
     @_layouts
-    def test_layout(self, view):
+    def test_layout(self, func, view):
         a = numpy.arange(12, dtype="i4").reshape(3, 4)
         ia = dpnp.array(a)
 
-        expected = copy.deepcopy(view(a))
-        result = copy.deepcopy(view(ia))
+        expected = func(view(a))
+        result = func(view(ia))
         assert_array_equal(result, expected)
         assert result.flags.c_contiguous == expected.flags.c_contiguous
         assert result.flags.f_contiguous == expected.flags.f_contiguous
 
-    def test_subclass(self):
+    def test_subclass(self, func):
         ia = dpnp.arange(3).view(type=_PickleSubclass)
 
-        result = copy.deepcopy(ia)
+        result = func(ia)
         assert type(result) is _PickleSubclass
         assert_array_equal(result, ia)
 
         result[...] = 0
         assert_array_equal(ia, [0, 1, 2])
 
-    def test_subclass_array_finalize(self):
+    def test_subclass_array_finalize(self, func):
         class ArrayWithInfo(dpnp.ndarray):
             def __array_finalize__(self, obj):
                 self.info = getattr(obj, "info", "default")
@@ -992,7 +995,7 @@ class TestDeepCopy:
         ia.info = "metadata"
 
         # as in NumPy, `__array_finalize__` gets the original array
-        result = copy.deepcopy(ia)
+        result = func(ia)
         assert type(result) is ArrayWithInfo
         assert result.info == "metadata"
 
