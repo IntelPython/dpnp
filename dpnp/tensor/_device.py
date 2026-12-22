@@ -121,8 +121,9 @@ class Device:
         try:
             fs = sd.filter_string
             return f"Device({fs})"
-        except TypeError:
-            # This is a sub-device
+        except ValueError:
+            # This is a sub-device, or a device which filter strings
+            # can not select
             return repr(self.sycl_queue)
 
     def print_device_info(self):
