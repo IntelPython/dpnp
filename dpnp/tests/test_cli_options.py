@@ -77,7 +77,7 @@ def test_cmakedir():
 def _cmake_find_dpnp(tmp_path, prefix, version):
     script = tmp_path / "find_dpnp.cmake"
     script.write_text(
-        "cmake_minimum_required(VERSION 3.15)\n"
+        "cmake_minimum_required(VERSION 3.16)\n"
         f"find_package(Dpnp {version} QUIET)\n"
         'message("Dpnp_FOUND=${Dpnp_FOUND}")\n'
         'message("Dpnp_DIR=${Dpnp_DIR}")\n'
@@ -85,14 +85,18 @@ def _cmake_find_dpnp(tmp_path, prefix, version):
         'message("Dpnp_INCLUDE_DIR=${Dpnp_INCLUDE_DIR}")\n'
         'message("Dpnp_TENSOR_INCLUDE_DIR=${Dpnp_TENSOR_INCLUDE_DIR}")\n'
     )
-    # only the given prefix: not the environment's one found through PATH
+    # only the given prefix: no Dpnp_ROOT, no Dpnp_DIR or CMAKE_PREFIX_PATH from
+    # the environment, not the environment's prefix found through PATH
     res = subprocess.run(
         [
             "cmake",
             f"-DCMAKE_PREFIX_PATH={prefix}",
+            "-DCMAKE_FIND_USE_PACKAGE_ROOT_PATH=OFF",
+            "-DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=OFF",
             "-DCMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH=OFF",
             "-DCMAKE_FIND_USE_CMAKE_SYSTEM_PATH=OFF",
             "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+            "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
             "-P",
             str(script),
         ],
@@ -133,4 +137,10 @@ def test_cmake_find_package(tmp_path):
 
     # a newer version than the installed one is rejected
     found = _cmake_find_dpnp(tmp_path, prefix, f"{major}.{minor + 1}")
+    assert found["Dpnp_FOUND"] != "1"
+
+    # nothing else is searched: with an empty prefix dpnp is not found
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    found = _cmake_find_dpnp(tmp_path, empty, f"{major}.{minor}")
     assert found["Dpnp_FOUND"] != "1"
