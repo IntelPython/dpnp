@@ -174,8 +174,7 @@ quiet-level = 3
 
 [tool.coverage.report]
 omit = [
-  "dpnp/tests/*",
-  "dpnp/_version.py"
+  "dpnp/tests/*"
 ]
 
 [tool.coverage.run]
@@ -186,8 +185,7 @@ branch = true
 # expected exceptions into SystemError (e.g. usm_ndarray.__dlpack__ in test_dlpack.py).
 core = "ctrace"
 omit = [
-  "dpnp/tests/*",
-  "dpnp/_version.py"
+  "dpnp/tests/*"
 ]
 plugins = [
   "Cython.Coverage"
