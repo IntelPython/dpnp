@@ -147,7 +147,7 @@ execute_process(
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
 set(CYTHON_ARGS -I "${Dpctl_Cython_INCLUDE_DIR}")
-# as scikit-build's UseCython did, for gdb and #line back to the .pyx sources
+# for gdb and #line directives back to the .pyx sources
 if(CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
     list(APPEND CYTHON_ARGS --gdb --line-directives)
 endif()

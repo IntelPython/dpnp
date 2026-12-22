@@ -264,8 +264,7 @@ generated-members = ["numpy.*", "finfo.*", "iinfo.*"]
 build-dir = "build/{wheel_tag}"
 minimum-version = "build-system.requires"
 ninja.version = ">=1.11.1"
-# the package files the wheel had with setup.py: no build scripts, no Cython
-# or C++ sources
+# only the package files: no build scripts, no Cython or C++ sources
 wheel.exclude = [
   "dpnp/**/AGENTS.md",
   "dpnp/**/CMakeLists.txt",

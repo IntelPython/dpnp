@@ -161,7 +161,7 @@ jobs:
         with:
           python-version: "3.14"
 
-      # CMake builds with Ninja and icx, which need MSVC's environment; scikit-build set it up, scikit-build-core doesn't
+      # CMake builds with Ninja and icx, which need MSVC's environment; scikit-build-core doesn't set it up
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         if: matrix.platform == 'windows'
 
