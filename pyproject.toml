@@ -287,3 +287,48 @@ path = "dpnp/_version.py"
 template = '''
 __version__ = version = "${version}"
 '''
+
+[tool.towncrier]
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+ignore = ["README.md", "_template.md"]
+issue_format = "[#{issue}](https://github.com/IntelPython/dpnp/pull/{issue})"
+start_string = "<!-- towncrier release notes start -->\n"
+template = "changelog.d/_template.md"
+title_format = "## [{version}] - {project_date}"
+
+# Lines printed under the version heading, without a heading or link
+[[tool.towncrier.type]]
+directory = "summary"
+name = "Summary"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true

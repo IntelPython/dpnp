@@ -5,7 +5,7 @@ mkl-devel-dpcpp==2026.2.2
 ninja==1.13.2
 numpy==2.5.5
 pytest==9.2.0
-scikit-build-core==1.1.2
+scikit-build-core==1.2.0
 scipy==1.18.1
 setuptools==84.2.1
 setuptools-scm==10.3.4
