@@ -271,7 +271,6 @@ wheel.exclude = [
   "dpnp/**/*.pxd",
   "dpnp/**/*.pyx",
   "dpnp/backend/",
-  "dpnp/cmake/",
   "dpnp/libtensor/extensions/",
   "dpnp/libtensor/source/",
   "dpnp/tensor/include/",
