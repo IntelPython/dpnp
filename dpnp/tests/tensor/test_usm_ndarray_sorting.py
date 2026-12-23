@@ -457,8 +457,9 @@ def test_radix_sort_stable_signed_zeros(dtype, descending):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(dtype, q)
 
-    # -0.0 and 0.0 compare equal, as do NaNs of either sign, so a stable sort
-    # keeps their order, in rows sorted by one work-group and in longer ones
+    # -0.0 and 0.0 compare equal and NaNs of either sign sort together, so a
+    # stable sort keeps their order, in rows sorted by one work-group and in
+    # longer ones
     vals = np.array([0.0, -0.0, 1.0, -1.0, np.nan, -np.nan], dtype=dtype)
     for n in (1025, 20001):
         x_np = np.random.default_rng(1).choice(vals, size=(3, n))
