@@ -2945,13 +2945,18 @@ class Generator:
                 None if x is None else numpy.asarray(x)
                 for x in map(_on_host, params)
             ]
-            _check_limits(*host)
+            # NumPy checks the 64-bit types on the truncated bounds, the
+            # narrower ones on the bounds as given
+            if dtype.itemsize < 8:
+                _check_limits(*host)
             # exact integers, truncated as in NumPy, since max + 1 fits the
             # wide type only after the shift
             host = [
                 None if x is None else numpy.frompyfunc(int, 1, 1)(x)
                 for x in host
             ]
+            if dtype.itemsize == 8:
+                _check_limits(*host)
             _check_order(*host)
 
             def _to_bound(x, exact, shift):

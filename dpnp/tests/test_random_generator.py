@@ -1445,6 +1445,15 @@ class TestIntegers:
         res = default_rng(0).integers([0.5, -0.5], 2.5, size=(1000, 2))
         assert_equal(numpy.unique(dpnp.asnumpy(res)), [0, 1])
 
+    def test_float_array_bounds_uint64(self):
+        # NumPy truncates the bounds of the 64-bit types before their checks
+        low = numpy.array([-0.5])
+        res = default_rng(0).integers(low, 5, size=1000, dtype=numpy.uint64)
+        expected = numpy.random.default_rng(0).integers(
+            low, 5, size=1000, dtype=numpy.uint64
+        )
+        assert_equal(numpy.unique(dpnp.asnumpy(res)), numpy.unique(expected))
+
     def test_mixed_sign_bounds(self):
         # compared exactly, where int64 with uint64 promotes to float64
         low = numpy.array([2**53], dtype=numpy.int64)
@@ -2060,6 +2069,10 @@ class TestChecks:
             ("integers", (0, [-1, 1], None, numpy.int64, True)),
             ("integers", ([-1], 3, None, numpy.uint8)),
             ("integers", ([0], 256, None, numpy.uint8, True)),
+            # a list holding 2**63 is float64, where 2**63 - 1 rounds up
+            ("integers", (0, [2**63 - 1, 2**63], None, numpy.int64, True)),
+            ("integers", ([-1, 0], [2**63, 5], None, numpy.int64, True)),
+            ("integers", (0, [numpy.inf], None, numpy.int64)),
         ],
     )
     @pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
