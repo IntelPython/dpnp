@@ -975,19 +975,12 @@ std::int64_t binomial_btpe(BitGenT &bg, const std::int64_t n, const T p)
 
         // log(f(y) / f(m)) = log(m! (n - m)! / (y! (n - y)!)) + d*log(r / q)
         // with d = y - m, whose large terms make d*log((n - m)*r / (m*q)),
-        // where (n - m)*r - m*q = g - r
+        // where (n - m)*r - m*q = g - r. All four are above 16, as needed by
+        // logfactorial_diff_rest(), since n*r > 30 and k < n*r*q/2 - 1 here.
         const T d = static_cast<T>(y - m);
-        T log_ratio;
-        if (sycl::min(sycl::min(m, y), sycl::min(n - m, n - y)) >= 16) {
-            log_ratio = logfactorial_diff_rest<T>(m, y) +
-                        logfactorial_diff_rest<T>(n - m, n - y) +
-                        d * sycl::log1p((g - r) / (mf * q));
-        }
-        else {
-            log_ratio = logfactorial_diff<T>(m, y) +
-                        logfactorial_diff<T>(n - m, n - y) +
-                        d * sycl::log(r / q);
-        }
+        const T log_ratio = logfactorial_diff_rest<T>(m, y) +
+                            logfactorial_diff_rest<T>(n - m, n - y) +
+                            d * sycl::log1p((g - r) / (mf * q));
         if (A > log_ratio) {
             continue;
         }
