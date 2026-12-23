@@ -1502,6 +1502,31 @@ class TestIntegers:
         rng = default_rng(0)
         assert_raises_regex(ValueError, msg, rng.integers, *args, **kwargs)
 
+    @pytest.mark.parametrize("dtype", [numpy.int8, numpy.uint8, numpy.int64])
+    @pytest.mark.parametrize("as_list", [False, True])
+    def test_host_bound_with_device_bound(self, dtype, as_list):
+        # no device bound makes these host bounds valid
+        rng = default_rng(0)
+        info = numpy.iinfo(dtype)
+        lo, hi = int(info.min), int(info.max)
+        dev = dpnp.asarray([5], dtype=dtype)
+        wrap = (lambda x: [x]) if as_list else (lambda x: x)
+        for args, endpoint in [
+            ((dev, wrap(lo)), False),
+            ((dev, wrap(lo - 1)), True),
+            ((wrap(hi + 1), dev), False),
+            ((wrap(hi + 1), dev), True),
+        ]:
+            assert_raises(
+                ValueError, rng.integers, *args, dtype=dtype, endpoint=endpoint
+            )
+
+        # the outermost valid ones
+        res = rng.integers(dev, wrap(hi + 1), size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) >= 5).all()
+        res = rng.integers(wrap(lo), dev, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) < 5).all()
+
     def test_bad_dtype(self):
         rng = default_rng(0)
         assert_raises(TypeError, rng.integers, 0, 5, dtype=numpy.float32)

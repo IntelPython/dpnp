@@ -2913,9 +2913,13 @@ class Generator:
                 raise ValueError(f"high is out of bounds for {dt_name}")
 
         def _check_order(low, high):
-            # on the truncated bounds, compared exactly
-            if low is None or high is None:
-                return
+            # on the truncated bounds, compared exactly. A bound on the
+            # device, given as None, is taken as the limit of the dtype, so
+            # that the other one is known to fit it.
+            if low is None:
+                low = lo_lim
+            if high is None:
+                high = hi_lim if endpoint else hi_lim + 1
             if numpy.any(
                 numpy.greater(low, high)
                 if endpoint
@@ -2967,9 +2971,9 @@ class Generator:
                     return (x - shift if shift else x).astype(dtype, copy=False)
                 if not _is_array(x):
                     return int(exact) - shift
-                x = numpy.asarray(exact - shift).astype(wide)
-                x = dpnp.asarray(x, usm_type=usm_type, sycl_queue=queue)
-                return x.astype(dtype)
+                # cast on the host, so that the bound is copied once
+                x = numpy.asarray(exact - shift).astype(dtype)
+                return dpnp.asarray(x, usm_type=usm_type, sycl_queue=queue)
 
             low = _to_bound(low, host[0], 0)
             high = _to_bound(high, host[1], 0 if endpoint else 1)
