@@ -2176,6 +2176,14 @@ class Generator:
         the samples are near `nonc` also for `df` at most 1 and `nonc` of at
         least ``2**64``, where NumPy's Poisson draw of the mixture overflows.
 
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.noncentral_chisquare(3.0, 2.0, 10**5)
+        >>> bool((x >= 0).all()), bool(abs(x.mean() - 5) < 0.08)
+        (True, True)
+
         """
         return self._cont(
             ri._noncentral_chisquare,
@@ -2362,6 +2370,14 @@ class Generator:
         :meth:`noncentral_chisquare`, unlike NumPy, the numerator is near
         `nonc` also for `dfnum` at most 1 and `nonc` of at least ``2**64``.
 
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.noncentral_f(3.0, 20.0, 2.0, 10**5)
+        >>> bool((x >= 0).all()), bool(abs(x.mean() - 1.852) < 0.035)
+        (True, True)
+
         """
         kernel_params = None
         if self._float_dtype(dtype, "noncentral_f") == numpy.float32:
@@ -2483,6 +2499,14 @@ class Generator:
         -----------
         `usm_type` is not in NumPy's signature.
 
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.poisson(5.0, 10**5)
+        >>> x.dtype, bool((x >= 0).all()), bool(abs(x.mean() - 5) < 0.05)
+        (dtype('int64'), True, True)
+
         """
 
         self._check_queues(lam)
@@ -2528,6 +2552,14 @@ class Generator:
         Limitations
         -----------
         `usm_type` is not in NumPy's signature.
+
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.binomial(10, 0.3, 10**5)
+        >>> bool(((0 <= x) & (x <= 10)).all()), bool(abs(x.mean() - 3) < 0.03)
+        (True, True)
 
         """
 
@@ -2578,6 +2610,14 @@ class Generator:
         Limitations
         -----------
         `usm_type` is not in NumPy's signature.
+
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.negative_binomial(5, 0.5, 10**5)
+        >>> bool((x >= 0).all()), bool(abs(x.mean() - 5) < 0.06)
+        (True, True)
 
         """
 
@@ -2635,6 +2675,14 @@ class Generator:
         -----------
         `usm_type` is not in NumPy's signature.
 
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.geometric(0.25, 10**5)
+        >>> bool((x >= 1).all()), bool(abs(x.mean() - 4) < 0.07)
+        (True, True)
+
         """
 
         self._check_queues(p)
@@ -2679,6 +2727,14 @@ class Generator:
         `usm_type` is not in NumPy's signature. For `p` within about
         ``1e-15`` of 1, the samples follow the distribution, while NumPy's
         tail is too heavy, as its ``log(q)`` is coarse for ``q`` next to 1.
+
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.logseries(0.6, 10**5)
+        >>> bool((x >= 1).all()), bool(abs(x.mean() - 1.637) < 0.03)
+        (True, True)
 
         """
 
@@ -2734,6 +2790,15 @@ class Generator:
         that every proposal is accepted; here the samples keep every random
         bit and follow the Zipf distribution.
 
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.zipf(2.0, 10**5)
+        >>> ones = float((x == 1).mean())  # 1 / zeta(2) = 0.6079...
+        >>> bool((x >= 1).all()), bool(abs(ones - 0.6079) < 0.01)
+        (True, True)
+
         """
 
         self._check_queues(a)
@@ -2777,6 +2842,16 @@ class Generator:
         Limitations
         -----------
         `usm_type` is not in NumPy's signature.
+
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.hypergeometric(7, 5, 6, 10**5)
+        >>> a = bool(((1 <= x) & (x <= 6)).all())
+        >>> b = bool(abs(x.mean() - 3.5) < 0.02)
+        >>> a, b
+        (True, True)
 
         """
 
@@ -2862,6 +2937,16 @@ class Generator:
         `usm_type` is not in NumPy's signature. The values drawn differ from
         NumPy's for the same range, as there is no buffering of 32-bit
         draws for the narrow types.
+
+        Examples
+        --------
+        >>> import dpnp as np
+        >>> rng = np.random.default_rng(42)
+        >>> x = rng.integers(0, 10, size=10**5)
+        >>> x.dtype, bool(((0 <= x) & (x < 10)).all())
+        (dtype('int64'), True)
+        >>> bool(abs(x.mean() - 4.5) < 0.06)
+        True
 
         """
 
