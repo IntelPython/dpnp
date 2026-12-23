@@ -172,7 +172,8 @@ def searchsorted(
         )
         x1 = res
         x1_deps = [ev]
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
 
     dt1, dt2 = _resolve_weak_types_all_py_ints(x1_dt, x2_dt, sycl_dev)
     dt = _to_device_supported_dtype(dpt.result_type(dt1, dt2), sycl_dev)
@@ -181,7 +182,8 @@ def searchsorted(
         x1_buf = _empty_like_orderK(x1, dt)
         # get the submitted events again to ensure the copy waits take call
         ht_ev, ev = ti_copy(src=x1, dst=x1_buf, sycl_queue=q, depends=x1_deps)
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
         x1 = x1_buf
 
     if not isinstance(x2, usm_ndarray):
@@ -189,7 +191,8 @@ def searchsorted(
     elif x2_dt != dt:
         x2_buf = _empty_like_orderK(x2, dt)
         ht_ev, ev = ti_copy(src=x2, dst=x2_buf, sycl_queue=q, depends=dep_evs)
-        _manager.add_event_pair(ht_ev, ev)
+        _manager.add_cleanup_event(ht_ev)
+        _manager.add_event(ev)
         x2 = x2_buf
 
     index_dt = ti_default_device_index_type(q)
@@ -209,5 +212,6 @@ def searchsorted(
         ht_ev, s_ev = _searchsorted_right(
             hay=x1, needles=x2, positions=dst, sycl_queue=q, depends=dep_evs
         )
-    _manager.add_event_pair(ht_ev, s_ev)
+    _manager.add_cleanup_event(ht_ev)
+    _manager.add_event(s_ev)
     return dst

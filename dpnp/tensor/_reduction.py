@@ -107,12 +107,14 @@ def _comparison_over_axis(x, axis, keepdims, out, _reduction_fn):
         ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
             src=x_tmp, dst=out, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e_cpy, cpy_e)
+        _manager.add_cleanup_event(ht_e_cpy)
+        _manager.add_event(cpy_e)
         if not (orig_out is None or orig_out is out):
             ht_e_cpy2, cpy2_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=out, dst=orig_out, sycl_queue=exec_q, depends=[cpy_e]
             )
-            _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+            _manager.add_cleanup_event(ht_e_cpy2)
+            _manager.add_event(cpy2_e)
             out = orig_out
         return out
 
@@ -123,12 +125,14 @@ def _comparison_over_axis(x, axis, keepdims, out, _reduction_fn):
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(hev, red_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(red_ev)
     if not (orig_out is None or orig_out is out):
         ht_e_cpy2, cpy2_e = ti._copy_usm_ndarray_into_usm_ndarray(
             src=out, dst=orig_out, sycl_queue=exec_q, depends=[red_ev]
         )
-        _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+        _manager.add_cleanup_event(ht_e_cpy2)
+        _manager.add_event(cpy2_e)
         out = orig_out
 
     if keepdims:
@@ -223,12 +227,14 @@ def _reduction_over_axis(
         ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
             src=arr, dst=out, sycl_queue=q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e_cpy, cpy_e)
+        _manager.add_cleanup_event(ht_e_cpy)
+        _manager.add_event(cpy_e)
         if not (orig_out is None or orig_out is out):
             ht_e_cpy2, cpy2_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=out, dst=orig_out, sycl_queue=q, depends=[cpy_e]
             )
-            _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+            _manager.add_cleanup_event(ht_e_cpy2)
+            _manager.add_event(cpy2_e)
             out = orig_out
         return out
 
@@ -240,12 +246,14 @@ def _reduction_over_axis(
             sycl_queue=q,
             depends=dep_evs,
         )
-        _manager.add_event_pair(ht_e, red_e)
+        _manager.add_cleanup_event(ht_e)
+        _manager.add_event(red_e)
         if not (orig_out is None or orig_out is out):
             ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=out, dst=orig_out, sycl_queue=q, depends=[red_e]
             )
-            _manager.add_event_pair(ht_e_cpy, cpy_e)
+            _manager.add_cleanup_event(ht_e_cpy)
+            _manager.add_event(cpy_e)
             out = orig_out
     else:
         if _dtype_supported(res_dt, res_dt, res_usm_type, q):
@@ -255,7 +263,8 @@ def _reduction_over_axis(
             ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=arr, dst=tmp, sycl_queue=q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_e_cpy, cpy_e)
+            _manager.add_cleanup_event(ht_e_cpy)
+            _manager.add_event(cpy_e)
             ht_e_red, red_ev = _reduction_fn(
                 src=tmp,
                 trailing_dims_to_reduce=red_nd,
@@ -263,7 +272,8 @@ def _reduction_over_axis(
                 sycl_queue=q,
                 depends=[cpy_e],
             )
-            _manager.add_event_pair(ht_e_red, red_ev)
+            _manager.add_cleanup_event(ht_e_red)
+            _manager.add_event(red_ev)
         else:
             buf_dt = _default_reduction_type_fn(inp_dt, q)
             tmp = dpt.empty(
@@ -272,7 +282,8 @@ def _reduction_over_axis(
             ht_e_cpy, cpy_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=arr, dst=tmp, sycl_queue=q, depends=dep_evs
             )
-            _manager.add_event_pair(ht_e_cpy, cpy_e)
+            _manager.add_cleanup_event(ht_e_cpy)
+            _manager.add_event(cpy_e)
             tmp_res = dpt.empty(
                 res_shape, dtype=buf_dt, usm_type=res_usm_type, sycl_queue=q
             )
@@ -283,11 +294,13 @@ def _reduction_over_axis(
                 sycl_queue=q,
                 depends=[cpy_e],
             )
-            _manager.add_event_pair(ht_e_red, r_e)
+            _manager.add_cleanup_event(ht_e_red)
+            _manager.add_event(r_e)
             ht_e_cpy2, cpy2_e = ti._copy_usm_ndarray_into_usm_ndarray(
                 src=tmp_res, dst=out, sycl_queue=q, depends=[r_e]
             )
-            _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+            _manager.add_cleanup_event(ht_e_cpy2)
+            _manager.add_event(cpy2_e)
 
     if keepdims:
         res_shape = res_shape + (1,) * red_nd
@@ -370,7 +383,8 @@ def _search_over_axis(x, axis, keepdims, out, _reduction_fn):
         ht_e_fill, fill_ev = ti._full_usm_ndarray(
             fill_value=0, dst=out, sycl_queue=exec_q, depends=dep_evs
         )
-        _manager.add_event_pair(ht_e_fill, fill_ev)
+        _manager.add_cleanup_event(ht_e_fill)
+        _manager.add_event(fill_ev)
         return out
 
     hev, red_ev = _reduction_fn(
@@ -380,12 +394,14 @@ def _search_over_axis(x, axis, keepdims, out, _reduction_fn):
         sycl_queue=exec_q,
         depends=dep_evs,
     )
-    _manager.add_event_pair(hev, red_ev)
+    _manager.add_cleanup_event(hev)
+    _manager.add_event(red_ev)
     if not (orig_out is None or orig_out is out):
         ht_e_cpy2, cpy2_e = ti._copy_usm_ndarray_into_usm_ndarray(
             src=out, dst=orig_out, sycl_queue=exec_q, depends=[red_ev]
         )
-        _manager.add_event_pair(ht_e_cpy2, cpy2_e)
+        _manager.add_cleanup_event(ht_e_cpy2)
+        _manager.add_event(cpy2_e)
         out = orig_out
 
     if keepdims:
