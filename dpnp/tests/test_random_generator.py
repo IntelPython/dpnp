@@ -1815,6 +1815,23 @@ class TestDiscreteMethods:
         assert abs(res.mean() - mean) <= 5 * math.sqrt(var / n) + eps * mean
         assert abs(res.var() - var) <= var_tol * var
 
+    @pytest.mark.parametrize("device_p", [False, True])
+    @pytest.mark.parametrize("n, p", [(100, 0.7), (1000, 0.9), (10**9, 0.7)])
+    def test_binomial_reflection(self, n, p, device_p, discrete_precision):
+        # BTPE for 1 - p, which the host gives only for a p on the host
+        size = 10**6
+        if device_p:
+            single = discrete_precision == "single"
+            p_arg = dpnp.asarray(p, dtype="f4" if single else "f8")
+            p = float(p_arg)
+        else:
+            p_arg = p
+        res = default_rng(7).binomial(n, p_arg, size=size)
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        mean, var = n * p, n * p * (1 - p)
+        assert abs(res.mean() - mean) <= 5 * math.sqrt(var / size)
+        assert abs(res.var() - var) <= 5 * var * math.sqrt(2 / size)
+
     @pytest.mark.parametrize("a", [1.1, 1.5])
     def test_zipf_tail(self, a, discrete_precision):
         # NumPy's (1 + 1/X)**(a - 1) - 1 rounds to 0 above 2**53, which makes
