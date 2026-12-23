@@ -6,7 +6,7 @@ import dpnp
 import dpnp.tensor as dpt
 from dpnp.exceptions import AxisError
 
-from .helper import get_all_dtypes, get_float_complex_dtypes
+from .helper import get_all_dtypes, get_float_complex_dtypes, zip_params
 from .third_party.cupy import testing
 
 
@@ -312,13 +312,13 @@ class TestColumnStack:
             dpnp.column_stack(1)
 
     @pytest.mark.parametrize(
-        "data1, data2",
-        [
-            pytest.param((1, 2, 3), (2, 3, 4), id="1D arrays"),
-            pytest.param([[1], [2], [3]], [[2], [3], [4]], id="2D arrays"),
-        ],
+        "dtype, data1, data2",
+        zip_params(
+            get_all_dtypes(),
+            [(1, 2, 3), [[1], [2], [3]]],
+            [(2, 3, 4), [[2], [3], [4]]],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     def test_1d_2d_arrays(self, data1, data2, dtype):
         np_a = numpy.array(data1, dtype=dtype)
         np_b = numpy.array(data2, dtype=dtype)
@@ -538,10 +538,11 @@ class TestConcatenate:
         assert_array_equal(dp_res, np_res)
 
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
-    )
-    @pytest.mark.parametrize(
-        "casting", ["no", "equiv", "safe", "same_kind", "unsafe"]
+        "dtype, casting",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True),
+            ["no", "equiv", "safe", "same_kind", "unsafe"],
+        ),
     )
     def test_concatenate_casting(self, dtype, casting):
         np_a = numpy.arange(2 * 3 * 7, dtype=dtype).reshape((2, 3, 7))
@@ -570,9 +571,8 @@ class TestConcatenate:
 
 
 class TestDims:
-    @pytest.mark.parametrize("dt", get_all_dtypes())
     @pytest.mark.parametrize(
-        "sh", [(0,), (1,), (3,)], ids=["(0,)", "(1,)", "(3,)"]
+        "dt, sh", zip_params(get_all_dtypes(), [(0,), (1,), (3,)])
     )
     def test_broadcast_array(self, sh, dt):
         np_a = numpy.array(0, dtype=dt)
@@ -581,9 +581,8 @@ class TestDims:
 
         assert_array_equal(func(numpy, np_a), func(dpnp, dp_a))
 
-    @pytest.mark.parametrize("dt", get_all_dtypes())
     @pytest.mark.parametrize(
-        "sh", [(1,), (2,), (1, 2, 3)], ids=["(1,)", "(2,)", "(1, 2, 3)"]
+        "dt, sh", zip_params(get_all_dtypes(), [(1,), (2,), (1, 2, 3)])
     )
     def test_broadcast_ones(self, sh, dt):
         np_a = numpy.ones(1, dtype=dt)
@@ -592,9 +591,9 @@ class TestDims:
 
         assert_array_equal(func(numpy, np_a), func(dpnp, dp_a))
 
-    @pytest.mark.parametrize("dt", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "sh", [(3,), (1, 3), (2, 3)], ids=["(3,)", "(1, 3)", "(2, 3)"]
+        "dt, sh",
+        zip_params(get_all_dtypes(no_bool=True), [(3,), (1, 3), (2, 3)]),
     )
     def test_broadcast_arange(self, sh, dt):
         np_a = numpy.arange(3, dtype=dt)
@@ -603,14 +602,9 @@ class TestDims:
 
         assert_array_equal(func(numpy, np_a), func(dpnp, dp_a))
 
-    @pytest.mark.parametrize("dt", get_all_dtypes())
     @pytest.mark.parametrize(
-        "sh1, sh2",
-        [
-            pytest.param([0], [0], id="(0)"),
-            pytest.param([1], [1], id="(1)"),
-            pytest.param([1], [2], id="(2)"),
-        ],
+        "dt, sh1, sh2",
+        zip_params(get_all_dtypes(), [[0], [1], [1]], [[0], [1], [2]]),
     )
     def test_broadcast_not_tuple(self, sh1, sh2, dt):
         np_a = numpy.ones(sh1, dtype=dt)
@@ -619,14 +613,13 @@ class TestDims:
 
         assert_array_equal(func(numpy, np_a), func(dpnp, dp_a))
 
-    @pytest.mark.parametrize("dt", get_all_dtypes())
     @pytest.mark.parametrize(
-        "sh1, sh2",
-        [
-            pytest.param([1], (0,), id="(0,)"),
-            pytest.param((1, 2), (0, 2), id="(0, 2)"),
-            pytest.param((2, 1), (2, 0), id="(2, 0)"),
-        ],
+        "dt, sh1, sh2",
+        zip_params(
+            get_all_dtypes(),
+            [[1], (1, 2), (2, 1)],
+            [(0,), (0, 2), (2, 0)],
+        ),
     )
     def test_broadcast_zero_shape(self, sh1, sh2, dt):
         np_a = numpy.ones(sh1, dtype=dt)
@@ -667,15 +660,13 @@ class TestDstack:
             dpnp.dstack(1)
 
     @pytest.mark.parametrize(
-        "data1, data2",
-        [
-            pytest.param(1, 2, id="0D arrays"),
-            pytest.param([1], [2], id="1D arrays"),
-            pytest.param([[1], [2]], [[1], [2]], id="2D arrays"),
-            pytest.param([1, 2], [1, 2], id="1D arrays-2"),
-        ],
+        "dtype, data1, data2",
+        zip_params(
+            get_all_dtypes(),
+            [1, [1], [[1], [2]], [1, 2]],
+            [2, [2], [[1], [2]], [1, 2]],
+        ),
     )
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
     def test_arrays(self, data1, data2, dtype):
         np_a = numpy.array(data1, dtype=dtype)
         np_b = numpy.array(data2, dtype=dtype)
@@ -736,11 +727,12 @@ class TestHstack:
 # numpy.matrix_transpose() is available since numpy >= 2.0
 @testing.with_requires("numpy>=2.0")
 class TestMatrixtranspose:
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize(
-        "shape",
-        [(3, 5), (4, 2), (2, 5, 2), (2, 3, 3, 6)],
-        ids=["(3, 5)", "(4, 2)", "(2, 5, 2)", "(2, 3, 3, 6)"],
+        "dtype, shape",
+        zip_params(
+            get_all_dtypes(no_bool=True),
+            [(3, 5), (4, 2), (2, 5, 2), (2, 3, 3, 6)],
+        ),
     )
     def test_matrix_transpose(self, dtype, shape):
         a = numpy.arange(numpy.prod(shape), dtype=dtype).reshape(shape)
@@ -890,9 +882,9 @@ class TestStack:
         dp_res = dpnp.stack(dpnp.array([dp_a, dp_b]))
         assert_array_equal(dp_res, np_res)
 
-    @pytest.mark.parametrize("axis", [0, 1, -1, -2])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_bool=True, no_none=True), [0, 1, -1, -2]),
     )
     def test_1d_array_axis(self, axis, dtype):
         arrays = [numpy.random.randn(3) for _ in range(10)]
@@ -903,9 +895,9 @@ class TestStack:
         dp_res = dpnp.stack(dp_arrays, axis=axis)
         assert_array_equal(dp_res, np_res)
 
-    @pytest.mark.parametrize("axis", [2, -3])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(get_all_dtypes(no_bool=True, no_none=True), [2, -3]),
     )
     def test_1d_array_invalid_axis(self, axis, dtype):
         arrays = [numpy.random.randn(3) for _ in range(10)]
@@ -915,9 +907,11 @@ class TestStack:
         assert_raises(AxisError, numpy.stack, np_arrays, axis=axis)
         assert_raises(AxisError, dpnp.stack, dp_arrays, axis=axis)
 
-    @pytest.mark.parametrize("axis", [0, 1, 2, -1, -2, -3])
     @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, axis",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True), [0, 1, 2, -1, -2, -3]
+        ),
     )
     def test_2d_array_axis(self, axis, dtype):
         arrays = [numpy.random.randn(3, 4) for _ in range(10)]
@@ -963,16 +957,12 @@ class TestStack:
             dpnp.stack([])
 
     @pytest.mark.parametrize(
-        "sh1, sh2",
-        [
-            pytest.param((), (3,), id="()-(3,)"),
-            pytest.param((3,), (), id="(3,)-()"),
-            pytest.param((3, 3), (3,), id="(3, 3)-(3,)"),
-            pytest.param((2,), (3,), id="(2,)-(3,)"),
-        ],
-    )
-    @pytest.mark.parametrize(
-        "dtype", get_all_dtypes(no_bool=True, no_none=True)
+        "dtype, sh1, sh2",
+        zip_params(
+            get_all_dtypes(no_bool=True, no_none=True),
+            [(), (3,), (3, 3), (2,)],
+            [(3,), (), (3,), (3,)],
+        ),
     )
     def test_invalid_shapes_input(self, sh1, sh2, dtype):
         np_a = numpy.ones(sh1, dtype=dtype)
@@ -990,8 +980,11 @@ class TestStack:
             dpnp.stack(x for x in range(3))
 
     @pytest.mark.usefixtures("suppress_complex_warning")
-    @pytest.mark.parametrize("arr_dtype", get_all_dtypes())
-    @pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+    @pytest.mark.parametrize(
+        "dtype, arr_dtype",
+        # reversed so that bool is paired with None
+        zip_params(get_all_dtypes(no_none=True), get_all_dtypes()[::-1]),
+    )
     def test_casting_dtype(self, arr_dtype, dtype):
         np_a = numpy.array([1, 2, 3], dtype=arr_dtype)
         np_b = numpy.array([2.5, 3.5, 4.5], dtype=arr_dtype)
@@ -1004,8 +997,14 @@ class TestStack:
         dp_res = dpnp.stack((dp_a, dp_b), axis=1, casting="unsafe", dtype=dtype)
         assert_array_equal(dp_res, np_res)
 
-    @pytest.mark.parametrize("arr_dtype", get_float_complex_dtypes())
-    @pytest.mark.parametrize("dtype", [dpnp.bool, dpnp.int32, dpnp.int64])
+    @pytest.mark.parametrize(
+        "dtype, arr_dtype",
+        # reversed so that bool is paired with complex128
+        zip_params(
+            [dpnp.bool, dpnp.int32, dpnp.int64],
+            get_float_complex_dtypes()[::-1],
+        ),
+    )
     def test_invalid_casting_dtype(self, arr_dtype, dtype):
         np_a = numpy.array([1, 2, 3], dtype=arr_dtype)
         np_b = numpy.array([2.5, 3.5, 4.5], dtype=arr_dtype)
@@ -1090,8 +1089,9 @@ class TestUnstack:
         for dp_arr, np_arr in zip(dp_res, np_res):
             assert_array_equal(dp_arr, np_arr)
 
-    @pytest.mark.parametrize("axis", [0, 1, -1])
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, axis", zip_params(get_all_dtypes(), [0, 1, -1])
+    )
     def test_2d_array_axis(self, axis, dtype):
         np_a = numpy.array([[1, 2, 3], [4, 5, 6]], dtype=dtype)
         dp_a = dpnp.array(np_a, dtype=dtype)
@@ -1102,8 +1102,9 @@ class TestUnstack:
         for dp_arr, np_arr in zip(dp_res, np_res):
             assert_array_equal(dp_arr, np_arr)
 
-    @pytest.mark.parametrize("axis", [2, -3])
-    @pytest.mark.parametrize("dtype", get_all_dtypes())
+    @pytest.mark.parametrize(
+        "dtype, axis", zip_params(get_all_dtypes(), [2, -3])
+    )
     def test_invalid_axis(self, axis, dtype):
         np_a = numpy.array([[1, 2, 3], [4, 5, 6]], dtype=dtype)
         dp_a = dpnp.array(np_a, dtype=dtype)
