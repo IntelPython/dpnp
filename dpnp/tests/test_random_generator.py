@@ -929,6 +929,8 @@ class TestFloatMethods:
             ("f", (5.0, 1e-45)),
             ("noncentral_f", (5.0, 1e-300, 1.0)),
             ("noncentral_f", (5.0, 1e-45, 1.0)),
+            ("noncentral_f", (1e-300, 5.0, 1.0)),
+            ("noncentral_f", (1e-45, 5.0, 1.0)),
             ("standard_t", (1e-300,)),
             ("standard_t", (1e-45,)),
             ("wald", (1e-300, 1.0)),
