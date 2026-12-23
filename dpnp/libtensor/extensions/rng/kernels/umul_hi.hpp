@@ -42,9 +42,9 @@ inline std::uint64_t umul_wide(const std::uint32_t a, const std::uint32_t b)
 }
 
 // The high 64 bits of the 128-bit product a * b, from 32-bit halves.
-// sycl::mul_hi of 64-bit values is not used: the Intel GPU compiler gets it
-// wrong when one operand is a compile-time constant (IGC 2.41 and 2.42).
-// Remove once fixed:
+// sycl::mul_hi of 64-bit values is not used: IGC 2.41 and 2.42 get it wrong
+// when one operand is a compile-time constant (fixed in IGC 2.43.1). Remove
+// once the oldest supported driver has the fix:
 // https://github.com/intel/intel-graphics-compiler/issues/479
 // The halves are not multiplied in 64 bits either: LLVM folds that back into
 // a 64-bit mul_hi, which the SPIR-V translator emits as OpUMulExtended until
