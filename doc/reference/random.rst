@@ -63,7 +63,11 @@ Differences from NumPy
   and some samples are only multiples of a power of two: the ones above
   ``2**24`` of ``geometric``, ``logseries`` and ``zipf``, and the ones of
   ``poisson`` and ``binomial`` with a standard deviation above about
-  ``2**22``.
+  ``2**22``. Single precision also leaves out probabilities below about
+  ``2**-24``, which cuts the far tails of ``binomial`` and thins the large
+  values of ``zipf`` for a small ``a``, and ``negative_binomial`` with a
+  large ``n`` is slightly biased, as single-precision ``gamma`` of a large
+  shape is.
 * ``zipf`` follows the Zipf distribution truncated to the largest ``int64``.
   NumPy's rejection test rounds to accepting every sample above ``2**53``,
   which makes its tail too heavy for ``a`` close to 1.
