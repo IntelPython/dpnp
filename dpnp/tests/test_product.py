@@ -1575,7 +1575,11 @@ class TestGemv:
         m = 2**24 + 37
         dev = dpctl.select_default_device()
         nbytes = m * k * 4
-        if nbytes > dev.max_mem_alloc_size or 2 * nbytes > dev.global_mem_size:
+        # 1 GiB is enough for everything but A
+        if (
+            nbytes > dev.max_mem_alloc_size
+            or nbytes + 2**30 > dev.global_mem_size
+        ):
             pytest.skip("Not enough device memory")
 
         ia = dpnp.ones((m, k), dtype=dpnp.float32)
