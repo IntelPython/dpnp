@@ -1302,6 +1302,24 @@ cdef class usm_ndarray:
         "Implementation for operator.and"
         return dpnp.tensor.bitwise_and(self, other)
 
+    def __copy__(self):
+        """
+        Used if :func:`copy.copy` is called on an array. Returns a copy of
+        the array.
+
+        Equivalent to ``dpnp.tensor.copy(a, order="K")``.
+        """
+        return dpnp.tensor.copy(self, order="K")
+
+    def __deepcopy__(self, memo, /):
+        """
+        Used if :func:`copy.deepcopy` is called on an array. Returns a copy
+        of the array.
+
+        Equivalent to ``dpnp.tensor.copy(a, order="K")``.
+        """
+        return dpnp.tensor.copy(self, order="K")
+
     def __dlpack__(
         self, *, stream=None, max_version=None, dl_device=None, copy=None
     ):
@@ -1512,6 +1530,33 @@ cdef class usm_ndarray:
     def __pow__(self, other):
         return dpnp.tensor.pow(self, other)
 
+    def __reduce__(self):
+        """
+        Used by :mod:`pickle` to serialize the array.
+
+        The data is copied to the host and pickled together with the USM
+        type and the SYCL queue. Unpickling allocates the array with the
+        original USM type on the queue as :mod:`dpctl` restores it: a queue
+        with default properties comes back as the cached queue of its
+        device, and arrays pickled in one call that share an ``"in_order"``
+        or ``"enable_profiling"`` queue come back on one new queue. The
+        unpickled array has the default array namespace.
+
+        Pickling raises :exc:`pickle.PicklingError` if the device of the
+        queue is not a root device, or its context is not the default
+        context of that device. Unpickling raises
+        :exc:`pickle.UnpicklingError` if the device is not available.
+        """
+        # the queue comes first, so if it can't be pickled no data is written
+        return (
+            _reconstruct_from_host,
+            (
+                self.usm_type,
+                self.sycl_queue,
+                dpnp.tensor.asnumpy(self, order="A"),
+            ),
+        )
+
     def __rshift__(self, other):
         return dpnp.tensor.bitwise_right_shift(self, other)
 
@@ -1712,6 +1757,21 @@ cdef class usm_ndarray:
             "Use `dpnp.tensor.asnumpy` to copy data from this "
             "`dpnp.tensor.usm_ndarray` instance to NumPy array"
         )
+
+
+def _reconstruct_from_host(usm_type, sycl_queue, host_array):
+    """
+    Rebuild an unpickled array from its host copy on `sycl_queue`.
+
+    Pickles refer to this function, so keep its name and signature.
+    """
+    # explicit dtype raises instead of downcasting on devices without fp64
+    return dpnp.tensor.asarray(
+        host_array,
+        dtype=host_array.dtype,
+        usm_type=usm_type,
+        sycl_queue=sycl_queue,
+    )
 
 
 cdef usm_ndarray _real_view(usm_ndarray ary):
