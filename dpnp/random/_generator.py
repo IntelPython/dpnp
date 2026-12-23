@@ -2752,9 +2752,9 @@ class Generator:
         Parameters
         ----------
         ngood : {int, array_like of ints, dpnp.ndarray, usm_ndarray}
-            The number of good items, non-negative.
+            The number of good items, non-negative and less than ``10**9``.
         nbad : {int, array_like of ints, dpnp.ndarray, usm_ndarray}
-            The number of bad items, non-negative.
+            The number of bad items, non-negative and less than ``10**9``.
         nsample : {int, array_like of ints, dpnp.ndarray, usm_ndarray}
             The number of items drawn, non-negative and at most
             ``ngood + nbad``.
