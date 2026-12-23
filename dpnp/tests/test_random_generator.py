@@ -670,12 +670,37 @@ class TestFloatMethods:
 
     @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
     @pytest.mark.parametrize("df", [0.5, 1.0])
-    def test_noncentral_nonc_below_cutoff(self, df):
-        # the int64 Poisson draws of the mixture cut off half of the spread
-        nonc = numpy.nextafter(2.0**64, 0)
-        res = default_rng(0).noncentral_chisquare(df, nonc, size=10**4)
-        std = dpnp.asnumpy(res).std()
-        assert abs(std / (2 * numpy.sqrt(nonc)) - 1) < 0.05
+    @pytest.mark.parametrize("which", ["below", "above", "below_2p64"])
+    def test_noncentral_nonc_cutoff(self, df, which):
+        # the mixture draws below twice NumPy's largest Poisson lam, and the
+        # shortcut from there; with the mixture up to 2**64, the int64
+        # Poisson draws cut off half of the spread
+        nonc_max = 2.0**64 - 20 * math.sqrt(2.0**63)
+        nonc = {
+            "below": numpy.nextafter(nonc_max, 0),
+            "above": numpy.nextafter(nonc_max, numpy.inf),
+            "below_2p64": numpy.nextafter(2.0**64, 0),
+        }[which]
+        n = 10**5
+        res = default_rng(10).noncentral_chisquare(df, nonc, size=n)
+        res = dpnp.asnumpy(res)
+        sd = 2 * math.sqrt(nonc)
+        assert abs(res.std() / sd - 1) <= 0.05
+        assert abs(res.mean() - nonc) <= 5 * sd / math.sqrt(n)
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("df", [0.5, 1.0])
+    @pytest.mark.parametrize("nonc", [30.0, 1e6])
+    def test_noncentral_mixture_ptrs(self, nonc, df, dtype):
+        # a Poisson mixture for df <= 1, through PTRS for nonc / 2 >= 10
+        n = 10**5
+        res = default_rng(11).noncentral_chisquare(
+            df, nonc, size=n, dtype=dtype
+        )
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        mean, var = df + nonc, 2 * (df + 2 * nonc)
+        assert abs(res.mean() - mean) <= 5 * math.sqrt(var / n)
+        assert abs(res.var() - var) <= 6 * var * math.sqrt(2 / n)
 
     @pytest.mark.parametrize("dtype", float_dtypes)
     @pytest.mark.parametrize("kappa", [1e-9, 1e-6, 0.5, 2.0, 50.0, 1e7])
