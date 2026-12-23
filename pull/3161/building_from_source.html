@@ -15,7 +15,7 @@
     <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="API Reference" href="reference/index.html"><link rel="prev" title="Quick Start Guide" href="quick_start_guide.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Building dpnp from Source - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
+        <title>Building dpnp from Source - Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -173,7 +173,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</div></a>
+      <a href="index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -194,7 +194,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -331,6 +331,8 @@
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__rmatmul__.html">dpnp.ndarray.__rmatmul__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__imatmul__.html">dpnp.ndarray.__imatmul__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__copy__.html">dpnp.ndarray.__copy__</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__deepcopy__.html">dpnp.ndarray.__deepcopy__</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__reduce__.html">dpnp.ndarray.__reduce__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__new__.html">dpnp.ndarray.__new__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__array__.html">dpnp.ndarray.__array__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/dpnp.ndarray.__array_namespace__.html">dpnp.ndarray.__array_namespace__</a></li>
@@ -1171,12 +1173,13 @@ conda<span class="w"> </span>activate<span class="w"> </span>build-env
 </section>
 <section id="install-an-editable-build">
 <h2>Install an editable build<a class="headerlink" href="#install-an-editable-build" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">scikit-build</span></code> build supports editable installs. Create the environment
-for your operating system.</p>
+<p>The build backend is <code class="docutils literal notranslate"><span class="pre">scikit-build-core</span></code>, so <code class="docutils literal notranslate"><span class="pre">pip</span></code> builds and installs
+<code class="docutils literal notranslate"><span class="pre">dpnp</span></code>, and an editable install is one flag away. Create the environment for
+your operating system.</p>
 <section id="linux">
 <h3>Linux<a class="headerlink" href="#linux" title="Link to this heading">¶</a></h3>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>dpcpp_linux-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w">              </span><span class="se">\</span>
-<span class="w">      </span>cmake<span class="w"> </span><span class="s2">"scikit-build&lt;1.0"</span><span class="w"> </span>ninja<span class="w"> </span>versioneer<span class="w"> </span>pytest<span class="w"> </span>ocl-icd-system<span class="w">                        </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>build-env<span class="w"> </span>dpctl<span class="w"> </span>cython<span class="w"> </span>cython-cmake<span class="w"> </span>dpcpp_linux-64<span class="w"> </span>mkl-devel-dpcpp<span class="w"> </span>tbb-devel<span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>cmake<span class="w"> </span>scikit-build-core<span class="w"> </span>setuptools-scm<span class="w"> </span>ninja<span class="w"> </span>pytest<span class="w"> </span>ocl-icd-system<span class="w">                     </span><span class="se">\</span>
 <span class="w">      </span>-c<span class="w"> </span>dppy/label/dev<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
 conda<span class="w"> </span>activate<span class="w"> </span>build-env
 </pre></div>
@@ -1184,22 +1187,30 @@ conda<span class="w"> </span>activate<span class="w"> </span>build-env
 </section>
 <section id="windows">
 <h3>Windows<a class="headerlink" href="#windows" title="Link to this heading">¶</a></h3>
-<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span>conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                <span class="se">^</span>
-<span class="se"> </span>     cmake <span class="s2">"scikit-build&lt;1.0"</span> ninja versioneer pytest khronos-opencl-icd-loader             <span class="se">^</span>
+<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span>conda create -n build-env dpctl cython cython-cmake dpcpp_win-64 mkl-devel-dpcpp tbb-devel   <span class="se">^</span>
+<span class="se"> </span>     cmake scikit-build-core setuptools-scm ninja pytest khronos-opencl-icd-loader          <span class="se">^</span>
 <span class="se"> </span>     -c dppy/label/dev -c conda-forge --override-channels
 conda activate build-env
 </pre></div>
 </div>
 <p>Build and install on Linux:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace<span class="w"> </span>--<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-DCMAKE_C_COMPILER:PATH<span class="o">=</span>icx<span class="w"> </span>-DCMAKE_CXX_COMPILER:PATH<span class="o">=</span>icpx
-python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">CC</span><span class="o">=</span>icx<span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>icpx<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
 </pre></div>
 </div>
-<p>Build and install on Windows:</p>
-<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span>python setup.py build_ext --inplace -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icx
-python -m pip install -e . --no-build-isolation
+<p>Build and install on Windows. The activation of the Conda environment sets up
+the Visual Studio build environment, which the build needs, and selects a
+Visual Studio generator, which the commands replace with Ninja:</p>
+<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span><span class="k">set</span> <span class="nv">CMAKE_GENERATOR</span><span class="p">=</span>Ninja
+<span class="k">set</span> <span class="nv">CMAKE_GENERATOR_PLATFORM</span><span class="p">=</span>
+<span class="k">set</span> <span class="nv">CMAKE_GENERATOR_TOOLSET</span><span class="p">=</span>
+<span class="k">set</span> <span class="nv">CC</span><span class="p">=</span>icx
+<span class="k">set</span> <span class="nv">CXX</span><span class="p">=</span>icx
+python -m pip install --no-build-isolation -e .
 </pre></div>
 </div>
+<p>Without <code class="docutils literal notranslate"><span class="pre">-e</span></code>, the same command makes a regular install. The build is kept in
+<code class="docutils literal notranslate"><span class="pre">build/</span></code>, so running the same command again after a change of the C++ or
+Cython sources rebuilds only what the change affects.</p>
 <p>For either operating system, the project also provides a build script:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/build_locally.py
 </pre></div>
@@ -1346,7 +1357,7 @@ and cuSPARSE. HIP builds enable rocBLAS, rocSOLVER, and rocFFT.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=5652e881"></script>
+</div><script src="_static/documentation_options.js?v=350fba00"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
