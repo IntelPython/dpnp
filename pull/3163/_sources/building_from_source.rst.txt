@@ -46,16 +46,17 @@ Install the package produced in the local Conda channel:
 Install an editable build
 =========================
 
-The ``scikit-build`` build supports editable installs. Create the environment
-for your operating system.
+The build backend is ``scikit-build-core``, so ``pip`` builds and installs
+``dpnp``, and an editable install is one flag away. Create the environment for
+your operating system.
 
 Linux
 -----
 
 .. code-block:: bash
 
-    conda create -n build-env dpctl cython dpcpp_linux-64 mkl-devel-dpcpp tbb-devel              \
-          cmake "scikit-build<1.0" ninja versioneer pytest ocl-icd-system                        \
+    conda create -n build-env dpctl cython cython-cmake dpcpp_linux-64 mkl-devel-dpcpp tbb-devel \
+          cmake scikit-build-core setuptools-scm ninja pytest ocl-icd-system                     \
           -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
@@ -64,8 +65,8 @@ Windows
 
 .. code-block:: bat
 
-    conda create -n build-env dpctl cython dpcpp_win-64 mkl-devel-dpcpp tbb-devel                ^
-          cmake "scikit-build<1.0" ninja versioneer pytest khronos-opencl-icd-loader             ^
+    conda create -n build-env dpctl cython cython-cmake dpcpp_win-64 mkl-devel-dpcpp tbb-devel   ^
+          cmake scikit-build-core setuptools-scm ninja pytest khronos-opencl-icd-loader          ^
           -c dppy/label/dev -c conda-forge --override-channels
     conda activate build-env
 
@@ -73,15 +74,24 @@ Build and install on Linux:
 
 .. code-block:: bash
 
-    python setup.py build_ext --inplace -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icpx
-    python -m pip install -e . --no-build-isolation
+    CC=icx CXX=icpx python -m pip install --no-build-isolation -e .
 
-Build and install on Windows:
+Build and install on Windows. The activation of the Conda environment sets up
+the Visual Studio build environment, which the build needs, and selects a
+Visual Studio generator, which the commands replace with Ninja:
 
 .. code-block:: bat
 
-    python setup.py build_ext --inplace -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icx
-    python -m pip install -e . --no-build-isolation
+    set CMAKE_GENERATOR=Ninja
+    set CMAKE_GENERATOR_PLATFORM=
+    set CMAKE_GENERATOR_TOOLSET=
+    set CC=icx
+    set CXX=icx
+    python -m pip install --no-build-isolation -e .
+
+Without ``-e``, the same command makes a regular install. The build is kept in
+``build/``, so running the same command again after a change of the C++ or
+Cython sources rebuilds only what the change affects.
 
 For either operating system, the project also provides a build script:
 
