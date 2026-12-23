@@ -595,7 +595,7 @@ def test_device_repr_sub_device():
         pytest.skip("No SYCL devices available")
     try:
         sub_devs = dev.create_sub_devices(partition=2)
-    except (dpctl.SyclSubDeviceCreationError, ValueError):
+    except dpctl.SyclSubDeviceCreationError:
         pytest.skip("Default device can not be partitioned")
     q = dpctl.SyclQueue(sub_devs[0])
     X = dpt.empty(1, dtype="i4", sycl_queue=q)
