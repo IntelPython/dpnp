@@ -1416,6 +1416,49 @@ class TestIntegers:
         # about half of the values are at least 2**63
         assert 0.4 < (res >= (1 << 63)).mean() < 0.6
 
+    @pytest.mark.parametrize(
+        "dtype, high", [(numpy.uint32, 3 * 2**30), (numpy.uint64, 3 * 2**62)]
+    )
+    def test_lemire_rejection(self, dtype, high):
+        # a quarter of the first draws is rejected; without the rejection,
+        # the residues mod 3 are 1/2, 1/4, 1/4
+        n = 10**6
+        x = default_rng(11).integers(0, high, size=n, dtype=dtype)
+        x = dpnp.asnumpy(x)
+        assert x.max() < high
+        freq = numpy.bincount((x % 3).astype(numpy.int64), minlength=3) / n
+        assert (abs(freq - 1 / 3) <= 5 * math.sqrt(2 / 9 / n)).all()
+        top = (x >= dtype(high // 2)).mean()
+        assert abs(top - 0.5) <= 5 * math.sqrt(0.25 / n)
+
+    @pytest.mark.parametrize("high", [10**13, 2**40 + 12345])
+    def test_umul_hi(self, high):
+        # a 64-bit Lemire draw is (raw * high) >> 64 for the raw word of the
+        # same stream, but where a rare rejection shifts the stream
+        n, dtype = 10**5, numpy.uint64
+        raw = default_rng(21).integers(
+            0, 2**64 - 1, size=n, endpoint=True, dtype=dtype
+        )
+        res = default_rng(21).integers(0, high, size=n, dtype=dtype)
+        expected = numpy.array(
+            [(int(r) * high) >> 64 for r in dpnp.asnumpy(raw)], dtype=dtype
+        )
+        assert (dpnp.asnumpy(res) != expected).mean() < 0.01
+
+    @pytest.mark.parametrize(
+        "dtype",
+        [numpy.int8, numpy.uint16, numpy.int32, numpy.int64, numpy.uint64],
+    )
+    def test_low_eq_high_endpoint(self, dtype):
+        rng = default_rng(0)
+        res = rng.integers(5, 5, size=100, dtype=dtype, endpoint=True)
+        assert (dpnp.asnumpy(res) == 5).all()
+        bound = numpy.array([3, 7])
+        res = rng.integers(
+            bound, bound, size=(10, 2), dtype=dtype, endpoint=True
+        )
+        assert (dpnp.asnumpy(res) == bound).all()
+
     def test_default_dtype(self):
         res = default_rng(0).integers(10, size=3)
         assert res.dtype == dpnp.int64
