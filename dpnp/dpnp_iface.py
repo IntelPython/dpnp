@@ -438,7 +438,9 @@ def get_include():
 
     """
 
-    return os.path.join(os.path.dirname(__file__), "libtensor", "include")
+    # Not __file__: an editable install keeps the Python files in the source
+    # tree, and the headers next to the compiled modules, in site-packages
+    return os.path.join(os.path.dirname(ti.__file__), "include")
 
 
 def get_normalized_queue_device(obj=None, device=None, sycl_queue=None):

@@ -21,13 +21,13 @@ These come from recurring maintainer review comments. Directory-specific rules a
 - Keep comments short and accurate: one line of why. Don't narrate the change, restate the code, or mention "this PR".
 - One PR, one change. Search for an existing helper before adding one.
 - New files carry the BSD-3 license header from a neighbouring file with the current year; never change the year in existing files. Test files directly in `dpnp/tests/` and under `dpnp/tests/third_party/` have no header.
-- Don't edit generated files: `dpnp/_version.py`, `dpnp/include/dpnp/tensor/_usmarray*.h`, `dpnp/resources/cmake/`, `doc/reference/generated/`, `doc/reference/*.inc`.
+- Don't edit generated files: `build/`, `doc/reference/generated/`, `doc/reference/*.inc`.
 
 ## Verification Before You Push
 
 ```bash
 pre-commit run --all-files         # the required `Check` job; pylint must be on PATH
-python scripts/build_locally.py    # in-place build + editable install
+python scripts/build_locally.py    # editable install, built in build/
 python -m pytest -ra dpnp/tests/test_<area>.py
 ```
 

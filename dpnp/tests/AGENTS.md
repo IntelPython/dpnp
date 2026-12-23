@@ -24,7 +24,7 @@
 - A test that may exceed the device's maximum allocation size skips on `USMAllocationError` (from `dpnp.exceptions`), not `MemoryError`, which it does not derive from.
 - Markers are strict and only `slow` and `multi_gpu` are registered. Tests that need huge allocations are `@pytest.mark.slow`; they never run in CI by design.
 - Skip lists are for device- or backend-specific failures only; use the full parametrized node ID relative to `dpnp/` (`tests/test_x.py::TestY::test_z[param]`; `conftest.py` matches it exactly, so a `dpnp/tests/...` entry matches nothing), and update or drop the entries of a test you rename or remove.
-- The conda CI jobs run the installed package (`--pyargs dpnp.tests`), so a new test directory or data file needs a matching glob in `package_data` in `setup.py`, or they silently skip it. The oneMath, coverage and open-source LLVM SYCL jobs test an editable or in-place tree and won't catch the omission.
+- The conda CI jobs run the installed package (`--pyargs dpnp.tests`), so a new test directory or data file must not match `wheel.exclude` in `pyproject.toml`, or they silently skip it. The oneMath, coverage and open-source LLVM SYCL jobs test an editable install and won't catch the omission.
 
 ## CuPy Tests (third_party/)
 - They check parity with CuPy and mirror upstream: no dpnp-only tests (those go in `test_*.py`), and code that doesn't apply is commented out, not deleted.
@@ -33,7 +33,7 @@
 
 ## Running
 ```bash
-python -m pytest -ra dpnp/tests/test_mathematical.py                    # one file, in-place build
+python -m pytest -ra dpnp/tests/test_mathematical.py                    # one file, editable install
 SKIP_TENSOR_TESTS=1 python -m pytest -n auto -ra --pyargs dpnp.tests    # as the main conda CI jobs; -n needs pytest-xdist
 python -m pytest -n auto -ra --pyargs dpnp.tests.tensor                  # tensor tests, a separate CI step
 python -m pytest -ra -m slow dpnp/tests/test_fft_gil.py                  # slow tests only

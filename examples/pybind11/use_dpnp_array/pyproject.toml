@@ -1,0 +1,16 @@
+[build-system]
+build-backend = "scikit_build_core.build"
+requires = [
+  "dpnp",
+  "pybind11",
+  "scikit-build-core>=0.11"
+]
+
+[project]
+description = "Example of using dpnp::tensor::usm_ndarray with pybind11"
+name = "use_dpnp_array"
+version = "0.0.1"
+
+[tool.scikit-build]
+# the Visual Studio generator ignores CC and CXX
+cmake.args = ["-GNinja"]

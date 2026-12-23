@@ -32,7 +32,12 @@ include(${CMAKE_SOURCE_DIR}/dpnp/cmake/tensor_build_flags.cmake)
 file(GLOB _cython_sources *.pyx)
 foreach(_cy_file ${_cython_sources})
     get_filename_component(_trgt ${_cy_file} NAME_WLE)
-    build_dpnp_tensor_ext(${_trgt} ${_cy_file} "dpnp/tensor" RELATIVE_PATH "..")
+    # only _usmarray has cdef public and api declarations, for libtensor
+    set(_headers)
+    if(_trgt STREQUAL "_usmarray")
+        set(_headers HEADERS)
+    endif()
+    build_dpnp_tensor_ext(${_trgt} ${_cy_file} "dpnp/tensor" RELATIVE_PATH ".." ${_headers})
     target_include_directories(
         ${_trgt}
         PRIVATE ${CMAKE_SOURCE_DIR}/dpnp/include ${CMAKE_CURRENT_SOURCE_DIR}/include

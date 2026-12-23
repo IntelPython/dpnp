@@ -15,6 +15,7 @@ cauchy
 chisquare
 Cholesky
 CMake
+Cython
 combinatorially
 conda
 cubically
