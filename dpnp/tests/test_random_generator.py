@@ -644,6 +644,30 @@ class TestFloatMethods:
         res = rng.noncentral_chisquare(numpy.nan, nonc, size=100, dtype=dtype)
         assert dpnp.isnan(res).all()
 
+    def test_noncentral_large_nonc_float32(self):
+        # normal + sqrt(nonc) rounded the normal to the ulp of sqrt(nonc),
+        # which left out every other float32 value
+        nonc, n = 1e12, 10**5
+        res = default_rng(0).noncentral_chisquare(
+            3.0, nonc, size=n, dtype=dpnp.float32
+        )
+        res = dpnp.asnumpy(res)
+        assert numpy.unique(res).size > 180
+        res = res.astype(numpy.float64)
+        sd = 2 * math.sqrt(nonc)
+        assert abs(res.mean() - nonc) <= 5 * sd / math.sqrt(n)
+        assert abs(res.std() / sd - 1) <= 5 / math.sqrt(2 * n)
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize("df", [0.5, 1.0, 3.0])
+    def test_noncentral_inf_nonc(self, df, dtype):
+        # the limit, as NumPy gives for df above 1
+        rng = default_rng(0)
+        res = rng.noncentral_chisquare(df, numpy.inf, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) == numpy.inf).all()
+        res = rng.noncentral_f(df, 5.0, numpy.inf, size=100, dtype=dtype)
+        assert (dpnp.asnumpy(res) == numpy.inf).all()
+
     @pytest.mark.skipif(not has_support_aspect64(), reason="fp64 is required")
     @pytest.mark.parametrize("df", [0.5, 1.0])
     def test_noncentral_nonc_below_cutoff(self, df):

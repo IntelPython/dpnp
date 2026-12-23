@@ -533,6 +533,16 @@ std::int64_t poisson(BitGenT &bg, const T lam)
     return poisson_mult<T>(bg, lam);
 }
 
+// (z + sqrt(nonc))**2, expanded because z + sqrt(nonc) rounds z to the ulp of
+// sqrt(nonc), which leaves out every other sample in float for a large nonc
+template <typename T>
+T noncentral_square(const T z, const T nonc)
+{
+    const T res = nonc + z * (T(2) * sycl::sqrt(nonc) + z);
+    // the cancellation can round below 0; unlike fmax, this keeps a NaN
+    return (res < T(0)) ? T(0) : res;
+}
+
 template <typename T, typename BitGenT>
 T noncentral_chisquare(BitGenT &bg,
                        StandardNormal<T> &normal,
@@ -546,10 +556,13 @@ T noncentral_chisquare(BitGenT &bg,
     if (nonc == T(0)) {
         return chisquare<T>(bg, normal, df);
     }
+    if (nonc == std::numeric_limits<T>::infinity()) {
+        // noncentral_square() would give inf - inf
+        return nonc;
+    }
     if (T(1) < df) {
         const T Chi2 = chisquare<T>(bg, normal, df - T(1));
-        const T n = normal(bg) + sycl::sqrt(nonc);
-        return Chi2 + n * n;
+        return Chi2 + noncentral_square<T>(normal(bg), nonc);
     }
     // twice NumPy's largest Poisson lam, whose draws stay 10 standard
     // deviations below INT64_MAX, where poisson_ptrs() rejects
@@ -558,8 +571,7 @@ T noncentral_chisquare(BitGenT &bg,
         // past the int64 Poisson draws of the mixture, which NumPy
         // overflows; one degree of freedom moves the mean by under 1 out of
         // nonc, far below the standard deviation of about 2 * sqrt(nonc)
-        const T n = normal(bg) + sycl::sqrt(nonc);
-        return n * n;
+        return noncentral_square<T>(normal(bg), nonc);
     }
     const std::int64_t i = poisson<T>(bg, nonc / T(2));
     return chisquare<T>(bg, normal, df + T(2) * static_cast<T>(i));
