@@ -1978,6 +1978,46 @@ class TestDiscreteMethods:
         res = rng.geometric(p, size=(8, 5))
         assert_array_equal(res, int64_min, strict=False)
 
+    @pytest.mark.parametrize(
+        "good, bad, sample",
+        [
+            (-1, 7, 3),
+            (10**9, 1, 5),
+            (5, -1, 3),
+            (5, 10**9, 3),
+            (5, 7, -1),
+            (5, 7, 13),
+        ],
+        ids=[
+            "good<0",
+            "good>=1e9",
+            "bad<0",
+            "bad>=1e9",
+            "sample<0",
+            "sample>total",
+        ],
+    )
+    def test_hypergeometric_device_guard(
+        self, good, bad, sample, discrete_precision
+    ):
+        # each row fails one condition of the guard only
+        rng = default_rng(5)
+        args = [
+            dpnp.asarray([v], dtype=dpnp.int64) for v in (good, bad, sample)
+        ]
+        res = rng.hypergeometric(*args, size=8)
+        assert_array_equal(res, numpy.iinfo(numpy.int64).min, strict=False)
+
+    def test_hypergeometric_largest_population(self, discrete_precision):
+        n = 10**4
+        good, bad, sample = 10**9 - 1, 10**9 - 1, 10**9
+        total = good + bad
+        mean = sample * good / total
+        var = mean * (bad / total) * (total - sample) / (total - 1)
+        res = default_rng(6).hypergeometric(good, bad, sample, size=n)
+        res = dpnp.asnumpy(res).astype(numpy.float64)
+        assert abs(res.mean() - mean) <= 5 * math.sqrt(var / n)
+
     def test_geometric_zero_uniform(self, discrete_precision):
         # the first word at this counter makes a single-precision uniform of
         # exactly 0, on which inversion gave 0, outside the support
