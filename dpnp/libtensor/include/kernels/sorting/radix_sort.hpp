@@ -40,6 +40,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -327,12 +328,6 @@ enum class peer_prefix_algo
 
 template <typename OffsetT, peer_prefix_algo Algo>
 struct peer_prefix_helper;
-
-template <typename AccT>
-auto get_accessor_pointer(const AccT &acc)
-{
-    return acc.template get_multi_ptr<sycl::access::decorated::no>().get();
-}
 
 template <typename OffsetT>
 struct peer_prefix_helper<OffsetT, peer_prefix_algo::atomic_fetch_or>
@@ -817,21 +812,23 @@ struct parallel_radix_sort_iteration_step
         // Compute the radix position for the given iteration
         std::uint32_t radix_offset = radix_iter * radix_bits;
 
+        // the last phase submitted, each one depends on the one before; if a
+        // submission throws, the caller's temporaries are freed after it
+        sycl::event last_ev{};
+        const dpnp::tensor::alloc_utils::wait_on_throw last_ev_guard(last_ev);
+
         // 1. Count Phase
-        sycl::event count_ev =
-            radix_sort_count_submit<_RadixCountKernel, radix_bits>(
-                exec_q, n_iters, n_segments, count_wg_size, radix_offset,
-                n_values, in_ptr, n_counts, counts_ptr, proj_op, is_ascending,
-                dependency_events);
+        last_ev = radix_sort_count_submit<_RadixCountKernel, radix_bits>(
+            exec_q, n_iters, n_segments, count_wg_size, radix_offset, n_values,
+            in_ptr, n_counts, counts_ptr, proj_op, is_ascending,
+            dependency_events);
 
         // 2. Scan Phase
-        sycl::event scan_ev =
-            radix_sort_scan_submit<_RadixLocalScanKernel, radix_bits>(
-                exec_q, n_iters, n_segments, scan_wg_size, n_values, n_counts,
-                counts_ptr, {count_ev});
+        last_ev = radix_sort_scan_submit<_RadixLocalScanKernel, radix_bits>(
+            exec_q, n_iters, n_segments, scan_wg_size, n_values, n_counts,
+            counts_ptr, {last_ev});
 
         // 3. Reorder Phase
-        sycl::event reorder_ev{};
         // subgroup_ballot-based peer algo uses extract_bits to populate
         // uint32_t mask and hence relies on sub-group to be 32 or narrower
         static constexpr std::size_t sg32_v = 32u;
@@ -842,24 +839,24 @@ struct parallel_radix_sort_iteration_step
             static constexpr auto peer_algorithm =
                 peer_prefix_algo::subgroup_ballot;
 
-            reorder_ev = radix_sort_reorder_submit<_RadixReorderPeerKernel,
-                                                   radix_bits, peer_algorithm>(
+            last_ev = radix_sort_reorder_submit<_RadixReorderPeerKernel,
+                                                radix_bits, peer_algorithm>(
                 exec_q, n_iters, n_segments, radix_offset, n_values, in_ptr,
                 out_ptr, n_counts, counts_ptr, proj_op, is_ascending,
-                {scan_ev});
+                {last_ev});
         }
         else {
             static constexpr auto peer_algorithm =
                 peer_prefix_algo::scan_then_broadcast;
 
-            reorder_ev = radix_sort_reorder_submit<_RadixReorderKernel,
-                                                   radix_bits, peer_algorithm>(
+            last_ev = radix_sort_reorder_submit<_RadixReorderKernel, radix_bits,
+                                                peer_algorithm>(
                 exec_q, n_iters, n_segments, radix_offset, n_values, in_ptr,
                 out_ptr, n_counts, counts_ptr, proj_op, is_ascending,
-                {scan_ev});
+                {last_ev});
         }
 
-        return reorder_ev;
+        return last_ev;
     }
 }; // struct parallel_radix_sort_iteration
 
@@ -957,31 +954,42 @@ private:
         std::size_t buf_size;
 
     public:
-        TempBuf(std::size_t, std::size_t n) : buf_size(n) {}
+        TempBuf(sycl::queue &, std::size_t, std::size_t n) : buf_size(n) {}
         auto get_acc(sycl::handler &cgh)
         {
             return sycl::local_accessor<KeyT>(buf_size, cgh);
         }
 
         std::size_t get_iter_stride() const { return std::size_t{0}; }
+
+        void release(sycl::queue &, const std::vector<sycl::event> &) {}
     };
 
     template <typename KeyT>
     class TempBuf<KeyT, use_global_mem_tag>
     {
-        sycl::buffer<KeyT> buf;
+        std::unique_ptr<KeyT, dpnp::tensor::alloc_utils::USMDeleter> buf;
         std::size_t iter_stride;
 
+        static auto allocate(sycl::queue &q, std::size_t count)
+        {
+            return dpnp::tensor::alloc_utils::smart_malloc_device<KeyT>(count,
+                                                                        q);
+        }
+
     public:
-        TempBuf(std::size_t n_iters, std::size_t n)
-            : buf(n_iters * n), iter_stride(n)
+        TempBuf(sycl::queue &q, std::size_t n_iters, std::size_t n)
+            : buf(allocate(q, n_iters * n)), iter_stride(n)
         {
         }
-        auto get_acc(sycl::handler &cgh)
-        {
-            return sycl::accessor(buf, cgh, sycl::read_write, sycl::no_init);
-        }
+        KeyT *get_acc(sycl::handler &) { return buf.get(); }
         std::size_t get_iter_stride() const { return iter_stride; }
+
+        /*! @brief Frees the memory once the work in `depends` completes. */
+        void release(sycl::queue &q, const std::vector<sycl::event> &depends)
+        {
+            dpnp::tensor::alloc_utils::async_smart_free(q, depends, buf);
+        }
     };
 
     static_assert(wg_size <= 1024);
@@ -1062,13 +1070,18 @@ private:
             using KeyT = std::invoke_result_t<ProjT, ValueT>;
 
             TempBuf<ValueT, SLM_value_tag> buf_val(
-                n_batch_size, static_cast<std::size_t>(block_size * wg_size));
+                exec_q, n_batch_size,
+                static_cast<std::size_t>(block_size * wg_size));
             TempBuf<std::uint16_t, SLM_counter_tag> buf_count(
-                n_batch_size, static_cast<std::size_t>(counter_buf_sz));
+                exec_q, n_batch_size, static_cast<std::size_t>(counter_buf_sz));
 
             sycl::range<1> lRange{wg_size};
 
+            // the last batch submitted, each one depends on the one before; if
+            // a submission throws, the temporaries are freed after it
             sycl::event sort_ev;
+            const dpnp::tensor::alloc_utils::wait_on_throw sort_ev_guard(
+                sort_ev);
             std::vector<sycl::event> deps{depends};
 
             const std::size_t n_batches =
@@ -1158,9 +1171,8 @@ private:
                                 std::uint16_t *counters[block_size];
 
                                 // counting phase
-                                auto pcounter =
-                                    get_accessor_pointer(counter_acc) +
-                                    (wi + iter_counter_offset);
+                                std::uint16_t *pcounter =
+                                    &counter_acc[wi + iter_counter_offset];
 
                                 // initialize counters
 #pragma unroll
@@ -1340,6 +1352,8 @@ private:
                 deps = {sort_ev};
             }
 
+            buf_val.release(exec_q, {sort_ev});
+            buf_count.release(exec_q, {sort_ev});
             return sort_ev;
         }
     };
@@ -1525,6 +1539,10 @@ sycl::event parallel_radix_sort_impl(sycl::queue &exec_q,
 
         ValueT *tmp_arr = tmp_arr_owner.get();
 
+        // the last pass submitted, each one depends on the one before; if a
+        // submission throws, the temporaries are freed after it
+        const dpnp::tensor::alloc_utils::wait_on_throw sort_ev_guard(sort_ev);
+
         // iterations per each bucket
         assert("Number of iterations must be even" && radix_iters % 2 == 0);
         assert(radix_iters > 0);
@@ -1647,18 +1665,20 @@ sycl::event
 
     using dpnp::tensor::kernels::sort_utils_detail::iota_impl;
 
-    sycl::event iota_ev = iota_impl<IotaKernelName, IndexTy>(
-        exec_q, workspace, total_nelems, depends);
+    // the last kernel submitted, each one depends on the one before; if a
+    // submission throws, the workspace is freed after it
+    sycl::event dep{};
+    const dpnp::tensor::alloc_utils::wait_on_throw dep_guard(dep);
 
-    sycl::event radix_sort_ev =
-        radix_sort_details::parallel_radix_sort_impl<IndexTy, IndexedProjT>(
-            exec_q, iter_nelems, sort_nelems, workspace, res_tp, proj_op,
-            sort_ascending, {iota_ev});
+    dep = iota_impl<IotaKernelName, IndexTy>(exec_q, workspace, total_nelems,
+                                             depends);
+
+    dep = radix_sort_details::parallel_radix_sort_impl<IndexTy, IndexedProjT>(
+        exec_q, iter_nelems, sort_nelems, workspace, res_tp, proj_op,
+        sort_ascending, {dep});
 
     using MapBackKernelName = radix_argsort_index_write_out_krn<argTy, IndexTy>;
     using dpnp::tensor::kernels::sort_utils_detail::map_back_impl;
-
-    sycl::event dep = radix_sort_ev;
 
     // no need to perform map_back ( id % sort_nelems)
     //   if total_nelems == sort_nelems

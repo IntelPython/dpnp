@@ -39,7 +39,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -48,6 +47,7 @@
 #include "kernels/dpnp_tensor_types.hpp"
 #include "kernels/sorting/search_sorted_detail.hpp"
 #include "kernels/sorting/sort_utils.hpp"
+#include "utils/sycl_alloc_utils.hpp"
 
 namespace dpnp::tensor::kernels
 {
@@ -248,105 +248,21 @@ void leaf_sort_impl(Iter &&first,
                                               std::forward<Compare>(comp));
 }
 
-template <typename Iter>
-struct GetValueType
-{
-    using value_type = typename std::iterator_traits<Iter>::value_type;
-};
-
-template <typename ElementType,
-          sycl::access::address_space Space,
-          sycl::access::decorated IsDecorated>
-struct GetValueType<sycl::multi_ptr<ElementType, Space, IsDecorated>>
-{
-    using value_type = ElementType;
-};
-
-template <typename ElementType,
-          int Dim,
-          sycl::access_mode Mode,
-          sycl::target Target,
-          sycl::access::placeholder isPlaceholder>
-struct GetValueType<
-    sycl::accessor<ElementType, Dim, Mode, Target, isPlaceholder>>
-{
-    using value_type = ElementType;
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetValueType<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    using value_type = ElementType;
-};
-
-template <typename Iter>
-struct GetReadOnlyAccess
-{
-    Iter operator()(const Iter &it, sycl::handler &) { return it; }
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetReadOnlyAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(const sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::read_only);
-        return acc;
-    }
-};
-
-template <typename Iter>
-struct GetWriteDiscardAccess
-{
-    Iter operator()(Iter it, sycl::handler &) { return it; }
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetWriteDiscardAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::write_only, sycl::no_init);
-        return acc;
-    }
-};
-
-template <typename Iter>
-struct GetReadWriteAccess
-{
-    Iter operator()(Iter &it, sycl::handler &) { return it; }
-};
-
-template <typename ElementType, int Dim, typename AllocatorT>
-struct GetReadWriteAccess<sycl::buffer<ElementType, Dim, AllocatorT>>
-{
-    auto operator()(sycl::buffer<ElementType, Dim, AllocatorT> &buf,
-                    sycl::handler &cgh)
-    {
-        sycl::accessor acc(buf, cgh, sycl::read_write);
-        return acc;
-    }
-};
-
 template <typename T1, typename T2, typename Comp>
 class sort_base_step_contig_krn;
 
-template <typename InpAcc, typename OutAcc, typename Comp>
+template <typename inpT, typename outT, typename Comp>
 sycl::event
     sort_base_step_contig_impl(sycl::queue &q,
                                const std::size_t iter_nelems,
                                const std::size_t sort_nelems,
-                               const InpAcc input,
-                               OutAcc output,
+                               const inpT *input,
+                               outT *output,
                                const Comp &comp,
                                const std::size_t conseq_nelems_sorted,
                                const std::vector<sycl::event> &depends = {})
 {
 
-    using inpT = typename GetValueType<InpAcc>::value_type;
-    using outT = typename GetValueType<OutAcc>::value_type;
     using KernelName = sort_base_step_contig_krn<inpT, outT, Comp>;
 
     const std::size_t n_segments =
@@ -356,9 +272,6 @@ sycl::event
         cgh.depends_on(depends);
 
         const sycl::range<1> gRange{iter_nelems * n_segments};
-
-        auto input_acc = GetReadOnlyAccess<InpAcc>{}(input, cgh);
-        auto output_acc = GetWriteDiscardAccess<OutAcc>{}(output, cgh);
 
         cgh.parallel_for<KernelName>(gRange, [=](sycl::id<1> id) {
             const std::size_t iter_id = id[0] / n_segments;
@@ -371,10 +284,10 @@ sycl::event
                 iter_offset +
                 std::min((segment_id + 1) * conseq_nelems_sorted, sort_nelems);
             for (std::size_t i = beg_id; i < end_id; ++i) {
-                output_acc[i] = input_acc[i];
+                output[i] = input[i];
             }
 
-            leaf_sort_impl(output_acc, beg_id, end_id, comp);
+            leaf_sort_impl(output, beg_id, end_id, comp);
         });
     });
 
@@ -384,19 +297,17 @@ sycl::event
 template <typename T1, typename T2, typename Comp>
 class sort_over_work_group_contig_krn;
 
-template <typename InpAcc, typename OutAcc, typename Comp>
+template <typename inpT, typename T, typename Comp>
 sycl::event sort_over_work_group_contig_impl(
     sycl::queue &q,
     std::size_t iter_nelems,
     std::size_t sort_nelems,
-    const InpAcc input,
-    OutAcc output,
+    const inpT *input,
+    T *output,
     const Comp &comp,
     std::size_t &nelems_wg_sorts,
     const std::vector<sycl::event> &depends = {})
 {
-    using inpT = typename GetValueType<InpAcc>::value_type;
-    using T = typename GetValueType<OutAcc>::value_type;
     using KernelName = sort_over_work_group_contig_krn<inpT, T, Comp>;
 
     const auto &kernel_id = sycl::get_kernel_id<KernelName>();
@@ -429,7 +340,7 @@ sycl::event sort_over_work_group_contig_impl(
     if (nelems_wg_sorts > nelems_per_slm) {
         nelems_wg_sorts = (q.get_device().has(sycl::aspect::cpu) ? 16 : 4);
 
-        return sort_base_step_contig_impl<InpAcc, OutAcc, Comp>(
+        return sort_base_step_contig_impl<inpT, T, Comp>(
             q, iter_nelems, sort_nelems, input, output, comp, nelems_wg_sorts,
             depends);
     }
@@ -451,9 +362,6 @@ sycl::event sort_over_work_group_contig_impl(
         sycl::local_accessor<T, 1> work_space(slm_range, cgh);
         sycl::local_accessor<T, 1> scratch_space(slm_range, cgh);
 
-        auto input_acc = GetReadOnlyAccess<InpAcc>{}(input, cgh);
-        auto output_acc = GetWriteDiscardAccess<OutAcc>{}(output, cgh);
-
         sycl::nd_range<1> ndRange(global_range, local_range);
 
         cgh.parallel_for<KernelName>(ndRange, [=](sycl::nd_item<1> it) {
@@ -472,7 +380,7 @@ sycl::event sort_over_work_group_contig_impl(
             for (std::size_t array_id = segment_start_idx + lid;
                  array_id < segment_end_idx; array_id += lws) {
                 T v = (array_id < sort_nelems)
-                          ? input_acc[iter_id * sort_nelems + array_id]
+                          ? input[iter_id * sort_nelems + array_id]
                           : T{};
                 work_space[array_id - segment_start_idx] = v;
             }
@@ -522,7 +430,7 @@ sycl::event sort_over_work_group_contig_impl(
             for (std::size_t array_id = segment_start_idx + lid;
                  array_id < segment_end_idx; array_id += lws) {
                 if (array_id < sort_nelems) {
-                    output_acc[iter_id * sort_nelems + array_id] =
+                    output[iter_id * sort_nelems + array_id] =
                         out_src[array_id - segment_start_idx];
                 }
             }
@@ -557,12 +465,12 @@ class merge_adjacent_blocks_to_temp_krn;
 template <typename T, typename Comp>
 class merge_adjacent_blocks_from_temp_krn;
 
-template <typename Acc, typename Comp>
+template <typename T, typename Comp>
 sycl::event
     merge_sorted_block_contig_impl(sycl::queue &q,
                                    std::size_t iter_nelems,
                                    std::size_t sort_nelems,
-                                   Acc output,
+                                   T *output,
                                    const Comp comp,
                                    std::size_t sorted_block_size,
                                    const std::vector<sycl::event> &depends = {})
@@ -581,15 +489,17 @@ sycl::event
 
     assert(sorted_block_size % chunk_size == 0);
 
-    using T = typename GetValueType<Acc>::value_type;
-
-    sycl::buffer<T, 1> temp_buf(sycl::range<1>{iter_nelems * sort_nelems});
-    // T *allocated_mem = sycl::malloc_device<T>(iter_nelems * sort_nelems, q);
+    auto temp_owner = dpnp::tensor::alloc_utils::smart_malloc_device<T>(
+        iter_nelems * sort_nelems, q);
+    T *temp = temp_owner.get();
 
     bool needs_copy = true;
     bool used_depends = false;
 
+    // the last kernel submitted, each one depends on the one before; if a
+    // submission throws, the temporary is freed after it
     sycl::event dep_ev;
+    const dpnp::tensor::alloc_utils::wait_on_throw dep_ev_guard(dep_ev);
     std::size_t chunks_merged = sorted_block_size / chunk_size;
 
     assert(!(chunks_merged & (chunks_merged - 1)));
@@ -613,9 +523,6 @@ sycl::event
             const std::size_t n_chunks = quotient_ceil(sort_nelems, chunk_size);
 
             if (needs_copy) {
-                sycl::accessor temp_acc{temp_buf, cgh, sycl::write_only,
-                                        sycl::no_init};
-                auto output_acc = GetReadOnlyAccess<Acc>{}(output, cgh);
                 cgh.parallel_for<ToTempKernelName>(
                     {iter_nelems * n_chunks}, [=](sycl::id<1> wid) {
                         auto flat_idx = wid[0];
@@ -635,15 +542,12 @@ sycl::event
 
                         const std::size_t iter_offset = iter_idx * sort_nelems;
 
-                        merge_impl(offset, output_acc, temp_acc,
-                                   iter_offset + start_1, iter_offset + end_1,
-                                   iter_offset + end_2, iter_offset + start_1,
-                                   comp, chunk_size);
+                        merge_impl(offset, output, temp, iter_offset + start_1,
+                                   iter_offset + end_1, iter_offset + end_2,
+                                   iter_offset + start_1, comp, chunk_size);
                     });
             }
             else {
-                sycl::accessor temp_acc{temp_buf, cgh, sycl::read_only};
-                auto output_acc = GetWriteDiscardAccess<Acc>{}(output, cgh);
                 cgh.parallel_for<FromTempKernelName>(
                     {iter_nelems * n_chunks}, [=](sycl::id<1> wid) {
                         auto flat_idx = wid[0];
@@ -663,10 +567,9 @@ sycl::event
 
                         const std::size_t iter_offset = iter_idx * sort_nelems;
 
-                        merge_impl(offset, temp_acc, output_acc,
-                                   iter_offset + start_1, iter_offset + end_1,
-                                   iter_offset + end_2, iter_offset + start_1,
-                                   comp, chunk_size);
+                        merge_impl(offset, temp, output, iter_offset + start_1,
+                                   iter_offset + end_1, iter_offset + end_2,
+                                   iter_offset + start_1, comp, chunk_size);
                     });
             }
         });
@@ -680,17 +583,12 @@ sycl::event
     }
 
     if (needs_copy) {
-        sycl::event copy_ev = q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(dep_ev);
-
-            sycl::accessor temp_acc{temp_buf, cgh, sycl::read_only};
-            auto output_acc = GetWriteDiscardAccess<Acc>{}(output, cgh);
-
-            cgh.copy(temp_acc, output_acc);
-        });
-        dep_ev = copy_ev;
+        dep_ev = q.copy<T>(temp, output, iter_nelems * sort_nelems, dep_ev);
     }
 
+    // the merges' event, so that work depending on the sort doesn't also wait
+    // for the release's marker kernel
+    dpnp::tensor::alloc_utils::async_smart_free(q, {dep_ev}, temp_owner);
     return dep_ev;
 }
 
@@ -725,8 +623,7 @@ sycl::event stable_sort_axis1_contig_impl(
     if (sort_nelems < sequential_sorting_threshold) {
         // equal work-item sorts entire row
         sycl::event sequential_sorting_ev =
-            merge_sort_detail::sort_base_step_contig_impl<const argTy *,
-                                                          argTy *, Comp>(
+            merge_sort_detail::sort_base_step_contig_impl<argTy, argTy, Comp>(
                 exec_q, iter_nelems, sort_nelems, arg_tp, res_tp, comp,
                 sort_nelems, depends);
 
@@ -737,8 +634,8 @@ sycl::event stable_sort_axis1_contig_impl(
 
         // Sort segments of the array
         sycl::event base_sort_ev =
-            merge_sort_detail::sort_over_work_group_contig_impl<const argTy *,
-                                                                argTy *, Comp>(
+            merge_sort_detail::sort_over_work_group_contig_impl<argTy, argTy,
+                                                                Comp>(
                 exec_q, iter_nelems, sort_nelems, arg_tp, res_tp, comp,
                 sorted_block_size, // modified in place with size of sorted
                                    // block size
@@ -746,7 +643,7 @@ sycl::event stable_sort_axis1_contig_impl(
 
         // Merge segments in parallel until all elements are sorted
         sycl::event merges_ev =
-            merge_sort_detail::merge_sorted_block_contig_impl<argTy *, Comp>(
+            merge_sort_detail::merge_sorted_block_contig_impl<argTy, Comp>(
                 exec_q, iter_nelems, sort_nelems, res_tp, comp,
                 sorted_block_size, {base_sort_ev});
 

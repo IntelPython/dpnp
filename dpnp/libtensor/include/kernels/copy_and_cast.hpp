@@ -37,12 +37,15 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <sycl/sycl.hpp>
+#include <memory>
 #include <vector>
+
+#include <sycl/sycl.hpp>
 
 #include "dpnp_tensor_types.hpp"
 #include "kernels/alignment.hpp"
 #include "utils/offset_utils.hpp"
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/sycl_utils.hpp"
 #include "utils/type_utils.hpp"
 
@@ -626,15 +629,21 @@ void copy_and_cast_from_host_impl(
     dpnp::tensor::type_utils::validate_type_for_device<dstTy>(q);
     dpnp::tensor::type_utils::validate_type_for_device<srcTy>(q);
 
-    sycl::buffer<srcTy, 1> npy_buf(
+    // staged on the device, as the copy reads the host data once
+    auto npy_owner =
+        dpnp::tensor::alloc_utils::smart_malloc_device<srcTy>(nelems_range, q);
+    const srcTy *npy_acc = npy_owner.get();
+    sycl::event stage_ev = q.copy<srcTy>(
         reinterpret_cast<const srcTy *>(host_src_p) + src_min_nelem_offset,
-        sycl::range<1>(nelems_range), {sycl::property::buffer::use_host_ptr{}});
+        npy_owner.get(), nelems_range);
+    // the staging copy still reads the host data if the cast's submission
+    // throws
+    const dpnp::tensor::alloc_utils::wait_on_throw stage_ev_guard(stage_ev);
 
     sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
         cgh.depends_on(additional_depends);
-
-        sycl::accessor npy_acc(npy_buf, cgh, sycl::read_only);
+        cgh.depends_on(stage_ev);
 
         const TwoOffsets_StridedIndexer indexer{
             nd, src_offset - src_min_nelem_offset, dst_offset,
@@ -651,8 +660,7 @@ void copy_and_cast_from_host_impl(
                 npy_acc, dst_tp, indexer));
     });
 
-    // perform explicit synchronization. Implicit synchronization would be
-    // performed by sycl::buffer destructor.
+    // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();
 
     return;
@@ -721,14 +729,20 @@ void copy_and_cast_from_host_contig_impl(
     dpnp::tensor::type_utils::validate_type_for_device<dstTy>(q);
     dpnp::tensor::type_utils::validate_type_for_device<srcTy>(q);
 
-    sycl::buffer<srcTy, 1> npy_buf(
-        reinterpret_cast<const srcTy *>(host_src_p) + src_offset,
-        sycl::range<1>(nelems), {sycl::property::buffer::use_host_ptr{}});
+    // staged on the device, as the copy reads the host data once
+    auto npy_owner =
+        dpnp::tensor::alloc_utils::smart_malloc_device<srcTy>(nelems, q);
+    const srcTy *npy_acc = npy_owner.get();
+    sycl::event stage_ev =
+        q.copy<srcTy>(reinterpret_cast<const srcTy *>(host_src_p) + src_offset,
+                      npy_owner.get(), nelems);
+    // the staging copy still reads the host data if the cast's submission
+    // throws
+    const dpnp::tensor::alloc_utils::wait_on_throw stage_ev_guard(stage_ev);
 
     sycl::event copy_and_cast_from_host_ev = q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
-
-        sycl::accessor npy_acc(npy_buf, cgh, sycl::read_only);
+        cgh.depends_on(stage_ev);
 
         using IndexerT = TwoOffsets_CombinedIndexer<NoOpIndexer, NoOpIndexer>;
         static constexpr NoOpIndexer src_indexer{};
@@ -746,8 +760,7 @@ void copy_and_cast_from_host_contig_impl(
                 npy_acc, dst_tp, indexer));
     });
 
-    // perform explicit synchronization. Implicit synchronization would be
-    // performed by sycl::buffer destructor.
+    // the host data and the staging memory must outlive the copy
     copy_and_cast_from_host_ev.wait();
 
     return;

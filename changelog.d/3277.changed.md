@@ -1,0 +1,1 @@
+Changed `dpnp.sort`, `dpnp.argsort`, `dpnp.tensor.sort`, `dpnp.tensor.argsort` and `dpnp.tensor.top_k`, and copies of NumPy arrays into arrays on a device, e.g. in `dpnp.asarray`, to keep their temporaries in USM allocations instead of `sycl::buffer`

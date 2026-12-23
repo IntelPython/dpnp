@@ -39,10 +39,8 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <limits>
 #include <stdexcept>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -1329,50 +1327,6 @@ inline std::pair<std::size_t, std::size_t> segment_range(std::size_t segment_id,
 // row, a larger buffer costs more to allocate than it saves
 inline constexpr std::size_t filter_cap_divisor = 16;
 
-/*! @brief When destroyed by a thrown exception, hands the temporaries
- * `owners` to a host task freeing them after the event `ev` refers to, or, if
- * that submission throws too, waits for the event before they are freed; the
- * caller keeps the input and output alive */
-template <typename... OwnerTs>
-class free_after_on_throw
-{
-public:
-    free_after_on_throw(sycl::queue &exec_q,
-                        sycl::event &ev,
-                        OwnerTs &...owners)
-        : exec_q_(exec_q), ev_(ev), owners_(owners...),
-          n_uncaught_(std::uncaught_exceptions())
-    {
-    }
-    free_after_on_throw(const free_after_on_throw &) = delete;
-    free_after_on_throw &operator=(const free_after_on_throw &) = delete;
-
-    ~free_after_on_throw()
-    {
-        if (std::uncaught_exceptions() > n_uncaught_) {
-            try {
-                std::apply(
-                    [this](auto &...owners) {
-                        dpnp::tensor::alloc_utils::async_smart_free(
-                            exec_q_, {ev_}, owners...);
-                    },
-                    owners_);
-            } catch (...) {
-                try {
-                    ev_.wait();
-                } catch (...) {
-                }
-            }
-        }
-    }
-
-private:
-    sycl::queue &exec_q_;
-    sycl::event &ev_;
-    std::tuple<OwnerTs &...> owners_;
-    int n_uncaught_;
-};
-
 /*! @brief Radix select with `n_segments` work-groups per row and a kernel per
  * pass, the last work-group of a row to finish a pass resolves its digit */
 template <bool is_ascending,
@@ -1482,8 +1436,7 @@ sycl::event
     // the last kernel submitted, each one depends on the one before; if a
     // submission throws, the temporaries are freed after it
     sycl::event last_ev{};
-    const free_after_on_throw last_ev_guard(
-        exec_q, last_ev, state_owner, hist_owner, counts_owner, cand_owner);
+    const dpnp::tensor::alloc_utils::wait_on_throw last_ev_guard(last_ev);
 
     last_ev = exec_q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
