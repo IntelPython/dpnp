@@ -1115,15 +1115,10 @@ std::int64_t logseries(BitGenT &bg, const T p, const T r_host)
             if (V == T(0)) {
                 continue;
             }
-            T log_q;
-            if constexpr (std::is_same_v<T, float>) {
-                // q rounds to 1 in float where 1 - q is below 2**-24
-                log_q = (q > T(0.5)) ? sycl::log1p(-sycl::exp(r * U))
-                                     : sycl::log(q);
-            }
-            else {
-                log_q = sycl::log(q);
-            }
+            // q rounds to 1 where 1 - q is below the ulp of 1, which makes
+            // log(q) coarse for p close to 1
+            const T log_q =
+                (q > T(0.5)) ? sycl::log1p(-sycl::exp(r * U)) : sycl::log(q);
             const T result = sycl::floor(T(1) + sycl::log(V) / log_q);
             if (!(result >= T(1) && result < T(9.223372036854775808e18))) {
                 continue;

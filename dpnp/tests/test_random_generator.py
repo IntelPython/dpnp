@@ -1799,6 +1799,16 @@ class TestDiscreteMethods:
         q = [numpy.quantile(x, 0.99) for x in (res, ref)]
         assert abs(numpy.log10(q[0] / q[1])) < 0.2
 
+    def test_logseries_tail_p_close_to_1(self, discrete_precision):
+        # log(q) was coarse for q next to 1, which made the tail 1.12 times
+        # too heavy in double precision, as NumPy's
+        n = 2 * 10**6
+        res = default_rng(1).logseries(1 - 2.0**-53, size=n)
+        count = int((dpnp.asnumpy(res) > 10**16).sum())
+        # E1(-1e16 * log(p)) / -log(1 - p)
+        prob = 0.0049794
+        assert abs(count - n * prob) <= 5 * math.sqrt(n * prob)
+
     def test_geometric_search_stalls_float32(self, monkeypatch):
         # the first word gives the largest float32 uniform, which the sum of
         # the search never reached in float32, so the loop never ended

@@ -2676,7 +2676,9 @@ class Generator:
 
         Limitations
         -----------
-        `usm_type` is not in NumPy's signature.
+        `usm_type` is not in NumPy's signature. For `p` within about
+        ``1e-15`` of 1, the samples follow the distribution, while NumPy's
+        tail is too heavy, as its ``log(q)`` is coarse for ``q`` next to 1.
 
         """
 
