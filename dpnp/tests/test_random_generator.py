@@ -1815,6 +1815,15 @@ class TestDiscreteMethods:
         assert abs(res.mean() - mean) <= 5 * math.sqrt(var / n) + eps * mean
         assert abs(res.var() - var) <= var_tol * var
 
+    def test_poisson_ptrs_switch(self):
+        # the hat of PTRS is fitted from lam = 10; at lam = 5 it would draw
+        # 16 too rarely by 22 %, which test_pmf is too short to see
+        n = 2 * 10**7
+        res = default_rng(3).poisson(5.0, size=n)
+        expected = n * math.exp(_log_pmfs["poisson"](16, 5.0))
+        count = int((dpnp.asnumpy(res) == 16).sum())
+        assert abs(count - expected) <= 5 * math.sqrt(expected)
+
     @pytest.mark.parametrize("device_p", [False, True])
     @pytest.mark.parametrize("n, p", [(100, 0.7), (1000, 0.9), (10**9, 0.7)])
     def test_binomial_reflection(self, n, p, device_p, discrete_precision):
