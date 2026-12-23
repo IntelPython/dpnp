@@ -446,16 +446,16 @@ std::int64_t poisson_mult(BitGenT &bg, const T lam)
     }
 }
 
-// Hormann's transformed rejection with squeeze (PTRS), for lam >= 10.
-//
-// Unlike NumPy's random_poisson_ptrs(), this keeps k as the integer part of
-// lam plus an offset, and evaluates the log-pmf in Loader's form, as with
-// floats both lam + offset and -lam + k*log(lam) - log(k!) lose too much.
 // the largest T below 2**63, which a Poisson rate may round up to in float
 template <typename T>
 constexpr T lam_cap =
     T(0x1p63) - T(0x1p63) * std::numeric_limits<T>::epsilon() / T(2);
 
+// Hormann's transformed rejection with squeeze (PTRS), for lam >= 10.
+//
+// Unlike NumPy's random_poisson_ptrs(), this keeps k as the integer part of
+// lam plus an offset, and evaluates the log-pmf in Loader's form, as with
+// floats both lam + offset and -lam + k*log(lam) - log(k!) lose too much.
 template <typename T, typename BitGenT>
 std::int64_t poisson_ptrs(BitGenT &bg, const T lam)
 {
