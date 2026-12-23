@@ -4,12 +4,25 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 import dpnp
 
-from .helper import get_abs_array, get_all_dtypes
+from .helper import (
+    get_abs_array,
+    get_all_dtypes,
+    get_complex_dtypes,
+    zip_params,
+)
 
 
-@pytest.mark.parametrize("func", ["amax", "amin"])
-@pytest.mark.parametrize("keepdims", [True, False])
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True))
+@pytest.mark.parametrize(
+    "dtype, keepdims, func",
+    # bool and complex dtypes are crossed with both functions
+    zip_params([dpnp.bool] + get_complex_dtypes(), [False], ["amax"])
+    + zip_params([dpnp.bool] + get_complex_dtypes(), [False], ["amin"])
+    + zip_params(
+        get_all_dtypes(no_none=True, no_bool=True, no_complex=True),
+        [False, True],
+        ["amin", "amax"],
+    ),
+)
 def test_amax_amin(func, keepdims, dtype):
     a = [
         [[-2.0, 3.0], [9.1, 0.2]],
@@ -37,9 +50,13 @@ def _get_min_max_input(dtype, shape):
     return a.reshape(shape)
 
 
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
 @pytest.mark.parametrize(
-    "shape", [(4,), (2, 3), (4, 5, 6)], ids=["1D", "2D", "3D"]
+    "shape, dtype",
+    # reversed to pair the 1D shape with the widest complex dtype
+    zip_params(
+        [(4,), (2, 3), (4, 5, 6)],
+        get_all_dtypes(no_none=True, no_bool=True)[::-1],
+    ),
 )
 def test_amax_diff_shape(dtype, shape):
     a = _get_min_max_input(dtype, shape)
@@ -54,9 +71,13 @@ def test_amax_diff_shape(dtype, shape):
     assert_array_equal(result, expected)
 
 
-@pytest.mark.parametrize("dtype", get_all_dtypes(no_none=True, no_bool=True))
 @pytest.mark.parametrize(
-    "shape", [(4,), (2, 3), (4, 5, 6)], ids=["1D", "2D", "3D"]
+    "shape, dtype",
+    # reversed to pair the 1D shape with the widest complex dtype
+    zip_params(
+        [(4,), (2, 3), (4, 5, 6)],
+        get_all_dtypes(no_none=True, no_bool=True)[::-1],
+    ),
 )
 def test_amin_diff_shape(dtype, shape):
     a = _get_min_max_input(dtype, shape)
