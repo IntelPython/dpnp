@@ -1614,7 +1614,10 @@ class TestGemmLongReduction:
             g += 1j
         ix, ig = dpnp.array(x), dpnp.array(g)
 
-        assert_dtype_allclose(ix.T @ ig, x.T @ g)
+        # whether a complex product with an infinity is inf or NaN depends on
+        # the BLAS, so compare with F-contiguous copies, which take one gemm
+        expected = dpnp.asfortranarray(ix).T @ dpnp.asfortranarray(ig)
+        assert_dtype_allclose(ix.T @ ig, expected)
 
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_out_f_contiguous(self, dtype):
