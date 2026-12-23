@@ -14,7 +14,7 @@
     <link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>dpnp.dpnp_array - Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</title>
+        <title>dpnp.dpnp_array - Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -172,7 +172,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</div></a>
+      <a href="../../index.html"><div class="brand">Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0dev4 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Extension for NumPy (dpnp) 0.22.0.dev4 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -330,6 +330,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__rmatmul__.html">dpnp.ndarray.__rmatmul__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__imatmul__.html">dpnp.ndarray.__imatmul__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__copy__.html">dpnp.ndarray.__copy__</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__deepcopy__.html">dpnp.ndarray.__deepcopy__</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__reduce__.html">dpnp.ndarray.__reduce__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__new__.html">dpnp.ndarray.__new__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__array__.html">dpnp.ndarray.__array__</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/dpnp.ndarray.__array_namespace__.html">dpnp.ndarray.__array_namespace__</a></li>
@@ -1205,6 +1207,20 @@
     <span class="k">return</span> <span class="n">_unwrap_index_element</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_reconstruct_from_usm_ndarray</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_ary</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Rebuild an unpickled array of type `array_class` from `usm_ary`.</span>
+
+<span class="sd">    Pickles refer to this function, so keep its name and signature.</span>
+
+<span class="sd">    """</span>
+
+    <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_from_usm_ndarray</span><span class="p">(</span><span class="n">usm_ary</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">dpnp_array</span><span class="p">:</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">array_class</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">res</span>
+
+
 <span class="c1"># pylint: disable=too-many-public-methods</span>
 <div class="viewcode-block" id="dpnp_array">
 <a class="viewcode-back" href="../../reference/generated/dpnp.dpnp_array.dpnp_array.html#dpnp.dpnp_array.dpnp_array">[docs]</a>
@@ -1218,7 +1234,6 @@
 
 <span class="sd">    """</span>
 
-    <span class="c1"># pylint: disable=too-many-positional-arguments</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">shape</span><span class="p">,</span>
@@ -1366,12 +1381,28 @@
 <span class="sd">        Used if :func:`copy.copy` is called on an array. Return a copy of the</span>
 <span class="sd">        array.</span>
 
-<span class="sd">        Equivalent to ``a.copy(order="K")``.</span>
+<span class="sd">        Equivalent to ``a.copy(order="K")``, except that a subclass of</span>
+<span class="sd">        :class:`dpnp.ndarray` keeps its type, and its ``__array_finalize__``</span>
+<span class="sd">        is called with ``a``.</span>
 
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"K"</span><span class="p">)</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"K"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">dpnp_array</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_subclass_from_usm_ndarray</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">get_array</span><span class="p">(),</span> <span class="bp">self</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">res</span>
 
-    <span class="c1"># '__deepcopy__',</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">,</span> <span class="o">/</span><span class="p">):</span>  <span class="c1"># pylint: disable=unused-argument</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Used if :func:`copy.deepcopy` is called on an array. Return a copy of</span>
+<span class="sd">        the array.</span>
+
+<span class="sd">        Same as :meth:`dpnp.ndarray.__copy__`.</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">__copy__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
     <span class="c1"># '__dir__',</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__divmod__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="o">/</span><span class="p">):</span>
@@ -1527,7 +1558,7 @@
             <span class="n">axes</span> <span class="o">=</span> <span class="p">[(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)]</span>
 
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">dpnp</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">)</span>
+            <span class="n">dpnp</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">AxisError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="c1"># AxisError should indicate that the axes argument didn't work out</span>
             <span class="c1"># which should mean the second operand not being 2 dimensional.</span>
@@ -1661,7 +1692,27 @@
 <span class="w">        </span><span class="sd">"""Return ``divmod(value, self)``."""</span>
         <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">divmod</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
 
-    <span class="c1"># '__reduce__',</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__reduce__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Used by :mod:`pickle` to serialize the array.</span>
+
+<span class="sd">        The array is pickled as its type and its</span>
+<span class="sd">        :class:`dpnp.tensor.usm_ndarray`, whose data is copied to the host and</span>
+<span class="sd">        pickled together with the USM type and the SYCL queue. Unpickling</span>
+<span class="sd">        allocates the array with the original USM type on the queue as</span>
+<span class="sd">        :mod:`dpctl` restores it: a queue with default properties comes back</span>
+<span class="sd">        as the cached queue of its device, and arrays pickled in one call that</span>
+<span class="sd">        share an ``"in_order"`` or ``"enable_profiling"`` queue come back on</span>
+<span class="sd">        one new queue.</span>
+
+<span class="sd">        Pickling raises :exc:`pickle.PicklingError` if the device of the</span>
+<span class="sd">        queue is not a root device, or its context is not the default context</span>
+<span class="sd">        of that device. Unpickling raises :exc:`pickle.UnpicklingError` if</span>
+<span class="sd">        the device is not available.</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">_reconstruct_from_usm_ndarray</span><span class="p">,</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_array_obj</span><span class="p">))</span>
+
     <span class="c1"># '__reduce_ex__',</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -1793,6 +1844,23 @@
         <span class="k">return</span> <span class="n">res</span>
 
     <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_create_subclass_from_usm_ndarray</span><span class="p">(</span><span class="n">array_class</span><span class="p">,</span> <span class="n">usm_ary</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return an instance of `array_class`, a subclass of</span>
+<span class="sd">        :class:`dpnp.ndarray`, from `usm_ary`, calling its</span>
+<span class="sd">        ``__array_finalize__`` with `obj`.</span>
+
+<span class="sd">        """</span>
+
+        <span class="n">res</span> <span class="o">=</span> <span class="n">array_class</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">array_class</span><span class="p">)</span>
+        <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span> <span class="o">=</span> <span class="n">usm_ary</span>
+        <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span><span class="o">.</span><span class="n">_set_namespace</span><span class="p">(</span><span class="n">dpnp</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="s2">"__array_finalize__"</span><span class="p">):</span>
+            <span class="n">res</span><span class="o">.</span><span class="n">__array_finalize__</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">res</span>
+
+    <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_rescaled_element_offset</span><span class="p">(</span><span class="n">usm_ary</span><span class="p">,</span> <span class="n">new_dtype</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the element offset of `usm_ary` within its USM allocation,</span>
@@ -1861,13 +1929,9 @@
         <span class="k">if</span> <span class="n">array_class</span> <span class="ow">is</span> <span class="n">dpnp_array</span><span class="p">:</span>
             <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_from_usm_ndarray</span><span class="p">(</span><span class="n">usm_view</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># for subclasses, create using __new__ and set up manually</span>
-            <span class="n">res</span> <span class="o">=</span> <span class="n">array_class</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">array_class</span><span class="p">)</span>
-            <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span> <span class="o">=</span> <span class="n">usm_view</span>
-            <span class="n">res</span><span class="o">.</span><span class="n">_array_obj</span><span class="o">.</span><span class="n">_set_namespace</span><span class="p">(</span><span class="n">dpnp</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="s2">"__array_finalize__"</span><span class="p">):</span>
-                <span class="n">res</span><span class="o">.</span><span class="n">__array_finalize__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">dpnp_array</span><span class="o">.</span><span class="n">_create_subclass_from_usm_ndarray</span><span class="p">(</span>
+                <span class="n">array_class</span><span class="p">,</span> <span class="n">usm_view</span><span class="p">,</span> <span class="bp">self</span>
+            <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">res</span>
 
@@ -3947,7 +4011,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=5652e881"></script>
+</div><script src="../../_static/documentation_options.js?v=350fba00"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
