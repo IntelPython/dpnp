@@ -164,6 +164,19 @@ constexpr std::int64_t max_cols_as_gemm()
     }
 }
 
+// with a negative stride, which gemm doesn't take, the kernel replaces gemv up
+// to this many columns: float rows wider than 128 are slower in it on some GPUs
+template <typename T>
+constexpr std::int64_t max_cols_negative_stride()
+{
+    if constexpr (std::is_same_v<T, float>) {
+        return 128;
+    }
+    else {
+        return max_cols_as_gemm<T>();
+    }
+}
+
 template <typename T>
 struct real_of
 {
@@ -207,13 +220,14 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
     }
 
     const bool as_gemm = cols <= detail::max_cols_as_gemm<T>();
+    const bool negative_stride = incx <= 0 || incy <= 0;
     // gemm takes neither negative strides nor, reading A, alpha zero
-    if (cols <= detail::max_cols_per_item ||
-        (as_gemm && (incx <= 0 || incy <= 0 || alpha == T(0)))) {
+    if (cols <= detail::max_cols_per_item || (as_gemm && alpha == T(0)) ||
+        (negative_stride && cols <= detail::max_cols_negative_stride<T>())) {
         return detail::gemv_row_per_work_item<T>(q, rows, cols, alpha, a, lda,
                                                  x, incx, beta, y, incy, deps);
     }
-    if (as_gemm) {
+    if (as_gemm && !negative_stride) {
         // x and y as one-column matrices, their strides as leading dimensions
         return mkl_blas::row_major::gemm(q, transpose::N, transpose::N, rows, 1,
                                          cols, alpha, a, lda, x, incx, beta, y,

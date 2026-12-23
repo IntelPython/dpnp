@@ -1460,8 +1460,8 @@ class TestGemv:
     # on Intel GPUs, a C-contiguous A with trans_op=0 or an F-contiguous A
     # with trans_op=1, of 2**15 rows or more, is multiplied by dpnp's own
     # kernel for up to 32 columns, by oneMKL's gemm as one column for up to
-    # 64 to 256 (by the kernel for a negative stride or a zero alpha), and
-    # with gemv beyond, as other layouts are.
+    # 64 to 256 (by the kernel for a zero alpha, and for a negative stride, in
+    # float32 only up to 128), and with gemv beyond, as other layouts are.
     @staticmethod
     def _gemv(ia, ix, iy, trans_op, alpha, beta):
         exec_q = ia.sycl_queue
@@ -1559,11 +1559,19 @@ class TestGemv:
 
     @pytest.mark.slow
     @pytest.mark.parametrize(
-        "k, incx, incy", [(40, -2, 1), (40, 1, -3), (257, 1, 1), (257, -2, -3)]
+        "k, incx, incy",
+        [
+            (40, -2, 1),
+            (40, 1, -3),
+            (200, -2, -3),
+            (257, 1, 1),
+            (257, -2, -3),
+        ],
     )
     def test_2_24_rows(self, k, incx, incy):
         # oneMKL's gemv threw from 2**24 rows; negative strides go to dpnp's
-        # kernel, and more than 256 columns to gemv on blocks of fewer rows
+        # kernel up to 128 columns, and to gemv on blocks of fewer rows past
+        # that, as more than 256 columns do
         m = 2**24 + 37
         dev = dpctl.select_default_device()
         nbytes = m * k * 4
