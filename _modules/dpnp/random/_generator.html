@@ -883,18 +883,27 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.spawn.html">dpnp.random.Generator.spawn</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.sycl_device.html">dpnp.random.Generator.sycl_device</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.sycl_queue.html">dpnp.random.Generator.sycl_queue</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.integers.html">dpnp.random.Generator.integers</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.random.html">dpnp.random.Generator.random</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.beta.html">dpnp.random.Generator.beta</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.binomial.html">dpnp.random.Generator.binomial</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.chisquare.html">dpnp.random.Generator.chisquare</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.exponential.html">dpnp.random.Generator.exponential</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.f.html">dpnp.random.Generator.f</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.gamma.html">dpnp.random.Generator.gamma</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.geometric.html">dpnp.random.Generator.geometric</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.gumbel.html">dpnp.random.Generator.gumbel</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.hypergeometric.html">dpnp.random.Generator.hypergeometric</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.laplace.html">dpnp.random.Generator.laplace</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.logistic.html">dpnp.random.Generator.logistic</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.lognormal.html">dpnp.random.Generator.lognormal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.logseries.html">dpnp.random.Generator.logseries</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.negative_binomial.html">dpnp.random.Generator.negative_binomial</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.noncentral_chisquare.html">dpnp.random.Generator.noncentral_chisquare</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.noncentral_f.html">dpnp.random.Generator.noncentral_f</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.normal.html">dpnp.random.Generator.normal</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.pareto.html">dpnp.random.Generator.pareto</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.poisson.html">dpnp.random.Generator.poisson</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.power.html">dpnp.random.Generator.power</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.rayleigh.html">dpnp.random.Generator.rayleigh</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.standard_cauchy.html">dpnp.random.Generator.standard_cauchy</a></li>
@@ -907,6 +916,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.vonmises.html">dpnp.random.Generator.vonmises</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.wald.html">dpnp.random.Generator.wald</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.weibull.html">dpnp.random.Generator.weibull</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.Generator.zipf.html">dpnp.random.Generator.zipf</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.BitGenerator.html">dpnp.random.BitGenerator</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.BitGenerator.lock.html">dpnp.random.BitGenerator.lock</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../reference/generated/dpnp.random.BitGenerator.random_raw.html">dpnp.random.BitGenerator.random_raw</a></li>
@@ -1152,6 +1162,7 @@
 <span class="c1"># pylint: disable=too-many-lines</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 
@@ -1167,11 +1178,44 @@
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Generator"</span><span class="p">,</span> <span class="s2">"default_rng"</span><span class="p">]</span>
 
 <span class="n">_float_types</span> <span class="o">=</span> <span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+<span class="n">_integer_types</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">int8</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">uint16</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">uint32</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">uint64</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+<span class="n">_int64</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+<span class="n">_INT64_MAX</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+
 <span class="c1"># The parameter constraints of NumPy's distributions, see</span>
 <span class="c1"># numpy/random/_common.pyx</span>
 <span class="n">_CONS_NONE</span> <span class="o">=</span> <span class="mi">0</span>
 <span class="n">_CONS_NON_NEGATIVE</span> <span class="o">=</span> <span class="mi">1</span>
 <span class="n">_CONS_POSITIVE</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">_CONS_POSITIVE_NOT_NAN</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="n">_CONS_BOUNDED_0_1</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="n">_CONS_BOUNDED_GT_0_1</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="n">_CONS_BOUNDED_LT_0_1</span> <span class="o">=</span> <span class="mi">6</span>
+<span class="n">_CONS_GT_1</span> <span class="o">=</span> <span class="mi">7</span>
+<span class="n">_CONS_POISSON</span> <span class="o">=</span> <span class="mi">8</span>
+
+<span class="n">_POISSON_LAM_MAX</span> <span class="o">=</span> <span class="n">_INT64_MAX</span> <span class="o">-</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">_INT64_MAX</span><span class="p">)</span> <span class="o">*</span> <span class="mi">10</span>
+<span class="n">_HYPERGEOM_MAX</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">9</span>
+
+<span class="c1"># bounds keeping valid host parameters valid once rounded to float32; the</span>
+<span class="c1"># smallest normal also survives a device flushing subnormals to zero</span>
+<span class="n">_F32_GT_0</span> <span class="o">=</span> <span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span><span class="o">.</span><span class="n">tiny</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="n">_F32_GT_1</span> <span class="o">=</span> <span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">2</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+<span class="n">_F32_LT_1</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">0</span><span class="p">)))</span>
+<span class="n">_F32_LT_2_63</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">2</span><span class="o">**</span><span class="mi">63</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mi">0</span><span class="p">)))</span>
 
 
 <span class="c1"># Python scalars, the most common parameters, skip the NumPy checks</span>
@@ -1241,9 +1285,16 @@
 <span class="sd">    Raise TypeError unless the device array `value` casts to `dtype` by the</span>
 <span class="sd">    ``"same_kind"`` rule, which lets a float64 array feed a float32 draw.</span>
 
+<span class="sd">    An integer or boolean parameter only rejects a complex array, as it takes</span>
+<span class="sd">    floating-point arrays converted as by :meth:`dpnp.ndarray.astype`.</span>
+
 <span class="sd">    """</span>
 
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">can_cast</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="s2">"same_kind"</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"f"</span><span class="p">:</span>
+        <span class="n">castable</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">can_cast</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="s2">"same_kind"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">castable</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"c"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">castable</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Cannot cast array data from </span><span class="si">{</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="si">!r}</span><span class="s2"> to </span><span class="si">{</span><span class="n">dtype</span><span class="si">!r}</span><span class="s2"> "</span>
             <span class="s2">"according to the rule 'same_kind'"</span>
@@ -1255,6 +1306,21 @@
         <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="n">_check_host_cast</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_host_or_nan</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    `fn` of the host parameter `value`, computed in float64, which a kernel</span>
+<span class="sd">    takes instead of computing it in its own precision, or NaN for a</span>
+<span class="sd">    parameter on the device, from which the kernel computes it.</span>
+
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span>
+    <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">fn</span><span class="p">(</span><span class="n">_as_host_float</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">res</span> <span class="k">if</span> <span class="n">res</span><span class="o">.</span><span class="n">ndim</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_arrays</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -1333,6 +1399,14 @@
     <span class="k">return</span> <span class="n">rng</span>
 
 
+<span class="c1"># pylint: disable=too-many-branches</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_usm_type_of</span><span class="p">(</span><span class="o">*</span><span class="n">values</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The coerced USM type of the arrays in `values`, or ``"device"``."""</span>
+
+    <span class="n">usm_types</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span><span class="o">.</span><span class="n">usm_type</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">dpt</span><span class="o">.</span><span class="n">get_coerced_usm_type</span><span class="p">(</span><span class="n">usm_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">usm_types</span> <span class="k">else</span> <span class="s2">"device"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_constraint</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">cons</span><span class="p">,</span> <span class="n">scalar</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Raise ValueError, as NumPy does, when the parameter `value` violates the</span>
@@ -1351,12 +1425,80 @@
     <span class="k">if</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_NONE</span><span class="p">:</span>
         <span class="k">return</span>
 
+    <span class="n">nan_msg</span> <span class="o">=</span> <span class="s2">"is NaN"</span> <span class="k">if</span> <span class="n">scalar</span> <span class="k">else</span> <span class="s2">"contains NaNs"</span>
     <span class="k">if</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="o">~</span><span class="n">numpy</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">signbit</span><span class="p">(</span><span class="n">val</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0"</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_POSITIVE</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_CONS_POSITIVE</span><span class="p">,</span> <span class="n">_CONS_POSITIVE_NOT_NAN</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_POSITIVE_NOT_NAN</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">val</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must not be NaN"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt;= 0"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_BOUNDED_0_1</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">((</span><span class="n">val</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0, </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &gt; 1 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">nan_msg</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_BOUNDED_GT_0_1</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">((</span><span class="n">val</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt;= 0, </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &gt; 1 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> contains NaNs"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_BOUNDED_LT_0_1</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">((</span><span class="n">val</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">val</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0, </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &gt;= 1 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">nan_msg</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_GT_1</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt;= 1 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">nan_msg</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">cons</span> <span class="o">==</span> <span class="n">_CONS_POISSON</span><span class="p">:</span>
+        <span class="c1"># the array path checks the upper bound first, so NaN fails it</span>
+        <span class="k">if</span> <span class="n">scalar</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">val</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is NaN"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">val</span> <span class="o">&gt;</span> <span class="n">_POISSON_LAM_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> value too large"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&lt;=</span> <span class="n">_POISSON_LAM_MAX</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> value too large"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">val</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt; 0 or </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> contains NaNs"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_host_float32</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">bounds</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Round a host parameter to ``float32`` and clip it to `bounds`, which</span>
+<span class="sd">    rounding a valid parameter to the nearest ``float32`` may cross.</span>
+
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">bounds</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span> <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">ndim</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_int64</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Truncate an integer parameter to int64, as NumPy does, which raises</span>
+<span class="sd">    TypeError for a NumPy array that does not cast safely to int64.</span>
+
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+        <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">_int64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">_int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">can_cast</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">_int64</span><span class="p">,</span> <span class="s2">"safe"</span><span class="p">):</span>
+            <span class="n">what</span> <span class="o">=</span> <span class="s2">"scalar"</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">"array data"</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Cannot cast </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> from </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="si">!r}</span><span class="s2"> to </span><span class="si">{</span><span class="n">_int64</span><span class="si">!r}</span><span class="s2"> "</span>
+                <span class="s2">"according to the rule 'safe'"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">_int64</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_int64</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="c1"># raises NumPy's OverflowError outside of int64</span>
+    <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_int64</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span>
 
 
 <span class="c1"># pylint: disable=too-many-public-methods</span>
@@ -1392,8 +1534,14 @@
 
 <span class="sd">    Parameters on the host (scalars, lists and NumPy arrays) are checked as</span>
 <span class="sd">    in NumPy. Parameters on the device are not, since that would wait for</span>
-<span class="sd">    the device. Invalid ones give undefined values, such as NaN, but never</span>
-<span class="sd">    make the kernels loop without end or access memory out of bounds.</span>
+<span class="sd">    the device. Invalid ones give undefined values, such as NaN or the</span>
+<span class="sd">    smallest ``int64``, but never make the kernels loop without end or</span>
+<span class="sd">    access memory out of bounds.</span>
+
+<span class="sd">    The discrete distributions return ``int64`` values, and compute in</span>
+<span class="sd">    double precision on devices supporting it, and in single precision</span>
+<span class="sd">    otherwise. On the latter, the samples for very large parameters, such</span>
+<span class="sd">    as a Poisson `lam` beyond about ``1e7``, are less accurate than NumPy's.</span>
 
 <span class="sd">    Parameters given as lists or NumPy arrays are copied to the device</span>
 <span class="sd">    first, which waits for the work already submitted to the queue.</span>
@@ -1402,9 +1550,9 @@
 <span class="sd">    In single precision, the parameters are rounded to ``float32``, so one</span>
 <span class="sd">    above its range is inf, and one below its smallest normal value can be</span>
 <span class="sd">    0. The samples can then be NaN, inf or 0 where NumPy's are finite. The</span>
-<span class="sd">    positive host parameters of ``beta``, ``f`` and ``wald`` are raised to</span>
-<span class="sd">    the smallest normal value instead, and the `df` of ``standard_t`` to</span>
-<span class="sd">    twice it.</span>
+<span class="sd">    positive host parameters of ``beta``, ``f``, ``noncentral_f`` and</span>
+<span class="sd">    ``wald`` are raised to the smallest normal value instead, and the `df`</span>
+<span class="sd">    of ``standard_t`` to twice it.</span>
 
 <span class="sd">    """</span>
 
@@ -1507,6 +1655,13 @@
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">!r}</span><span class="s2"> for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">dtype</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_discrete_float_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The floating-point type the discrete distributions compute in."""</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sycl_device</span><span class="o">.</span><span class="n">has_aspect_fp64</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_out</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_f</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Resolve `size` and `dtype` against a user-supplied `out`.</span>
@@ -1552,6 +1707,8 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">kernel_params</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">param_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Draw samples by `kernel` of the extension into a new array, or into</span>
@@ -1559,11 +1716,12 @@
 
 <span class="sd">        `params` are the user's distribution parameters, which set the output</span>
 <span class="sd">        shape along with `size`. `kernel_params` are the parameters passed to</span>
-<span class="sd">        the kernel, `params` by default, of data type `dtype`. A kernel</span>
-<span class="sd">        parameter that is an array is passed as it is when it broadcasts</span>
-<span class="sd">        along the leading dimensions of the output only, which makes its</span>
-<span class="sd">        size divide the size of the output, and broadcast to the output</span>
-<span class="sd">        shape otherwise.</span>
+<span class="sd">        the kernel, `params` by default, and `param_types` their data types,</span>
+<span class="sd">        `dtype` by default. A kernel parameter that is an array is passed as</span>
+<span class="sd">        it is when it broadcasts along the leading dimensions of the output</span>
+<span class="sd">        only, which makes its size divide the size of the output, and</span>
+<span class="sd">        broadcast to the output shape otherwise. `kwargs` are passed to the</span>
+<span class="sd">        kernel.</span>
 
 <span class="sd">        With ``usm_type=None``, the output and the temporaries take the USM</span>
 <span class="sd">        type of the array parameters and `out`, or ``"device"``.</span>
@@ -1573,14 +1731,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="o">*</span><span class="n">params</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kernel_params</span> <span class="ow">or</span> <span class="p">()),</span> <span class="n">out</span><span class="p">)</span>
         <span class="n">queue</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span>
         <span class="k">if</span> <span class="n">usm_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">usm_types</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">x</span><span class="o">.</span><span class="n">usm_type</span>
-                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">params</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kernel_params</span> <span class="ow">or</span> <span class="p">()),</span> <span class="n">out</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-            <span class="p">]</span>
-            <span class="n">usm_type</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">dpt</span><span class="o">.</span><span class="n">get_coerced_usm_type</span><span class="p">(</span><span class="n">usm_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">usm_types</span> <span class="k">else</span> <span class="s2">"device"</span>
-            <span class="p">)</span>
+            <span class="n">usm_type</span> <span class="o">=</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="o">*</span><span class="n">params</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kernel_params</span> <span class="ow">or</span> <span class="p">()),</span> <span class="n">out</span><span class="p">)</span>
 
         <span class="n">array_params</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span> <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">p</span><span class="p">)]</span>
         <span class="n">param_shape</span> <span class="o">=</span> <span class="p">(</span>
@@ -1604,17 +1755,19 @@
 
         <span class="k">if</span> <span class="n">kernel_params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">kernel_params</span> <span class="o">=</span> <span class="n">params</span>
+        <span class="k">if</span> <span class="n">param_types</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">param_types</span> <span class="o">=</span> <span class="p">(</span><span class="n">dtype</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">kernel_params</span><span class="p">)</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">_to_kernel_param</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_to_kernel_param</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dt</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
-                    <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+                    <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dt</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">_check_host_cast</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
                     <span class="c1"># NumPy converts None to NaN, dpnp.asarray does not</span>
-                    <span class="n">p</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+                    <span class="n">p</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dt</span><span class="p">)</span>
                 <span class="n">p</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                    <span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span>
+                    <span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">_repeats_along_samples</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
                     <span class="n">p</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
@@ -1630,10 +1783,16 @@
                     <span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ti</span><span class="o">.</span><span class="n">_same_logical_tensors</span><span class="p">(</span><span class="n">usm_p</span><span class="p">,</span> <span class="n">usm_out</span><span class="p">):</span>
                         <span class="n">p</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
                 <span class="k">return</span> <span class="n">p</span>
-            <span class="c1"># as in NumPy, None is NaN along with array parameters</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">_as_host_float</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">dt</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"f"</span><span class="p">:</span>
+                <span class="c1"># as in NumPy, None is NaN along with array parameters</span>
+                <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">_as_host_float</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">dt</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"b"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
 
-        <span class="n">kernel_params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_to_kernel_param</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">kernel_params</span><span class="p">)</span>
+        <span class="n">kernel_params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">_to_kernel_param</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dt</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">dt</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">kernel_params</span><span class="p">,</span> <span class="n">param_types</span><span class="p">)</span>
+        <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">out</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
@@ -1647,7 +1806,7 @@
             <span class="c1"># filled in memory order, through its C-contiguous transpose</span>
             <span class="n">usm_out</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">get_usm_ndarray</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
             <span class="n">target</span> <span class="o">=</span> <span class="n">dpt</span><span class="o">.</span><span class="n">permute_dims</span><span class="p">(</span><span class="n">usm_out</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">ndim</span><span class="p">))[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_bit_generator</span><span class="o">.</span><span class="n">_fill</span><span class="p">(</span><span class="n">kernel</span><span class="p">,</span> <span class="n">kernel_params</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_bit_generator</span><span class="o">.</span><span class="n">_fill</span><span class="p">(</span><span class="n">kernel</span><span class="p">,</span> <span class="n">kernel_params</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_float_sample</span><span class="p">(</span>
@@ -1711,6 +1870,50 @@
             <span class="n">name</span><span class="p">,</span>
             <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span>
             <span class="n">kernel_params</span><span class="o">=</span><span class="n">kernel_params</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_discrete_sample</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">kernel</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">,</span>
+        <span class="n">size</span><span class="p">,</span>
+        <span class="n">usm_type</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">kernel_params</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">param_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">f32_bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw ``int64`` samples of a discrete distribution.</span>
+
+<span class="sd">        A ``None`` in `param_types` stands for the floating-point type the</span>
+<span class="sd">        distribution computes in, which is also the default for every</span>
+<span class="sd">        parameter. When that type is ``float32``, the host kernel parameters</span>
+<span class="sd">        are clipped to the matching `f32_bounds`, unless they are ``None``.</span>
+
+<span class="sd">        """</span>
+
+        <span class="n">validate_usm_type</span><span class="p">(</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">ft</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_float_type</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">kernel_params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">kernel_params</span> <span class="o">=</span> <span class="n">params</span>
+        <span class="k">if</span> <span class="n">f32_bounds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ft</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
+            <span class="n">kernel_params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+                <span class="n">p</span> <span class="k">if</span> <span class="n">b</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_host_float32</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">kernel_params</span><span class="p">,</span> <span class="n">f32_bounds</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">param_types</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">param_types</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">kernel_params</span><span class="p">)</span>
+        <span class="n">param_types</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ft</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">param_types</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span>
+            <span class="n">kernel</span><span class="p">,</span>
+            <span class="n">params</span><span class="p">,</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">_int64</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="n">kernel_params</span><span class="p">,</span>
+            <span class="n">param_types</span><span class="o">=</span><span class="n">param_types</span><span class="p">,</span>
+            <span class="n">double_precision</span><span class="o">=</span><span class="n">ft</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="Generator.random">
@@ -3121,6 +3324,70 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="Generator.noncentral_chisquare">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.noncentral_chisquare.html#dpnp.random.Generator.noncentral_chisquare">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">noncentral_chisquare</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">nonc</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a noncentral chi-square distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.noncentral_chisquare`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        df : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            Degrees of freedom, positive.</span>
+<span class="sd">        nonc : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            Non-centrality, non-negative.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `df` and `nonc`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        dtype : {None, dtype}, optional</span>
+<span class="sd">            The data type of the output, :obj:`dpnp.float32` or</span>
+<span class="sd">            :obj:`dpnp.float64`.</span>
+
+<span class="sd">            Default: ``None``, which means the default floating-point type of</span>
+<span class="sd">            the device.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. Unlike NumPy,</span>
+<span class="sd">        the samples are near `nonc` also for `df` at most 1 and `nonc` of at</span>
+<span class="sd">        least ``2**64``, where NumPy's Poisson draw of the mixture overflows.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.noncentral_chisquare(3.0, 2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.08)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_noncentral_chisquare</span><span class="p">,</span>
+            <span class="s2">"noncentral_chisquare"</span><span class="p">,</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="s2">"df"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">nonc</span><span class="p">,</span> <span class="s2">"nonc"</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">),</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="Generator.standard_t">
 <a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.standard_t.html#dpnp.random.Generator.standard_t">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">standard_t</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -3255,6 +3522,84 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="Generator.noncentral_f">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.noncentral_f.html#dpnp.random.Generator.noncentral_f">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">noncentral_f</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">dfnum</span><span class="p">,</span> <span class="n">dfden</span><span class="p">,</span> <span class="n">nonc</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from the noncentral F distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.noncentral_f`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        dfnum : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            Numerator degrees of freedom, positive.</span>
+<span class="sd">        dfden : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            Denominator degrees of freedom, positive.</span>
+<span class="sd">        nonc : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            Non-centrality, non-negative.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `dfnum`, `dfden`</span>
+<span class="sd">            and `nonc`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        dtype : {None, dtype}, optional</span>
+<span class="sd">            The data type of the output, :obj:`dpnp.float32` or</span>
+<span class="sd">            :obj:`dpnp.float64`.</span>
+
+<span class="sd">            Default: ``None``, which means the default floating-point type of</span>
+<span class="sd">            the device.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `dtype` and `usm_type` are not in NumPy's signature. In single</span>
+<span class="sd">        precision, positive `dfnum` and `dfden` on the host below the</span>
+<span class="sd">        smallest normal ``float32`` value are raised to it. As in</span>
+<span class="sd">        :meth:`noncentral_chisquare`, unlike NumPy, the numerator is near</span>
+<span class="sd">        `nonc` also for `dfnum` at most 1 and `nonc` of at least ``2**64``.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.noncentral_f(3.0, 20.0, 2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 1.852) &lt; 0.035)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+        <span class="n">kernel_params</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="s2">"noncentral_f"</span><span class="p">)</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
+            <span class="n">kernel_params</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">dfnum</span><span class="p">),</span>
+                <span class="n">_raise_to_float32_tiny</span><span class="p">(</span><span class="n">dfden</span><span class="p">),</span>
+                <span class="n">nonc</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_noncentral_f</span><span class="p">,</span>
+            <span class="s2">"noncentral_f"</span><span class="p">,</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">dfnum</span><span class="p">,</span> <span class="s2">"dfnum"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">dfden</span><span class="p">,</span> <span class="s2">"dfden"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">nonc</span><span class="p">,</span> <span class="s2">"nonc"</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">),</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="n">kernel_params</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="Generator.beta">
 <a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.beta.html#dpnp.random.Generator.beta">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">beta</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -3326,7 +3671,645 @@
             <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE</span><span class="p">),</span>
             <span class="n">kernel_params</span><span class="o">=</span><span class="n">kernel_params</span><span class="p">,</span>
         <span class="p">)</span></div>
-</div>
+
+
+<div class="viewcode-block" id="Generator.poisson">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.poisson.html#dpnp.random.Generator.poisson">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">poisson</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a Poisson distribution.</span>
+
+<span class="sd">        For full documentation refer to :obj:`numpy.random.Generator.poisson`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        lam : {float, array_like of floats, dpnp.ndarray, usm_ndarray}, optional</span>
+<span class="sd">            The expected number of events, non-negative.</span>
+
+<span class="sd">            Default: ``1.0``.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `lam`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.poisson(5.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; x.dtype, bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.05)</span>
+<span class="sd">        (dtype('int64'), True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">lam</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span>
+            <span class="n">lam</span><span class="p">,</span>
+            <span class="s2">"lam"</span><span class="p">,</span>
+            <span class="n">_CONS_POISSON</span><span class="p">,</span>
+            <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">lam</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_poisson</span><span class="p">,</span> <span class="p">(</span><span class="n">lam</span><span class="p">,),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_LT_2_63</span><span class="p">,)</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.binomial">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.binomial.html#dpnp.random.Generator.binomial">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">binomial</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a binomial distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.binomial`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        n : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The number of trials, non-negative. Floating-point values are</span>
+<span class="sd">            truncated to integers.</span>
+<span class="sd">        p : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The probability of success, in [0, 1].</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `n` and `p`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.binomial(10, 0.3, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool(((0 &lt;= x) &amp; (x &lt;= 10)).all()), bool(abs(x.mean() - 3) &lt; 0.03)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+        <span class="n">scalar</span> <span class="o">=</span> <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+        <span class="c1"># NumPy converts p, then n, before checking either</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">v</span><span class="p">)</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">_as_int64</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="n">_CONS_BOUNDED_0_1</span><span class="p">,</span> <span class="n">scalar</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">,</span> <span class="n">scalar</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_binomial</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">q</span><span class="p">),</span>
+            <span class="n">param_types</span><span class="o">=</span><span class="p">(</span><span class="n">_int64</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.negative_binomial">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.negative_binomial.html#dpnp.random.Generator.negative_binomial">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">negative_binomial</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a negative binomial distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.negative_binomial`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        n : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The number of successes, positive.</span>
+<span class="sd">        p : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The probability of success, in (0, 1].</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `n` and `p`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.negative_binomial(5, 0.5, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.06)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+        <span class="c1"># NumPy takes scalar parameters as arrays here, so None gives NaN</span>
+        <span class="n">_check_constraint</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="n">_CONS_POSITIVE_NOT_NAN</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="n">_CONS_BOUNDED_GT_0_1</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="ow">or</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">dn</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">dp</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="nb">all</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+                <span class="n">max_lam</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">dp</span><span class="p">)</span> <span class="o">/</span> <span class="n">dp</span> <span class="o">*</span> <span class="p">(</span><span class="n">dn</span> <span class="o">+</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">dn</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">max_lam</span> <span class="o">&gt;</span> <span class="n">_POISSON_LAM_MAX</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"n too large or p too small, see "</span>
+                    <span class="s2">"Generator.negative_binomial Notes"</span>
+                <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_negative_binomial</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">v</span><span class="p">)),</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.geometric">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.geometric.html#dpnp.random.Generator.geometric">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">geometric</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from the geometric distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.geometric`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        p : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The probability of success of a trial, in (0, 1].</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `p`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.geometric(0.25, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(x.mean() - 4) &lt; 0.07)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span>
+            <span class="n">p</span><span class="p">,</span>
+            <span class="s2">"p"</span><span class="p">,</span>
+            <span class="n">_CONS_BOUNDED_GT_0_1</span><span class="p">,</span>
+            <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">p</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_geometric</span><span class="p">,</span> <span class="p">(</span><span class="n">p</span><span class="p">,),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_GT_0</span><span class="p">,)</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.logseries">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.logseries.html#dpnp.random.Generator.logseries">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">logseries</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a logarithmic series distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.logseries`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        p : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The shape parameter, in [0, 1).</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `p`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature. For `p` within about</span>
+<span class="sd">        ``1e-15`` of 1, the samples follow the distribution, while NumPy's</span>
+<span class="sd">        tail is too heavy, as its ``log(q)`` is coarse for ``q`` next to 1.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.logseries(0.6, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(x.mean() - 1.637) &lt; 0.03)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span>
+            <span class="n">p</span><span class="p">,</span>
+            <span class="s2">"p"</span><span class="p">,</span>
+            <span class="n">_CONS_BOUNDED_LT_0_1</span><span class="p">,</span>
+            <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">p</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_logseries</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">p</span><span class="p">,),</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">_host_or_nan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="o">-</span><span class="n">v</span><span class="p">))),</span>
+            <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_LT_1</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.zipf">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.zipf.html#dpnp.random.Generator.zipf">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">zipf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a Zipf distribution.</span>
+
+<span class="sd">        For full documentation refer to :obj:`numpy.random.Generator.zipf`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        a : {float, array_like of floats, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The distribution parameter, greater than 1.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `a`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature. The samples follow the Zipf</span>
+<span class="sd">        distribution truncated to the largest ``int64``, while NumPy's</span>
+<span class="sd">        rejection test rounds to accepting every sample above ``2**53``,</span>
+<span class="sd">        which makes its tail too heavy for `a` close to 1. For `a` within a</span>
+<span class="sd">        few ulp of 1, NumPy's samples take only about 90 values, as its</span>
+<span class="sd">        uniform draw rounds near 1, and its ``2**(a - 1) - 1`` rounds so far</span>
+<span class="sd">        that every proposal is accepted; here the samples keep every random</span>
+<span class="sd">        bit and follow the Zipf distribution.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.zipf(2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; ones = float((x == 1).mean())  # 1 / zeta(2) = 0.6079...</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(ones - 0.6079) &lt; 0.01)</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+        <span class="n">_check_constraint</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">_CONS_GT_1</span><span class="p">,</span> <span class="n">_is_scalar_path</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_zipf</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,),</span> <span class="n">size</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">f32_bounds</span><span class="o">=</span><span class="p">(</span><span class="n">_F32_GT_1</span><span class="p">,)</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.hypergeometric">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.hypergeometric.html#dpnp.random.Generator.hypergeometric">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">hypergeometric</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ngood</span><span class="p">,</span> <span class="n">nbad</span><span class="p">,</span> <span class="n">nsample</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Draw samples from a hypergeometric distribution.</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.hypergeometric`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ngood : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The number of good items, non-negative and less than ``10**9``.</span>
+<span class="sd">        nbad : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The number of bad items, non-negative and less than ``10**9``.</span>
+<span class="sd">        nsample : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The number of items drawn, non-negative and at most</span>
+<span class="sd">            ``ngood + nbad``.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `ngood`, `nbad`</span>
+<span class="sd">            and `nsample`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type :obj:`dpnp.int64`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.hypergeometric(7, 5, 6, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; a = bool(((1 &lt;= x) &amp; (x &lt;= 6)).all())</span>
+<span class="sd">        &gt;&gt;&gt; b = bool(abs(x.mean() - 3.5) &lt; 0.02)</span>
+<span class="sd">        &gt;&gt;&gt; a, b</span>
+<span class="sd">        (True, True)</span>
+
+<span class="sd">        """</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">ngood</span><span class="p">,</span> <span class="n">nbad</span><span class="p">,</span> <span class="n">nsample</span><span class="p">)</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_as_int64</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ngood</span><span class="p">,</span> <span class="n">nbad</span><span class="p">,</span> <span class="n">nsample</span><span class="p">))</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ngood"</span><span class="p">,</span> <span class="s2">"nbad"</span><span class="p">,</span> <span class="s2">"nsample"</span><span class="p">)</span>
+        <span class="n">scalar</span> <span class="o">=</span> <span class="n">_is_scalar_path</span><span class="p">(</span><span class="o">*</span><span class="n">params</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">params</span><span class="p">[:</span><span class="mi">2</span><span class="p">]:</span>
+            <span class="n">xp</span><span class="p">,</span> <span class="p">(</span><span class="n">xa</span><span class="p">,)</span> <span class="o">=</span> <span class="n">_check_arrays</span><span class="p">((</span><span class="n">x</span><span class="p">,))</span>
+            <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">xp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">xa</span> <span class="o">&gt;=</span> <span class="n">_HYPERGEOM_MAX</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"both ngood and nbad must be less than "</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_HYPERGEOM_MAX</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+        <span class="n">xp</span><span class="p">,</span> <span class="p">(</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span> <span class="o">=</span> <span class="n">_check_arrays</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">xp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">good</span> <span class="o">+</span> <span class="n">bad</span> <span class="o">&lt;</span> <span class="n">sample</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ngood + nbad &lt; nsample"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">names</span><span class="p">):</span>
+            <span class="n">_check_constraint</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">_CONS_NON_NEGATIVE</span><span class="p">,</span> <span class="n">scalar</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_hypergeometric</span><span class="p">,</span>
+            <span class="n">params</span><span class="p">,</span>
+            <span class="n">size</span><span class="p">,</span>
+            <span class="n">usm_type</span><span class="p">,</span>
+            <span class="n">param_types</span><span class="o">=</span><span class="p">(</span><span class="n">_int64</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Generator.integers">
+<a class="viewcode-back" href="../../../reference/generated/dpnp.random.Generator.integers.html#dpnp.random.Generator.integers">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">integers</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">low</span><span class="p">,</span>
+        <span class="n">high</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span>
+        <span class="n">endpoint</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">usm_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return random integers from `low` (inclusive) to `high` (exclusive),</span>
+<span class="sd">        or if ``endpoint=True``, `low` (inclusive) to `high` (inclusive).</span>
+
+<span class="sd">        For full documentation refer to</span>
+<span class="sd">        :obj:`numpy.random.Generator.integers`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        low : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
+<span class="sd">            The smallest integer that can be drawn, or one above the</span>
+<span class="sd">            largest when `high` is ``None``, in which case the smallest is 0.</span>
+<span class="sd">        high : {None, int, array_like of ints, dpnp.ndarray, usm_ndarray}, \</span>
+<span class="sd">        optional</span>
+<span class="sd">            One above the largest integer that can be drawn, or the largest</span>
+<span class="sd">            with ``endpoint=True``.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        size : {None, int, tuple of ints}, optional</span>
+<span class="sd">            Output shape. With ``None``, the broadcast shape of `low` and</span>
+<span class="sd">            `high`.</span>
+
+<span class="sd">            Default: ``None``.</span>
+<span class="sd">        dtype : dtype, optional</span>
+<span class="sd">            The integer or boolean data type of the output.</span>
+
+<span class="sd">            Default: ``numpy.int64``.</span>
+<span class="sd">        endpoint : bool, optional</span>
+<span class="sd">            Whether `high` can be drawn.</span>
+
+<span class="sd">            Default: ``False``.</span>
+<span class="sd">        usm_type : {None, "device", "shared", "host"}, optional</span>
+<span class="sd">            The type of SYCL USM allocation for the output array.</span>
+
+<span class="sd">            Default: ``None``, which means the USM type of the array</span>
+<span class="sd">            parameters, or ``"device"`` when there are none.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        out : dpnp.ndarray</span>
+<span class="sd">            The samples, of data type `dtype`.</span>
+
+<span class="sd">        Limitations</span>
+<span class="sd">        -----------</span>
+<span class="sd">        `usm_type` is not in NumPy's signature. The values drawn differ from</span>
+<span class="sd">        NumPy's for the same range, as there is no buffering of 32-bit</span>
+<span class="sd">        draws for the narrow types.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.integers(0, 10, size=10**5)</span>
+<span class="sd">        &gt;&gt;&gt; x.dtype, bool(((0 &lt;= x) &amp; (x &lt; 10)).all())</span>
+<span class="sd">        (dtype('int64'), True)</span>
+<span class="sd">        &gt;&gt;&gt; bool(abs(x.mean() - 4.5) &lt; 0.06)</span>
+<span class="sd">        True</span>
+
+<span class="sd">        """</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_integers</span><span class="p">(</span>
+            <span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">endpoint</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="s2">"integers"</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_integers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">endpoint</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The implementation of :meth:`integers`, for the method `name`."""</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="n">validate_usm_type</span><span class="p">(</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">high</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">low</span>
+        <span class="k">if</span> <span class="n">usm_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># resolved here, as the bounds on the host become temporaries</span>
+            <span class="n">usm_type</span> <span class="o">=</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">dtype</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_integer_types</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">!r}</span><span class="s2"> for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="c1"># as NumPy, an empty `size` checks neither bound</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">_normalize_size</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
+                <span class="n">shape</span><span class="p">,</span>
+                <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
+                <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span>
+                <span class="n">sycl_queue</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="c1"># The bounds are passed to the kernel as a closed interval</span>
+        <span class="k">if</span> <span class="n">dtype</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">:</span>
+            <span class="n">lo_lim</span><span class="p">,</span> <span class="n">hi_lim</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">info</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="n">lo_lim</span><span class="p">,</span> <span class="n">hi_lim</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">min</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+        <span class="n">dt_name</span> <span class="o">=</span> <span class="s2">"bool"</span> <span class="k">if</span> <span class="n">dtype</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_check_limits</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
+            <span class="c1"># the checks of NumPy, for host bounds only</span>
+            <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">lo_lim</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"low is out of bounds for </span><span class="si">{</span><span class="n">dt_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">high</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
+                <span class="n">numpy</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="n">hi_lim</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="n">hi_lim</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"high is out of bounds for </span><span class="si">{</span><span class="n">dt_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_check_order</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
+            <span class="c1"># on the truncated bounds, compared exactly. A bound on the</span>
+            <span class="c1"># device, given as None, is taken as the limit of the dtype, so</span>
+            <span class="c1"># that the other one is known to fit it.</span>
+            <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">low</span> <span class="o">=</span> <span class="n">lo_lim</span>
+            <span class="k">if</span> <span class="n">high</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">high</span> <span class="o">=</span> <span class="n">hi_lim</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="n">hi_lim</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
+                <span class="n">numpy</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">endpoint</span>
+                <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">greater_equal</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">low</span><span class="p">):</span>
+                    <span class="c1"># low is 0 when only one bound is given</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"high &lt; 0"</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="s2">"high &lt;= 0"</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"low &gt; high"</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="s2">"low &gt;= high"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">low</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">high</span><span class="p">):</span>
+            <span class="c1"># Widen to 64 bits with the sign of the result type, so that an</span>
+            <span class="c1"># exclusive high of max + 1 survives the subtraction</span>
+            <span class="n">wide</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">numpy</span><span class="o">.</span><span class="n">uint64</span>
+                <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"u"</span> <span class="ow">or</span> <span class="n">dtype</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span>
+                <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">int64</span>
+            <span class="p">)</span>
+            <span class="n">queue</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sycl_queue</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">_on_host</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+                <span class="c1"># bounds on the device are not checked</span>
+                <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">else</span> <span class="n">x</span>
+
+            <span class="n">host</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_on_host</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="c1"># NumPy checks the 64-bit types on the truncated bounds, the</span>
+            <span class="c1"># narrower ones on the bounds as given</span>
+            <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">&lt;</span> <span class="mi">8</span><span class="p">:</span>
+                <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
+            <span class="c1"># exact integers, truncated as in NumPy, since max + 1 fits the</span>
+            <span class="c1"># wide type only after the shift</span>
+            <span class="n">host</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frompyfunc</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)(</span><span class="n">x</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">host</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">==</span> <span class="mi">8</span><span class="p">:</span>
+                <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
+            <span class="n">_check_order</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">_to_bound</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exact</span><span class="p">,</span> <span class="n">shift</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+                    <span class="c1"># as a host bound, which int() rejects</span>
+                    <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+                    <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">wide</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">shift</span> <span class="k">if</span> <span class="n">shift</span> <span class="k">else</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">exact</span><span class="p">)</span> <span class="o">-</span> <span class="n">shift</span>
+                <span class="c1"># cast on the host, so that the bound is copied once</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">exact</span> <span class="o">-</span> <span class="n">shift</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
+
+            <span class="n">low</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">high</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span>
+                <span class="n">ri</span><span class="o">.</span><span class="n">_integers</span><span class="p">,</span>
+                <span class="n">params</span><span class="p">,</span>
+                <span class="n">size</span><span class="p">,</span>
+                <span class="n">dtype</span><span class="p">,</span>
+                <span class="n">usm_type</span><span class="p">,</span>
+                <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">),</span>
+            <span class="p">)</span>
+
+        <span class="n">low</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">low</span><span class="p">)</span>
+        <span class="n">high</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">high</span><span class="p">)</span>
+        <span class="n">_check_limits</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="n">_check_order</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">endpoint</span><span class="p">:</span>
+            <span class="n">high</span> <span class="o">-=</span> <span class="mi">1</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">_integers</span><span class="p">,</span> <span class="p">(),</span> <span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">usm_type</span><span class="p">,</span> <span class="n">kernel_params</span><span class="o">=</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="p">)</span></div>
 
 
 
