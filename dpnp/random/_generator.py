@@ -3825,12 +3825,8 @@ class Generator:
                 if abs(p_sum - 1.0) > atol:
                     raise ValueError(msgs["p_sum"])
             if p_host is None or replace:
-                # float32 probabilities stay float32 for the CDF below
                 p_dev = dpnp.asarray(
-                    p_dev,
-                    dtype=p_dev.dtype if p_dev.dtype == dpnp.float32 else ft,
-                    usm_type=usm_type,
-                    sycl_queue=queue,
+                    p_dev, dtype=ft, usm_type=usm_type, sycl_queue=queue
                 )
             else:
                 # the keys take log(p), as a p below the range of ft is 0
@@ -3856,11 +3852,7 @@ class Generator:
             )
         elif replace:
             if p is not None:
-                # as in PyTorch, a CDF of float32 probabilities stays in
-                # float32 until it has more categories than float32 integers
-                if p_dev.dtype == dpnp.float32 and pop_size <= 2**24:
-                    ft = numpy.dtype(numpy.float32)
-                cdf = dpnp.cumsum(p_dev.astype(ft, copy=False))
+                cdf = dpnp.cumsum(p_dev)
                 cdf /= cdf[-1]
                 u = self.random(shape, dtype=ft, usm_type=usm_type)
                 idx = dpnp.searchsorted(cdf, u, side="right")
@@ -3875,9 +3867,7 @@ class Generator:
                 pop_size, dtype=ft, usm_type=usm_type
             )
             dpnp.log(keys, out=keys)
-            if log_p is None:
-                log_p = dpnp.log(p_dev.astype(ft, copy=False))
-            keys -= log_p
+            keys -= dpnp.log(p_dev) if log_p is None else log_p
             idx = dpnp.top_k(keys, n, mode="smallest").indices.reshape(shape)
         else:
             idx = None

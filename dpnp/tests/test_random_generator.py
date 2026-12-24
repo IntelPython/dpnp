@@ -3416,6 +3416,22 @@ class TestChoice:
         with assert_raises_regex(TypeError, "Cannot cast"):
             default_rng(0).choice(2, p=p, replace=replace)
 
+    @pytest.mark.skipif(
+        not has_support_aspect64(), reason="fp64 is required for the CDF"
+    )
+    def test_weighted_float32_small_p(self):
+        # a float32 CDF and uniform reach only 1 in 6 of the small categories
+        m = 2**20
+        p = dpnp.full(m + 1, 0.01 / m, dtype=dpnp.float32)
+        p[0] = 0.99
+        res = default_rng(21).choice(m + 1, size=2 * 10**6, p=p)
+        res = dpnp.asnumpy(res)
+        small = res[res > 0]
+        repeats = small.size - numpy.unique(small).size
+        # the expected number of pairs of equal draws
+        expected = small.size**2 / (2 * m)
+        assert abs(repeats - expected) <= 5 * numpy.sqrt(expected) + 5
+
     def test_small_sample_without_replacement(self, monkeypatch):
         # a few values of a large population are drawn without permuting it
         def _permuted(*args, **kwargs):
