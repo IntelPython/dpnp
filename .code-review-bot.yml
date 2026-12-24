@@ -22,9 +22,10 @@ guidance:
         SYCL kernels and utils (rich_comparisons.hpp, type_utils.hpp). Comparators and sort keys keep NumPy's NaN
         order and the sign of -0.0, also after a rewrite such as negation. A bool used as a value goes through
         normalize_bool or a raw-byte read (NumPy treats any non-zero byte as True). A kernel without
-        reqd_sub_group_size does not assume a minimum sub-group size when sizing per-item arrays. Work-group size
-        comes from kernel_device_specific::work_group_size (as in gemm.hpp, radix_select.hpp), not
-        max_work_group_size. A compiler-crash workaround that turns out faster is no longer labelled a workaround.
+        reqd_sub_group_size does not assume a minimum sub-group size when sizing per-item arrays. A kernel that holds
+        per-item arrays in registers takes its work-group size from kernel_device_specific::work_group_size (as in
+        gemm.hpp, radix_select.hpp): the device's max_work_group_size can be more than such a kernel can launch.
+        A compiler-crash workaround that turns out faster is no longer labelled a workaround.
     - path: 'dpnp/libtensor/source/*'
       instructions: |
         pybind11 bindings. The keep-alive event covers every array the submitted work touches, including a flag or
@@ -33,9 +34,11 @@ guidance:
         source/CMakeLists.txt, which gives it the dpnp FP and coverage flags.
     - path: 'dpnp/libtensor/extensions/*'
       instructions: |
-        oneMKL/oneMath extensions. lapack/blas: the *_scratchpad_size call is inside the try that formats oneMKL
-        errors, a nullptr from malloc_device is checked, zero extents return before oneMKL. keep_args_alive covers
-        every object the computation reads (e.g. the FFT DescriptorWrapper), not only in/out. Blocking oneMKL calls
+        oneMKL/oneMath extensions. lapack/blas: a new or rewritten binding calls *_scratchpad_size inside the try that
+        formats oneMKL errors and throws on a nullptr from malloc_device (as lapack/potrs.cpp does; older bindings do
+        not yet); zero extents return before oneMKL. keep_args_alive covers every array the computation reads, not
+        only in/out; any other object it reads stays alive until the work completes (the FFT descriptor is held in
+        _pending_descriptors in dpnp/fft/dpnp_utils_fft.py, not by keep_args_alive). Blocking oneMKL calls
         run under py::gil_scoped_release. A oneMath build behaves the same or the difference is documented (vm
         builds empty there). rng: parameter arrays are overlap-checked against the output; draws depend only on
         engine state and element count, never on device or launch layout (random.rst promises identical uniform
@@ -64,7 +67,8 @@ guidance:
         NumPy-version differences.
     - path: 'dpnp/scipy/*'
       instructions: |
-        solve_triangular's trans takes 0/1/2 or 'N'/'T'/'C', not a bool. overwrite_*
+        solve_triangular's trans takes 0/1/2 or 'N'/'T'/'C' (True counts as 1, as in SciPy); it is not a boolean
+        flag, so the string values are valid. overwrite_*
         never reuses an operand that overlaps another input (checked against the original, not a copy) or whose
         USM type differs from the result's (_rhs_f in scipy/linalg/_utils.py). Tests cover empty and strided
         inputs, including a strided factor.
@@ -74,8 +78,9 @@ guidance:
         Failures NumPy reports as numpy.linalg.LinAlgError raise dpnp.linalg.LinAlgError, its subclass.
     - path: 'dpnp/include/*'
       instructions: |
-        dpnp4pybind11.hpp is installed for third-party extensions: it includes what it uses (e.g. <mutex>), checks
-        an owning C-API return such as UsmNDArray_GetQueueRef_ for NULL before use, and frees that queue copy
+        dpnp4pybind11.hpp is installed for third-party extensions: it includes what it uses (e.g. <mutex>); new code
+        checks an owning C-API return such as UsmNDArray_GetQueueRef_ for NULL before use (get_queue() and
+        get_device() do not yet), and frees that queue copy
         through UsmNDArray_RemoveQueueRef_ (dpctl's DPCTLQueue_Delete), not delete.
     - path: '.github/*'
       instructions: |
@@ -101,7 +106,7 @@ guidance:
     - path: 'conda-recipe/*'
       instructions: |
         Against master: compiler and oneMKL floors stay separate and the compiler floor does not drop;
-        numpy keeps its lower bound and stays out of ignore_run_exports, which keeps mkl-dpcpp; Windows-only settings
+        numpy keeps its lower bound and stays out of ignore_run_exports, while mkl-dpcpp stays in it; Windows-only settings
         (bld.bat, OVERRIDE_INTEL_IPO, .dll) stay Windows-only.
     - path: '**/CMakeLists.txt'
       instructions: |
@@ -111,7 +116,8 @@ guidance:
         extension needs goes into build_dpnp_pybind11_ext (dpnp/CMakeLists.txt).
     - path: 'doc/*'
       instructions: |
-        doc/reference/*.rst: a new function is listed once, under the right currentmodule; a deprecated one moves to
+        doc/reference/*.rst: a new function is listed in its category page under the right currentmodule (a ufunc
+        also in ufunc.rst, as doc/AGENTS.md says); a deprecated one moves to
         _deprecated.rst; a documented member (property, state) no autosummary lists renders nowhere. Section names
         follow NumPy/SciPy's reference pages. New words go to doc/known_words.txt.
     - path: 'dpnp/tests/*'

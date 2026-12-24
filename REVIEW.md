@@ -3,6 +3,9 @@
 "Breaking" means: a result, dtype, shape, exception or placement that differs from NumPy/SciPy or
 from the previous release without a deprecation, or code that fails on a device without fp64.
 
+Read the root `AGENTS.md` and the `AGENTS.md` of each folder above a changed file: their rules apply too
+and are not repeated here.
+
 ## Severity in this repository
 - **Critical**: wrong numbers or a data race (missing event dependency, read-after-write on aliased
   src/dst, temporary freed while a kernel uses it); abort, GPU page fault, hang or segfault on a
@@ -14,7 +17,7 @@ from the previous release without a deprecation, or code that fails on a device 
   passes on master; a CI change that leaves required checks unreported; a packaging floor dropped.
 - **Medium**: measurable performance regression (new host sync, full-size temporary, extra kernels
   or host tasks per call); a test that cannot reach the code it claims to cover; a docstring,
-  example or CHANGELOG entry that is false or claims more than changed; lost coverage of error paths.
+  example or changelog fragment that is false or claims more than changed; lost coverage of error paths.
 - **Low (nit)**: wording, naming, include order, duplicated helpers, comment length. Prefix with
   "Nit:". At most 3 low findings per review.
 
@@ -45,8 +48,9 @@ from the previous release without a deprecation, or code that fails on a device 
    `.copy()`), `dpt.asnumpy` of a flag, and extra host tasks or kernel launches per call.
 8. Flag tuning thresholds (GPU vs CPU cut-offs, batch sizes) measured on Intel Xe and applied to
    every device with `is_gpu`, including CUDA/HIP.
-9. Flag a CHANGELOG.md entry that claims more than the diff fixes, reads as the opposite behaviour,
-   mixes a `Fixed` and a `Changed` item, cites another PR's number, or lands outside the top section.
+9. Flag a changelog fragment (`changelog.d/<PR>.<type>.md`) that claims more than the diff fixes, reads
+   as the opposite behaviour, mixes a `fixed` and a `changed` item or carries another PR's number, and an
+   unreleased change written into `CHANGELOG.md` itself, which only a release edits.
    Entries name public functions: map a changed binding (`_cumsum_1d`, `_gesv`) to the dpnp
    functions that call it (`repeat`, `solve`, `inv`) before calling the entry a mismatch.
 10. Flag a docstring claim or `>>>` example the change makes false (a statement that the input is
@@ -68,7 +72,7 @@ from the previous release without a deprecation, or code that fails on a device 
   or the author already fixed it.
 - Failure paths reachable only when a small host allocation (`std::bad_alloc` of a holder tuple)
   or a marker-kernel submission fails, unless you show a concrete wrong result, leak or crash; then
-  low at most, and nothing when a code comment documents the chosen behaviour.
+  report it at its real impact, whether or not a code comment documents the behaviour.
 - `[build-system]` requiring the released dpctl while `[project]` requires the dev series: the
   split is deliberate (`.github/AGENTS.md`). On a dpctl bump, check every pin that file lists moved.
 
