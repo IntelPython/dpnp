@@ -1126,7 +1126,7 @@
 <p>oneMKL trusts <code class="docutils literal notranslate"><span class="pre">indptr</span></code> / <code class="docutils literal notranslate"><span class="pre">indices</span></code> and indexes the value
 array with them directly, so malformed input is an out-of-bounds
 device read rather than a clean error. The checks mirror
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">scipy.sparse.csr_matrix.check_format()</span></code>:</p>
+<a class="reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.check_format.html#scipy.sparse.csr_matrix.check_format" title="(in SciPy v1.18.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">scipy.sparse.csr_matrix.check_format()</span></code></a>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">indptr[0]</span> <span class="pre">==</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">indptr</span></code> non-decreasing,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">indptr[-1]</span> <span class="pre">&lt;=</span> <span class="pre">nnz</span></code> (a larger value reads past <code class="docutils literal notranslate"><span class="pre">data</span></code>),</p></li>
