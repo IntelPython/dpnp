@@ -826,7 +826,7 @@ cpdef object from_dlpack_capsule(object py_caps):
                 raise BufferError(
                     "Data pointer in DLPack is not bound to default sycl "
                     f"context of device '{device_id}', translated to "
-                    f"{root_device.filter_string}"
+                    f"{root_device}"
                 )
             alloc_device = c_dpmem._Memory.get_pointer_device(
                 <DPCTLSyclUSMRef> dl_tensor.data,

@@ -588,6 +588,20 @@ def test_datapi_device():
     X.device.print_device_info()
 
 
+def test_device_repr_sub_device():
+    try:
+        dev = dpctl.SyclDevice()
+    except dpctl.SyclDeviceCreationError:
+        pytest.skip("No SYCL devices available")
+    try:
+        sub_devs = dev.create_sub_devices(partition=2)
+    except dpctl.SyclSubDeviceCreationError:
+        pytest.skip("Default device can not be partitioned")
+    q = dpctl.SyclQueue(sub_devs[0])
+    X = dpt.empty(1, dtype="i4", sycl_queue=q)
+    assert repr(X.device) == repr(q)
+
+
 @pytest.mark.parametrize(
     "shape", [(), (1,), (5,), (2, 3), (2, 3, 4), (2, 2, 2, 2, 2)]
 )
