@@ -192,7 +192,7 @@ std::pair<sycl::event, sycl::event>
     check_input(exec_q, keys, result, "The keys");
 
     const std::size_t n = result.get_size();
-    if (keys.get_size() != n) {
+    if (static_cast<std::size_t>(keys.get_size()) != n) {
         throw py::value_error("The keys must have the size of the result.");
     }
     if (n != 0 && (row_len == 0 || n % row_len != 0)) {
