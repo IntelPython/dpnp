@@ -84,8 +84,10 @@ private:
     bool has_cached_ = false;
 
 public:
+    // always_inline: built with oneMKL 2026.3, standard_cauchy otherwise calls
+    // it out of line, 4-6x slower on the OpenCL CPU (internal MKLD-20590)
     template <typename BitGenT>
-    T operator()(BitGenT &bg)
+    __attribute__((always_inline)) T operator()(BitGenT &bg)
     {
         if (has_cached_) {
             has_cached_ = false;
