@@ -1209,10 +1209,12 @@ which waits for the work already submitted to the queue. Scalars and
 <li><p>The discrete distributions return <code class="docutils literal notranslate"><span class="pre">int64</span></code> values. They compute in double
 precision on devices supporting it, and in single precision otherwise.
 There, the streams differ from the ones of devices with double precision,
-and some samples are only multiples of a power of two: the ones above
-<code class="docutils literal notranslate"><span class="pre">2**24</span></code> of <code class="docutils literal notranslate"><span class="pre">geometric</span></code>, <code class="docutils literal notranslate"><span class="pre">logseries</span></code> and <code class="docutils literal notranslate"><span class="pre">zipf</span></code>, and the ones of
-<code class="docutils literal notranslate"><span class="pre">poisson</span></code> and <code class="docutils literal notranslate"><span class="pre">binomial</span></code> with a standard deviation above about
-<code class="docutils literal notranslate"><span class="pre">2**22</span></code>.</p></li>
+and the samples of <code class="docutils literal notranslate"><span class="pre">poisson</span></code> and <code class="docutils literal notranslate"><span class="pre">binomial</span></code> with a standard deviation
+above about <code class="docutils literal notranslate"><span class="pre">2**22</span></code> are only multiples of a power of two. Single
+precision also leaves out probabilities below about <code class="docutils literal notranslate"><span class="pre">2**-24</span></code>, which cuts
+the far tails of <code class="docutils literal notranslate"><span class="pre">binomial</span></code> and thins the large values of <code class="docutils literal notranslate"><span class="pre">zipf</span></code> for a
+small <code class="docutils literal notranslate"><span class="pre">a</span></code>, and <code class="docutils literal notranslate"><span class="pre">negative_binomial</span></code> with a large <code class="docutils literal notranslate"><span class="pre">n</span></code> is slightly
+biased, as single-precision <code class="docutils literal notranslate"><span class="pre">gamma</span></code> of a large shape is.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">zipf</span></code> follows the Zipf distribution truncated to the largest <code class="docutils literal notranslate"><span class="pre">int64</span></code>.
 NumPy's rejection test rounds to accepting every sample above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>,
 which makes its tail too heavy for <code class="docutils literal notranslate"><span class="pre">a</span></code> close to 1.</p></li>
