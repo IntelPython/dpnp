@@ -3190,6 +3190,22 @@ class TestMultivariate:
         res = dpnp.asnumpy(res).reshape(n, 2)
         assert abs(res[:, 1].mean() - 10.0) < 5 * numpy.sqrt(10.0 / n)
 
+    @pytest.mark.skipif(
+        not has_support_aspect64(), reason="fp64 is required for 1e-16"
+    )
+    @pytest.mark.parametrize("on_device", [False, True])
+    def test_multinomial_p_close_to_1_float64(self, on_device):
+        # 1 - p of the rounded conditional p of the second category gave the
+        # last one 100 trials on average
+        n = 10**4
+        pvals = numpy.array([0.1, numpy.nextafter(0.9, 0), 1e-16])
+        mean = 10**18 * (0.9 - pvals[1])
+        if on_device:
+            pvals = dpnp.asarray(pvals)
+        res = default_rng(0).multinomial(10**18, pvals, size=n)
+        res = dpnp.asnumpy(res)
+        assert abs(res[:, 2].mean() - mean) < 5 * numpy.sqrt(mean / n)
+
     @pytest.mark.parametrize("q_size", [2, 4])
     def test_multinomial_complements_unlike_pvals(self, q_size):
         p = dpnp.get_usm_ndarray(dpnp.full(4, 0.25, dtype=dpnp.float32))

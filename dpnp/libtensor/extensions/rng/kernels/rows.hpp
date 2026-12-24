@@ -30,7 +30,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 
 #include <sycl/sycl.hpp>
 
@@ -128,6 +127,12 @@ private:
     std::size_t rows_ = 0;
     std::size_t n_wi_ = 0;
 
+    // NaN is kept
+    static T clip_to_unit(const T x)
+    {
+        return (x < T(0)) ? T(0) : ((x > T(1)) ? T(1) : x);
+    }
+
 public:
     MultinomialFunctor(const EngineState &state,
                        const Param<std::int64_t> &n,
@@ -163,17 +168,18 @@ public:
             for (std::size_t j = 0; j + 1 < d_; ++j) {
                 const T pj = pv[j];
                 T prob = pj;
-                T q = std::numeric_limits<T>::quiet_NaN();
+                T q;
                 if (qvals_) {
                     q = qvals_[p_off + j];
                 }
                 else {
                     prob = T(0);
+                    q = T(1);
                     if (remaining > T(0)) {
-                        // clipped to [0, 1], NaN kept
-                        prob = pj / remaining;
-                        prob = (prob < T(0)) ? T(0)
-                                             : ((prob > T(1)) ? T(1) : prob);
+                        // 1 - prob would lose a complement next to 0 to the
+                        // rounding of prob
+                        prob = clip_to_unit(pj / remaining);
+                        q = clip_to_unit((remaining - pj) / remaining);
                     }
                     remaining -= pj;
                 }
