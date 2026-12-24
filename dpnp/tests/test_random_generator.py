@@ -1901,6 +1901,31 @@ class TestDiscreteMethods:
         mean = (log_n**2 / 2 - 0.0728) / (log_n + 0.5772)
         assert abs(numpy.log(res).mean() - mean) < 0.2
 
+    @pytest.mark.parametrize(
+        "name, single, double",
+        [
+            ("geometric", 1e-8, 1e-17),
+            ("logseries", 1 - 1e-9, 1 - 2.0**-53),
+            ("zipf", 1.1, 1.02),
+        ],
+    )
+    def test_large_values_parity(
+        self, name, single, double, discrete_precision
+    ):
+        # every sample above 2**24 in single precision, or 2**53 in double,
+        # was even, as the compute type holds no odd integers there
+        if discrete_precision == "single":
+            param, bound = single, 2**25
+        else:
+            param, bound = double, 2**54
+        res = getattr(default_rng(11), name)(param, size=2 * 10**5)
+        res = dpnp.asnumpy(res)
+        large = res[res >= bound]
+        assert large.size > 100
+        for bit in range(2):
+            odd = ((large >> bit) & 1).mean()
+            assert abs(odd - 0.5) <= 5 * math.sqrt(0.25 / large.size)
+
     def test_edge_values(self, discrete_precision):
         rng = default_rng(5)
         assert (dpnp.asnumpy(rng.poisson(0.0, size=100)) == 0).all()
