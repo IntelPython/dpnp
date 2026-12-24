@@ -240,14 +240,27 @@ sycl::event submit_multinomial(sycl::queue &exec_q,
 {
     const std::size_t n_wi =
         rng_ns::num_work_items<EngineTraitsT>(rows, rng_ns::Layout::strided);
+    using Kernel = rng_ns::MultinomialFunctor<EngineTraitsT, T>;
+    const Kernel kernel(state, n, reinterpret_cast<const T *>(pvals),
+                        reinterpret_cast<const T *>(qvals), p_rows, d,
+                        reinterpret_cast<std::int64_t *>(out), rows, n_wi);
+
+    // in work-groups of one on CPU devices, as BinomialSampler
+    if constexpr (EngineTraitsT::scalar_on_cpu) {
+        if (exec_q.get_device().is_cpu()) {
+            using ScalarKernel = rng_ns::NdRangeKernel<Kernel>;
+            return exec_q.submit([&](sycl::handler &cgh) {
+                cgh.depends_on(depends);
+                cgh.parallel_for<ScalarKernel>(
+                    sycl::nd_range<1>(sycl::range<1>(n_wi), sycl::range<1>(1)),
+                    ScalarKernel(kernel));
+            });
+        }
+    }
+
     return exec_q.submit([&](sycl::handler &cgh) {
         cgh.depends_on(depends);
-        using Kernel = rng_ns::MultinomialFunctor<EngineTraitsT, T>;
-        cgh.parallel_for<Kernel>(
-            rng_ns::launch_range(n_wi),
-            Kernel(state, n, reinterpret_cast<const T *>(pvals),
-                   reinterpret_cast<const T *>(qvals), p_rows, d,
-                   reinterpret_cast<std::int64_t *>(out), rows, n_wi));
+        cgh.parallel_for<Kernel>(rng_ns::launch_range(n_wi), kernel);
     });
 }
 
