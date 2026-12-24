@@ -3420,6 +3420,14 @@
 <span class="sd">        the samples are near `nonc` also for `df` at most 1 and `nonc` of at</span>
 <span class="sd">        least ``2**64``, where NumPy's Poisson draw of the mixture overflows.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.noncentral_chisquare(3.0, 2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.08)</span>
+<span class="sd">        (True, True)</span>
+
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">(</span>
             <span class="n">ri</span><span class="o">.</span><span class="n">_noncentral_chisquare</span><span class="p">,</span>
@@ -3615,6 +3623,14 @@
 <span class="sd">        :meth:`noncentral_chisquare`, unlike NumPy, the numerator is near</span>
 <span class="sd">        `nonc` also for `dfnum` at most 1 and `nonc` of at least ``2**64``.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.noncentral_f(3.0, 20.0, 2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 1.852) &lt; 0.035)</span>
+<span class="sd">        (True, True)</span>
+
 <span class="sd">        """</span>
         <span class="n">kernel_params</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_float_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="s2">"noncentral_f"</span><span class="p">)</span> <span class="o">==</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span>
@@ -3742,6 +3758,14 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `usm_type` is not in NumPy's signature.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.poisson(5.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; x.dtype, bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.05)</span>
+<span class="sd">        (dtype('int64'), True, True)</span>
+
 <span class="sd">        """</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">lam</span><span class="p">)</span>
@@ -3790,6 +3814,14 @@
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
 <span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.binomial(10, 0.3, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool(((0 &lt;= x) &amp; (x &lt;= 10)).all()), bool(abs(x.mean() - 3) &lt; 0.03)</span>
+<span class="sd">        (True, True)</span>
 
 <span class="sd">        """</span>
 
@@ -3843,6 +3875,14 @@
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
 <span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.negative_binomial(5, 0.5, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 0).all()), bool(abs(x.mean() - 5) &lt; 0.06)</span>
+<span class="sd">        (True, True)</span>
 
 <span class="sd">        """</span>
 
@@ -3903,6 +3943,14 @@
 <span class="sd">        -----------</span>
 <span class="sd">        `usm_type` is not in NumPy's signature.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.geometric(0.25, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(x.mean() - 4) &lt; 0.07)</span>
+<span class="sd">        (True, True)</span>
+
 <span class="sd">        """</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
@@ -3947,7 +3995,17 @@
 
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
-<span class="sd">        `usm_type` is not in NumPy's signature.</span>
+<span class="sd">        `usm_type` is not in NumPy's signature. For `p` within about</span>
+<span class="sd">        ``1e-15`` of 1, the samples follow the distribution, while NumPy's</span>
+<span class="sd">        tail is too heavy, as its ``log(q)`` is coarse for ``q`` next to 1.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.logseries(0.6, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(x.mean() - 1.637) &lt; 0.03)</span>
+<span class="sd">        (True, True)</span>
 
 <span class="sd">        """</span>
 
@@ -4006,6 +4064,15 @@
 <span class="sd">        that every proposal is accepted; here the samples keep every random</span>
 <span class="sd">        bit and follow the Zipf distribution.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.zipf(2.0, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; ones = float((x == 1).mean())  # 1 / zeta(2) = 0.6079...</span>
+<span class="sd">        &gt;&gt;&gt; bool((x &gt;= 1).all()), bool(abs(ones - 0.6079) &lt; 0.01)</span>
+<span class="sd">        (True, True)</span>
+
 <span class="sd">        """</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
@@ -4027,9 +4094,9 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        ngood : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
-<span class="sd">            The number of good items, non-negative.</span>
+<span class="sd">            The number of good items, non-negative and less than ``10**9``.</span>
 <span class="sd">        nbad : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
-<span class="sd">            The number of bad items, non-negative.</span>
+<span class="sd">            The number of bad items, non-negative and less than ``10**9``.</span>
 <span class="sd">        nsample : {int, array_like of ints, dpnp.ndarray, usm_ndarray}</span>
 <span class="sd">            The number of items drawn, non-negative and at most</span>
 <span class="sd">            ``ngood + nbad``.</span>
@@ -4052,6 +4119,16 @@
 <span class="sd">        Limitations</span>
 <span class="sd">        -----------</span>
 <span class="sd">        `usm_type` is not in NumPy's signature.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.hypergeometric(7, 5, 6, 10**5)</span>
+<span class="sd">        &gt;&gt;&gt; a = bool(((1 &lt;= x) &amp; (x &lt;= 6)).all())</span>
+<span class="sd">        &gt;&gt;&gt; b = bool(abs(x.mean() - 3.5) &lt; 0.02)</span>
+<span class="sd">        &gt;&gt;&gt; a, b</span>
+<span class="sd">        (True, True)</span>
 
 <span class="sd">        """</span>
 
@@ -4956,6 +5033,16 @@
 <span class="sd">        NumPy's for the same range, as there is no buffering of 32-bit</span>
 <span class="sd">        draws for the narrow types.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import dpnp as np</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(42)</span>
+<span class="sd">        &gt;&gt;&gt; x = rng.integers(0, 10, size=10**5)</span>
+<span class="sd">        &gt;&gt;&gt; x.dtype, bool(((0 &lt;= x) &amp; (x &lt; 10)).all())</span>
+<span class="sd">        (dtype('int64'), True)</span>
+<span class="sd">        &gt;&gt;&gt; bool(abs(x.mean() - 4.5) &lt; 0.06)</span>
+<span class="sd">        True</span>
+
 <span class="sd">        """</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_integers</span><span class="p">(</span>
@@ -5007,9 +5094,13 @@
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"high is out of bounds for </span><span class="si">{</span><span class="n">dt_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">_check_order</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">):</span>
-            <span class="c1"># on the truncated bounds, compared exactly</span>
-            <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">high</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">return</span>
+            <span class="c1"># on the truncated bounds, compared exactly. A bound on the</span>
+            <span class="c1"># device, given as None, is taken as the limit of the dtype, so</span>
+            <span class="c1"># that the other one is known to fit it.</span>
+            <span class="k">if</span> <span class="n">low</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">low</span> <span class="o">=</span> <span class="n">lo_lim</span>
+            <span class="k">if</span> <span class="n">high</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">high</span> <span class="o">=</span> <span class="n">hi_lim</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="n">hi_lim</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
                 <span class="n">numpy</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">endpoint</span>
@@ -5039,13 +5130,18 @@
                 <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_on_host</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
             <span class="p">]</span>
-            <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
+            <span class="c1"># NumPy checks the 64-bit types on the truncated bounds, the</span>
+            <span class="c1"># narrower ones on the bounds as given</span>
+            <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">&lt;</span> <span class="mi">8</span><span class="p">:</span>
+                <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
             <span class="c1"># exact integers, truncated as in NumPy, since max + 1 fits the</span>
             <span class="c1"># wide type only after the shift</span>
             <span class="n">host</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="kc">None</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">frompyfunc</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)(</span><span class="n">x</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">host</span>
             <span class="p">]</span>
+            <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">==</span> <span class="mi">8</span><span class="p">:</span>
+                <span class="n">_check_limits</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
             <span class="n">_check_order</span><span class="p">(</span><span class="o">*</span><span class="n">host</span><span class="p">)</span>
 
             <span class="k">def</span><span class="w"> </span><span class="nf">_to_bound</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exact</span><span class="p">,</span> <span class="n">shift</span><span class="p">):</span>
@@ -5056,9 +5152,9 @@
                     <span class="k">return</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">shift</span> <span class="k">if</span> <span class="n">shift</span> <span class="k">else</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
                     <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">exact</span><span class="p">)</span> <span class="o">-</span> <span class="n">shift</span>
-                <span class="n">x</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">exact</span> <span class="o">-</span> <span class="n">shift</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">wide</span><span class="p">)</span>
-                <span class="n">x</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
-                <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+                <span class="c1"># cast on the host, so that the bound is copied once</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">exact</span> <span class="o">-</span> <span class="n">shift</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
 
             <span class="n">low</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
             <span class="n">high</span> <span class="o">=</span> <span class="n">_to_bound</span><span class="p">(</span><span class="n">high</span><span class="p">,</span> <span class="n">host</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">endpoint</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
