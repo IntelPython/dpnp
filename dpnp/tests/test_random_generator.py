@@ -1336,6 +1336,15 @@ class TestFloatMethods:
         assert numpy.isin(res, (0.0, 1.0)).all()
         assert abs(res.mean() - 0.5) < 0.01
 
+    # Cheng's algorithms BC and BB
+    @pytest.mark.parametrize("a, b", [(2.0, 0.5), (1000.0, 1.1)])
+    def test_beta_next_to_one_float32(self, a, b):
+        # the rounding of the sum of the ratio skipped every other float
+        x = default_rng(0).beta(a, b, size=2 * 10**6, dtype=dpnp.float32)
+        x = dpnp.asnumpy(x).astype(numpy.float64)
+        k = numpy.round((1 - x[x > 1 - 2.0**-20]) * 2**24).astype(numpy.int64)
+        assert (numpy.bincount(k, minlength=7)[1:7] > 0).all()
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     def test_beta_large(self, dtype):
         # the sum of the two gamma draws overflowed, giving 0

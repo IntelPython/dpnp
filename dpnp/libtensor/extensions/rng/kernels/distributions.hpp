@@ -185,6 +185,14 @@ T standard_gamma(BitGenT &bg, StandardNormal<T> &normal, const T shape)
     }
 }
 
+// x / sum, where sum is x + y rounded. Next to 1 that rounding would skip
+// every other value of T, so a result above 1/2 is taken from y / sum.
+template <typename T>
+T fraction_of_sum(const T x, const T y, const T sum)
+{
+    return (x > y) ? T(1) - y / sum : x / sum;
+}
+
 // Cheng's algorithm BB, for 1 < min(a, b) and max(a, b) < 2**24
 template <typename T, typename BitGenT>
 T beta_cheng_bb(BitGenT &bg, const T aa, const T bb)
@@ -227,7 +235,8 @@ T beta_cheng_bb(BitGenT &bg, const T aa, const T bb)
             break;
         }
     }
-    return (aa == a) ? w / (b + w) : b / (b + w);
+    return (aa == a) ? fraction_of_sum<T>(w, b, b + w)
+                     : fraction_of_sum<T>(b, w, b + w);
 }
 
 // Cheng's algorithm BC, for min(a, b) <= 1 < max(a, b) < 2**24.
@@ -288,7 +297,8 @@ T beta_cheng_bc(BitGenT &bg, const T aa, const T bb)
         }
     }
     // a/(a + w) or w/(a + w)
-    return (aa == a) ? a * e / X : b / X;
+    return (aa == a) ? fraction_of_sum<T>(a * e, b, X)
+                     : fraction_of_sum<T>(b, a * e, X);
 }
 
 // Johnk's algorithm when both parameters are at most one, as in NumPy's
