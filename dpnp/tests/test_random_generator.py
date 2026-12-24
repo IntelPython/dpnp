@@ -3341,6 +3341,27 @@ class TestPermutations:
         assert len(counts) == 6
         assert (abs(counts - n / 6) < 5 * numpy.sqrt(n / 6)).all()
 
+    def test_permutation_from_equal_random_bits(self):
+        # permutation's own keys have too many random bits to tie, so give
+        # the kernel rows of equal ones, which it has to shuffle
+        rows, n = 60000, 6
+        keys = dpnp.tile(dpnp.arange(n, dtype=dpnp.uint32), (rows, 1))
+        res = dpnp.empty((rows, n), dtype=dpnp.int64)
+        bitgen = Philox4x3210(0)
+        bitgen._fill(ri._permutation_from_keys, (keys, 3, n), res)
+        res = dpnp.asnumpy(res)
+        assert (numpy.sort(res, axis=1) == numpy.arange(n)).all()
+        for col in (0, n - 1):
+            counts = numpy.bincount(res[:, col], minlength=n)
+            assert (abs(counts - rows / n) < 5 * numpy.sqrt(rows / n)).all()
+
+    def test_permutation_radix_sort(self):
+        # rows of 2**16 elements and more take the radix sort
+        n = 2**16 + 1
+        res = dpnp.asnumpy(default_rng(13).permutation(n))
+        assert_array_equal(numpy.sort(res), numpy.arange(n))
+        assert (res != numpy.arange(n)).any()
+
     def test_shuffle(self):
         rng = default_rng(14)
         x = dpnp.arange(20)
