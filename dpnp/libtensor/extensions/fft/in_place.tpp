@@ -118,10 +118,12 @@ std::pair<sycl::event, sycl::event>
         throw std::runtime_error(error_msg.str());
     }
 
+    // the Python object already wrapping `descr`, which the FFT uses until done
+    const py::object py_descr = py::cast(&descr);
     sycl::event args_ev =
-        dpnp::utils::keep_args_alive(exec_q, {in_out}, {fft_event});
+        dpnp::utils::keep_args_alive(exec_q, {py_descr, in_out}, {fft_event});
 
-    return std::make_pair(fft_event, args_ev);
+    return std::make_pair(args_ev, fft_event);
 }
 
 } // namespace dpnp::extensions::fft

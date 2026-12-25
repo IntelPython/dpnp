@@ -26,6 +26,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
 
+#include <memory>
 #include <stdexcept>
 
 #include <pybind11/pybind11.h>
@@ -72,7 +73,7 @@ static sycl::event potrf_batch_impl(sycl::queue &exec_q,
                                     const std::int64_t lda,
                                     const std::int64_t stride_a,
                                     const std::int64_t batch_size,
-                                    std::vector<sycl::event> &host_task_events,
+                                    std::vector<sycl::event> &cleanup_events,
                                     const std::vector<sycl::event> &depends)
 {
     type_utils::validate_type_for_device<T>(exec_q);
@@ -166,14 +167,11 @@ static sycl::event potrf_batch_impl(sycl::queue &exec_q,
         throw std::runtime_error(error_msg.str());
     }
 
-    sycl::event clean_up_event = exec_q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(potrf_batch_event);
-        auto ctx = exec_q.get_context();
-        cgh.host_task([ctx, scratchpad]() {
-            dpnp::tensor::alloc_utils::sycl_free_noexcept(scratchpad, ctx);
-        });
-    });
-    host_task_events.push_back(clean_up_event);
+    using dpnp::tensor::alloc_utils::USMDeleter;
+    sycl::event clean_up_event = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, {potrf_batch_event},
+        std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)));
+    cleanup_events.push_back(clean_up_event);
     return potrf_batch_event;
 }
 
@@ -227,13 +225,13 @@ std::pair<sycl::event, sycl::event>
     const oneapi::mkl::uplo uplo_val =
         static_cast<oneapi::mkl::uplo>(upper_lower);
 
-    std::vector<sycl::event> host_task_events;
+    std::vector<sycl::event> cleanup_events;
     sycl::event potrf_batch_ev =
         potrf_batch_fn(exec_q, uplo_val, n, a_array_data, lda, stride_a,
-                       batch_size, host_task_events, depends);
+                       batch_size, cleanup_events, depends);
 
     sycl::event args_ev =
-        dpnp::utils::keep_args_alive(exec_q, {a_array}, host_task_events);
+        dpnp::utils::keep_args_alive(exec_q, {a_array}, cleanup_events);
 
     return std::make_pair(args_ev, potrf_batch_ev);
 }

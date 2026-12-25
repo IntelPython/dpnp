@@ -1382,14 +1382,13 @@ sycl::event reduction_over_group_temps_strided_impl(
             remaining_reduction_nelems, reductions_per_wi, reduction_groups,
             in_out_iter_indexer, reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -1613,14 +1612,13 @@ sycl::event reduction_axis1_over_group_temps_contig_impl(
             remaining_reduction_nelems, reductions_per_wi, reduction_groups,
             in_out_iter_indexer, reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -1846,14 +1844,13 @@ sycl::event reduction_axis0_over_group_temps_contig_impl(
             remaining_reduction_nelems, reductions_per_wi, reduction_groups,
             in_out_iter_indexer, reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -2764,14 +2761,13 @@ sycl::event search_over_group_temps_strided_impl(
                 reductions_per_wi, reduction_groups, in_out_iter_indexer,
                 reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner, val_tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner, val_tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -3037,14 +3033,13 @@ sycl::event search_axis1_over_group_temps_contig_impl(
                 reductions_per_wi, reduction_groups, in_out_iter_indexer,
                 reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner, val_tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner, val_tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -3305,14 +3300,13 @@ sycl::event search_axis0_over_group_temps_contig_impl(
                 reductions_per_wi, reduction_groups, in_out_iter_indexer,
                 reduction_indexer, {dependent_ev});
 
-        sycl::event cleanup_host_task_event =
-            dpnp::tensor::alloc_utils::async_smart_free(
-                exec_q, {final_reduction_ev}, tmp_owner, vals_tmp_owner);
+        sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+            exec_q, {final_reduction_ev}, tmp_owner, vals_tmp_owner);
 
-        // FIXME: do not return host-task event
-        //   Instead collect all host-tasks to a list
+        // FIXME: do not return cleanup event
+        //   Instead collect all cleanup events to a list
 
-        return cleanup_host_task_event;
+        return cleanup_event;
     }
 }
 
@@ -3895,14 +3889,13 @@ sycl::event
             remaining_reduction_nelems, reductions_per_wi, reduction_groups,
             in_out_iter_indexer, tmp_reduction_indexer, {dependent_ev});
 
-    sycl::event cleanup_host_task_event =
-        dpnp::tensor::alloc_utils::async_smart_free(
-            exec_q, {final_reduction_ev}, tmp_owner);
+    sycl::event cleanup_event = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, {final_reduction_ev}, tmp_owner);
 
-    // FIXME: do not return host-task event
-    //   Instead collect all host-tasks to a list
+    // FIXME: do not return cleanup event
+    //   Instead collect all cleanup events to a list
 
-    return cleanup_host_task_event;
+    return cleanup_event;
 }
 
 typedef sycl::event (*minmax_strided_impl_fn_ptr)(
