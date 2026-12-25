@@ -69,7 +69,7 @@ function(build_dpnp_cython_ext _trgt _src _dest)
             COMMAND
                 ${CMAKE_COMMAND} -DSOURCE_FILE=${_generated_src}
                 -DDEST=${CMAKE_CURRENT_SOURCE_DIR} -P
-                ${CMAKE_SOURCE_DIR}/dpnp/cmake/copy_existing.cmake
+                ${CMAKE_SOURCE_DIR}/cmake/copy_existing.cmake
             DEPENDS ${_trgt}
             VERBATIM
             COMMENT
@@ -150,7 +150,7 @@ function(build_dpnp_tensor_ext _trgt _src _dest)
             COMMAND
                 ${CMAKE_COMMAND} -DSOURCE_FILE=${_generated_src}
                 -DDEST=${CMAKE_CURRENT_SOURCE_DIR} -P
-                ${CMAKE_SOURCE_DIR}/dpnp/cmake/copy_existing.cmake
+                ${CMAKE_SOURCE_DIR}/cmake/copy_existing.cmake
             DEPENDS ${_trgt}
             VERBATIM
             COMMENT

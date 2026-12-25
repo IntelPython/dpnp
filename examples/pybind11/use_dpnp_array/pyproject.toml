@@ -7,6 +7,8 @@ requires = [
 ]
 
 [project]
+# The extension imports dpnp at run time too
+dependencies = ["dpnp"]
 description = "Example of using dpnp::tensor::usm_ndarray with pybind11"
 name = "use_dpnp_array"
 version = "0.0.1"

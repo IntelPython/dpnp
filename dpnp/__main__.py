@@ -66,7 +66,7 @@ def print_tensor_include_flags() -> None:
 def print_cmake_dir() -> None:
     """Prints directory with dpnp-config.cmake"""
     dpnp_dir = _dpnp_dir()
-    cmake_dir = os.path.join(dpnp_dir, "resources", "cmake")
+    cmake_dir = os.path.join(dpnp_dir, "cmake")
     print(cmake_dir)
 
 
