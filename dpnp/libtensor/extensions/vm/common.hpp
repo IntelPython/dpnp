@@ -62,7 +62,7 @@ using vm_gil_release = py::gil_scoped_release;
 namespace py_internal
 {
 // On a GPU, oneMKL VM can access host USM before `depends` complete.
-// TODO: remove once it is fixed in oneMKL
+// TODO: remove once it is fixed in oneMKL (internal MKLD-20608)
 inline bool is_host_usm_on_gpu(const sycl::queue &exec_q,
                                std::initializer_list<const char *> ptrs)
 {
