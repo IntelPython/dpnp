@@ -124,7 +124,7 @@ architecture, such as ``sm_80``, pass it explicitly:
 
     python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
         --compiler-root="$SYCL_ROOT/bin" \
-        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/cmake/Modules" \
         --target-cuda=sm_80
 
 Without an architecture, the build uses ``sm_50``. That target supports a wider
@@ -149,7 +149,7 @@ Then pass one of the reported names, such as ``gfx90a``:
 
     python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
         --compiler-root="$SYCL_ROOT/bin" \
-        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/cmake/Modules" \
         --target-hip=gfx90a
 
 Multiple targets
@@ -161,7 +161,7 @@ The build script can enable CUDA and AMD targets together:
 
     python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
         --compiler-root="$SYCL_ROOT/bin" \
-        --cmake-opts="-DIntelSYCL_DIR=$PWD/dpnp/backend/cmake/Modules" \
+        --cmake-opts="-DIntelSYCL_DIR=$PWD/cmake/Modules" \
         --target-cuda --target-hip=gfx90a
 
 Either custom target enables oneMath. You can also pass ``--onemath`` to
