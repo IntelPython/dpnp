@@ -28,7 +28,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -59,6 +61,21 @@ using vm_gil_release = py::gil_scoped_release;
 
 namespace py_internal
 {
+// On a GPU, oneMKL VM can access host USM before `depends` complete.
+// TODO: remove once it is fixed in oneMKL (internal MKLD-20608)
+inline bool is_host_usm_on_gpu(const sycl::queue &exec_q,
+                               std::initializer_list<const char *> ptrs)
+{
+    if (!exec_q.get_device().is_gpu()) {
+        return false;
+    }
+
+    const sycl::context &ctx = exec_q.get_context();
+    return std::any_of(ptrs.begin(), ptrs.end(), [&ctx](const char *ptr) {
+        return sycl::get_pointer_type(ptr, ctx) == sycl::usm::alloc::host;
+    });
+}
+
 template <typename output_typesT, typename contig_dispatchT>
 bool need_to_call_unary_ufunc(sycl::queue &exec_q,
                               const dpnp::tensor::usm_ndarray &src,
@@ -87,6 +104,10 @@ bool need_to_call_unary_ufunc(sycl::queue &exec_q,
 
     // check that queues are compatible
     if (!dpnp::utils::queues_are_compatible(exec_q, {src, dst})) {
+        return false;
+    }
+
+    if (is_host_usm_on_gpu(exec_q, {src.get_data(), dst.get_data()})) {
         return false;
     }
 
@@ -186,6 +207,11 @@ bool need_to_call_unary_two_outputs_ufunc(
 
     // check that queues are compatible
     if (!dpnp::utils::queues_are_compatible(exec_q, {src, dst1, dst2})) {
+        return false;
+    }
+
+    if (is_host_usm_on_gpu(
+            exec_q, {src.get_data(), dst1.get_data(), dst2.get_data()})) {
         return false;
     }
 
@@ -296,6 +322,11 @@ bool need_to_call_binary_ufunc(sycl::queue &exec_q,
 
     // check that queues are compatible
     if (!dpnp::utils::queues_are_compatible(exec_q, {src1, src2, dst})) {
+        return false;
+    }
+
+    if (is_host_usm_on_gpu(
+            exec_q, {src1.get_data(), src2.get_data(), dst.get_data()})) {
         return false;
     }
 
