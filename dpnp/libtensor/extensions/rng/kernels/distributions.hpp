@@ -381,10 +381,11 @@ T beta(BitGenT &bg, StandardNormal<T> &normal, const T a, const T b)
 
     const T Ga = standard_gamma<T>(bg, normal, a);
     const T Gb = standard_gamma<T>(bg, normal, b);
-    // as above; this is Ga / Ga when Gb underflows
-    T res = Ga / (Ga + Gb);
+    // this is 1 when Gb underflows
+    T res = fraction_of_sum<T>(Ga, Gb, Ga + Gb);
     if (sycl::isinf(Ga + Gb)) {
-        // the sum of two large finite draws overflows; halving is exact
+        // the sum of two large finite draws overflows; halving is exact. An
+        // infinite Ga gives NaN, as in NumPy.
         res = (Ga * T(0.5)) / (Ga * T(0.5) + Gb * T(0.5));
     }
     return (res > T(1)) ? T(1) : res;

@@ -1351,6 +1351,21 @@ class TestFloatMethods:
         x = default_rng(0).beta(1.0000001, 0.1, size=10**7, dtype=dpnp.float32)
         assert (x < 1e-8).sum() <= 2
 
+    def test_beta_gamma_ratio_next_to_one_float32(self):
+        # 1 - x is close to an exponential of scale 2**-24, so x rounds to 1
+        # for 1 - exp(-1/2) of the samples, and was 1 for over half of them
+        x = default_rng(0).beta(2.0**24, 1, size=10**6, dtype=dpnp.float32)
+        assert abs(float((x == 1).mean()) - 0.39347) < 0.005
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize(
+        "a, b", [(numpy.inf, 2.0), (2.0, numpy.inf), (numpy.inf, numpy.inf)]
+    )
+    def test_beta_infinite_param(self, a, b, dtype):
+        res = default_rng(0).beta(a, b, size=5, dtype=dtype)
+        expected = numpy.random.default_rng(0).beta(a, b, size=5)
+        assert_array_equal(res, expected.astype(dtype))
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     def test_beta_large(self, dtype):
         # the sum of the two gamma draws overflowed, giving 0
