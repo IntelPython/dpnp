@@ -1002,6 +1002,8 @@ class TestLegacy:
             ("uniform", (0.0, "x")),
             ("triangular", ("x", 1.0, 2.0)),
             ("choice", (1, None, True, "x")),
+            ("multinomial", (5, "x")),
+            ("dirichlet", ("x",)),
         ],
     )
     def test_complex_device_checked_param(self, name, args):
@@ -1012,6 +1014,19 @@ class TestLegacy:
         _assert_same_error(
             lambda: getattr(numpy.random.RandomState(0), name)(*np_args),
             lambda: getattr(RandomState(0), name)(*dp_args),
+        )
+
+    @pytest.mark.parametrize("dtype", [numpy.complex64, object])
+    @pytest.mark.parametrize(
+        "name, args", [("multinomial", (5, "x")), ("dirichlet", ("x",))]
+    )
+    def test_unsafe_host_param(self, name, args, dtype):
+        # the cast comes before the check of the values
+        x = numpy.array([-1, 0], dtype=dtype)
+        args = [x if isinstance(a, str) else a for a in args]
+        _assert_same_error(
+            lambda: getattr(numpy.random.RandomState(0), name)(*args),
+            lambda: getattr(RandomState(0), name)(*args),
         )
 
     @pytest.mark.parametrize("xp", [numpy, dpnp])

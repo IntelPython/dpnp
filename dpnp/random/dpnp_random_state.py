@@ -60,6 +60,7 @@ from ._generator import (
     _as_int64,
     _check_arrays,
     _check_constraint,
+    _check_host_cast,
     _host_or_nan,
     _int64,
     _is_array,
@@ -529,6 +530,7 @@ class RandomState:
         if dpnp.is_supported_array_type(alpha):
             # the Generator copies alpha to the host anyway
             alpha = dpnp.asnumpy(alpha)
+        _check_host_cast(alpha)
         if numpy.ndim(alpha) == 1:
             if numpy.any(numpy.asarray(alpha, dtype=numpy.float64) <= 0):
                 raise ValueError("alpha <= 0")
@@ -708,6 +710,7 @@ class RandomState:
         # Generator.multinomial picks NumPy's message from the type of pvals
         pvals_arr = pvals
         if not dpnp.is_supported_array_type(pvals_arr):
+            _check_host_cast(pvals_arr)
             pvals_arr = numpy.asarray(pvals_arr, dtype=numpy.float64)
         ndim = pvals_arr.ndim
         if ndim == 0:

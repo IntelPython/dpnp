@@ -3228,9 +3228,9 @@ class Generator:
             _check_host_cast(pvals)
             pvals = numpy.asarray(pvals, dtype=numpy.float64)
         else:
-            _check_device_cast(pvals, ft)
             # a usm_ndarray has no sum method for the checks
             pvals = dpnp.asarray(pvals)
+            _check_not_complex(pvals)
         if pvals.ndim == 0 or pvals.shape[-1] == 0:
             raise ValueError(
                 "pvals must have at least 1 dimension and the last dimension "
@@ -3739,11 +3739,9 @@ class Generator:
         if p is not None:
             ft = self._discrete_float_type()
             if dpnp.is_supported_array_type(p):
-                _check_device_cast(p, ft)
                 p_dev = dpnp.asarray(p)
-                if self._check_device:
-                    # NumPy converts p to float64 before its other checks
-                    _check_not_complex(p_dev)
+                # NumPy converts p to float64 before its other checks
+                _check_not_complex(p_dev)
             else:
                 atol = numpy.sqrt(numpy.finfo(numpy.float64).eps)
                 if isinstance(p, numpy.ndarray) and numpy.issubdtype(
