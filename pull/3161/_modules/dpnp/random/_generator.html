@@ -4190,6 +4190,7 @@
         <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">alpha</span><span class="p">):</span>
             <span class="n">alpha</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
+        <span class="n">_check_host_cast</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
         <span class="n">alpha</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">alpha</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -4371,7 +4372,10 @@
         <span class="n">pvals_dtype</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">on_host</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">pvals</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">on_host</span><span class="p">:</span>
+            <span class="n">_check_host_cast</span><span class="p">(</span><span class="n">pvals</span><span class="p">)</span>
             <span class="n">pvals</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">ft</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">pvals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">pvals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"pvals must have at least 1 dimension and the last dimension "</span>
@@ -4432,9 +4436,15 @@
         <span class="k">if</span> <span class="n">host_p</span><span class="p">:</span>
             <span class="n">remaining</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">pvals</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
+            <span class="n">pvals</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+                <span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span>
+            <span class="p">)</span>
             <span class="n">remaining</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
-        <span class="n">dn</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">else</span> <span class="n">n</span>
+        <span class="n">dn</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">_is_array</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">n</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
             <span class="n">pj</span> <span class="o">=</span> <span class="n">pvals</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">host_p</span><span class="p">:</span>
@@ -4492,7 +4502,7 @@
 
 <span class="sd">        """</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">colors</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_queues</span><span class="p">(</span><span class="n">colors</span><span class="p">,</span> <span class="n">nsample</span><span class="p">)</span>
         <span class="n">validate_usm_type</span><span class="p">(</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">usm_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">usm_type</span> <span class="o">=</span> <span class="n">_usm_type_of</span><span class="p">(</span><span class="n">colors</span><span class="p">,</span> <span class="n">nsample</span><span class="p">)</span>
@@ -4880,7 +4890,9 @@
 
         <span class="n">p_host</span> <span class="o">=</span> <span class="n">p_check</span> <span class="o">=</span> <span class="n">log_p</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">ft</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_float_type</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">is_supported_array_type</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
+                <span class="n">_check_device_cast</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ft</span><span class="p">)</span>
                 <span class="n">p_dev</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">atol</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
@@ -4904,7 +4916,6 @@
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msgs</span><span class="p">[</span><span class="s2">"p_neg"</span><span class="p">])</span>
                 <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">p_sum</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">atol</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msgs</span><span class="p">[</span><span class="s2">"p_sum"</span><span class="p">])</span>
-            <span class="n">ft</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_float_type</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">p_host</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">replace</span><span class="p">:</span>
                 <span class="n">p_dev</span> <span class="o">=</span> <span class="n">dpnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
                     <span class="n">p_dev</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ft</span><span class="p">,</span> <span class="n">usm_type</span><span class="o">=</span><span class="n">usm_type</span><span class="p">,</span> <span class="n">sycl_queue</span><span class="o">=</span><span class="n">queue</span>
