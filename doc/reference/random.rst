@@ -60,17 +60,27 @@ Differences from NumPy
 * The discrete distributions return ``int64`` values. They compute in double
   precision on devices supporting it, and in single precision otherwise.
   There, the streams differ from the ones of devices with double precision,
-  and some samples are only multiples of a power of two: the ones above
-  ``2**24`` of ``geometric``, ``logseries`` and ``zipf``, and the ones of
-  ``poisson`` and ``binomial`` with a standard deviation above about
-  ``2**22``. Single precision also leaves out probabilities below about
-  ``2**-24``, which cuts the far tails of ``binomial`` and thins the large
-  values of ``zipf`` for a small ``a``, and ``negative_binomial`` with a
-  large ``n`` is slightly biased, as single-precision ``gamma`` of a large
-  shape is.
+  and the samples of ``poisson`` and ``binomial`` with a standard deviation
+  above about ``2**22`` are only multiples of a power of two. Single
+  precision also leaves out probabilities below about ``2**-24``, which cuts
+  the far tails of ``binomial`` and thins the large values of ``zipf`` for a
+  small ``a``, and ``negative_binomial`` with a large ``n`` is slightly
+  biased, as single-precision ``gamma`` of a large shape is.
 * ``zipf`` follows the Zipf distribution truncated to the largest ``int64``.
   NumPy's rejection test rounds to accepting every sample above ``2**53``,
   which makes its tail too heavy for ``a`` close to 1.
+* ``multivariate_hypergeometric`` requires ``sum(colors)`` below ``10**9``
+  for the ``"count"`` method too.
+* ``dirichlet`` draws from the logarithms of gamma variates where NumPy
+  breaks a stick, for ``alpha`` all below 0.1, so that small components are
+  0 only where they underflow, while NumPy's stick rounds many more of its
+  later components to 0.
+* ``choice`` always returns a sample without replacement in random order,
+  so its ``shuffle`` parameter has no effect.
+* ``p`` of ``choice`` and ``pvals`` of ``multinomial`` are only checked when
+  they are on the host, as the other parameters are.
+* :meth:`Generator.shuffle` only accepts an array on the device, a
+  :class:`dpnp.ndarray` or :class:`dpnp.tensor.usm_ndarray`, as in CuPy.
 * Generators and bit generators cannot be pickled or deep-copied, and the
   bit generators have no ``advance`` or ``jumped`` method.
 
@@ -105,6 +115,19 @@ Simple random data
 
    Generator.integers
    Generator.random
+   Generator.choice
+   Generator.bytes
+
+Permutations
+^^^^^^^^^^^^
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   Generator.shuffle
+   Generator.permutation
+   Generator.permuted
 
 Distributions
 ^^^^^^^^^^^^^
@@ -116,6 +139,7 @@ Distributions
    Generator.beta
    Generator.binomial
    Generator.chisquare
+   Generator.dirichlet
    Generator.exponential
    Generator.f
    Generator.gamma
@@ -126,6 +150,9 @@ Distributions
    Generator.logistic
    Generator.lognormal
    Generator.logseries
+   Generator.multinomial
+   Generator.multivariate_hypergeometric
+   Generator.multivariate_normal
    Generator.negative_binomial
    Generator.noncentral_chisquare
    Generator.noncentral_f

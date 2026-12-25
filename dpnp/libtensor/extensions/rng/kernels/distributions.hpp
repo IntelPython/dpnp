@@ -1055,6 +1055,39 @@ std::int64_t negative_binomial(BitGenT &bg,
     return poisson<T>(bg, Y);
 }
 
+// 64 bits mixed from the words of the uniforms u and v, the top ones the best
+template <typename T>
+std::uint64_t mix_bits(const T u, const T v)
+{
+    using UIntT = std::conditional_t<std::is_same_v<T, double>, std::uint64_t,
+                                     std::uint32_t>;
+
+    // Fibonacci hashing: the multiples of these odd constants are spread
+    // evenly over the range of the top bits
+    return sycl::bit_cast<UIntT>(u) * 0x9E3779B97F4A7C15ULL +
+           sycl::bit_cast<UIntT>(v) * 0xD1B54A32D192ED03ULL;
+}
+
+// The sample x, on [1, 2**63), as an integer. In T, x takes only the
+// integers T holds, all even above 2**24 in float, or 2**53 in double, while
+// the distribution of a sample this large is flat over the integers sharing
+// its leading bits, so its other bits are replaced. They are mixed from the
+// uniforms u and v that gave x, as a draw for them in a branch rarely taken
+// made the samplers up to 1.6 times slower on CPU devices.
+template <typename T>
+std::int64_t fill_low_bits(const T x, const T u, const T v)
+{
+    constexpr int kept_bits = std::numeric_limits<T>::digits - 4;
+
+    const std::uint64_t k = static_cast<std::uint64_t>(x);
+    const int low = 64 - static_cast<int>(sycl::clz(k)) - kept_bits;
+    if (low <= 0) {
+        return static_cast<std::int64_t>(k);
+    }
+    return static_cast<std::int64_t>(((k >> low) << low) |
+                                     (mix_bits<T>(u, v) >> (64 - low)));
+}
+
 template <typename T, typename BitGenT>
 std::int64_t geometric(BitGenT &bg, const T p)
 {
@@ -1083,15 +1116,15 @@ std::int64_t geometric(BitGenT &bg, const T p)
         return X;
     }
 
-    // inversion
-    // a uniform of exactly 0, once in 2**24 draws in float, gives z = 0
-    const T z = sycl::fmax(
-        sycl::ceil(-standard_exponential<T>(bg) / sycl::log1p(-p)), T(1));
+    // inversion, by a standard exponential -log1p(-U); a U of exactly 0,
+    // once in 2**24 draws in float, gives z = 0
+    const T U = bg.template next_uniform<T>();
+    const T z = sycl::fmax(sycl::ceil(sycl::log1p(-U) / sycl::log1p(-p)), T(1));
     // the smallest value above INT64_MAX in both float and double
     if (z >= T(9.223372036854775808e18)) {
         return std::numeric_limits<std::int64_t>::max();
     }
-    return static_cast<std::int64_t>(z);
+    return fill_low_bits<T>(z, U, T(0));
 }
 
 // r is log1p(-p), given by the host in double precision for a p close to
@@ -1123,7 +1156,7 @@ std::int64_t logseries(BitGenT &bg, const T p, const T r_host)
             if (!(result >= T(1) && result < T(9.223372036854775808e18))) {
                 continue;
             }
-            return static_cast<std::int64_t>(result);
+            return fill_low_bits<T>(result, U, V);
         }
         if (V >= q) {
             return 1;
@@ -1170,7 +1203,7 @@ std::int64_t zipf(BitGenT &bg, const T a)
         const T tm1 = sycl::expm1(am1 * sycl::log1p(T(1) / X));
         const T t = T(1) + tm1;
         if (V * X * tm1 / bm1 <= t / b) {
-            return static_cast<std::int64_t>(X);
+            return fill_low_bits<T>(X, U01, V);
         }
     }
 }
