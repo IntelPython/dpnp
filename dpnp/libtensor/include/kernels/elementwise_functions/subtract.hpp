@@ -637,4 +637,50 @@ struct SubtractInplaceRowMatrixBroadcastFactory
     }
 };
 
+// In-place column-broadcast wiring for subtract.
+template <typename argT, typename resT>
+class subtract_inplace_col_matrix_broadcast_krn;
+
+template <typename argT, typename resT>
+using SubtractInplaceColMatrixBroadcastingFunctor =
+    elementwise_common::BinaryInplaceColMatrixBroadcastingFunctor<
+        argT,
+        resT,
+        SubtractInplaceFunctor<argT, resT>>;
+
+template <typename argT, typename resT>
+sycl::event subtract_inplace_col_matrix_broadcast_impl(
+    sycl::queue &exec_q,
+    std::vector<sycl::event> &host_tasks,
+    std::size_t n0,
+    std::size_t n1,
+    const char *vec_p,
+    ssize_t vec_offset,
+    char *mat_p,
+    ssize_t mat_offset,
+    const std::vector<sycl::event> &depends = {})
+{
+    return elementwise_common::binary_inplace_col_matrix_broadcast_impl<
+        argT, resT, SubtractInplaceColMatrixBroadcastingFunctor,
+        subtract_inplace_col_matrix_broadcast_krn>(exec_q, host_tasks, n0, n1,
+                                                   vec_p, vec_offset, mat_p,
+                                                   mat_offset, depends);
+}
+
+template <typename fnT, typename T1, typename T2>
+struct SubtractInplaceColMatrixBroadcastFactory
+{
+    fnT get()
+    {
+        if constexpr (!SubtractInplaceTypePairSupport<T1, T2>::is_defined) {
+            fnT fn = nullptr;
+            return fn;
+        }
+        else {
+            fnT fn = subtract_inplace_col_matrix_broadcast_impl<T1, T2>;
+            return fn;
+        }
+    }
+};
+
 } // namespace dpnp::tensor::kernels::subtract

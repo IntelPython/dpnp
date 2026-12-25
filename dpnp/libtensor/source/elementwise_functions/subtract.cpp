@@ -63,6 +63,7 @@ using ew_cmn_ns::binary_contig_matrix_contig_row_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_contig_row_contig_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_strided_impl_fn_ptr_t;
 
+using ew_cmn_ns::binary_inplace_col_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_contig_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_row_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_strided_impl_fn_ptr_t;
@@ -97,6 +98,9 @@ static binary_inplace_strided_impl_fn_ptr_t
     subtract_inplace_strided_dispatch_table[td_ns::num_types][td_ns::num_types];
 static binary_inplace_row_matrix_broadcast_impl_fn_ptr_t
     subtract_inplace_row_matrix_dispatch_table[td_ns::num_types]
+                                              [td_ns::num_types];
+static binary_inplace_col_matrix_broadcast_impl_fn_ptr_t
+    subtract_inplace_col_matrix_dispatch_table[td_ns::num_types]
                                               [td_ns::num_types];
 
 void populate_subtract_dispatch_tables(void)
@@ -165,6 +169,14 @@ void populate_subtract_dispatch_tables(void)
         dtb8;
     dtb8.populate_dispatch_table(subtract_inplace_row_matrix_dispatch_table);
 
+    // function pointers for the in-place c-contig matrix and column
+    // broadcast operation
+    using fn_ns::SubtractInplaceColMatrixBroadcastFactory;
+    DispatchTableBuilder<binary_inplace_col_matrix_broadcast_impl_fn_ptr_t,
+                         SubtractInplaceColMatrixBroadcastFactory, num_types>
+        dtb10;
+    dtb10.populate_dispatch_table(subtract_inplace_col_matrix_dispatch_table);
+
     // which types are supported by the in-place kernels
     using fn_ns::SubtractInplaceTypeMapFactory;
     DispatchTableBuilder<int, SubtractInplaceTypeMapFactory, num_types> dtb9;
@@ -213,6 +225,7 @@ void init_subtract(py::module_ m)
               py::arg("depends") = py::list());
         m.def("_subtract_result_type", subtract_result_type_pyapi, "");
 
+        using impl::subtract_inplace_col_matrix_dispatch_table;
         using impl::subtract_inplace_contig_dispatch_table;
         using impl::subtract_inplace_output_id_table;
         using impl::subtract_inplace_row_matrix_dispatch_table;
@@ -232,7 +245,11 @@ void init_subtract(py::module_ m)
                 // function pointers to handle inplace operation on
                 // c-contig matrix with c-contig row with broadcasting
                 // (may be nullptr)
-                subtract_inplace_row_matrix_dispatch_table);
+                subtract_inplace_row_matrix_dispatch_table,
+                // function pointers to handle inplace operation on
+                // c-contig matrix with c-contig column with broadcasting
+                // (may be nullptr)
+                subtract_inplace_col_matrix_dispatch_table);
         };
         m.def("_subtract_inplace", subtract_inplace_pyapi, "", py::arg("lhs"),
               py::arg("rhs"), py::arg("sycl_queue"),

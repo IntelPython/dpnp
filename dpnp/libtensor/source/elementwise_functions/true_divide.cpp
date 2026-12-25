@@ -75,6 +75,7 @@ using ew_cmn_ns::binary_contig_matrix_contig_row_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_contig_row_contig_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_strided_impl_fn_ptr_t;
 
+using ew_cmn_ns::binary_inplace_col_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_contig_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_row_matrix_broadcast_impl_fn_ptr_t;
 using ew_cmn_ns::binary_inplace_strided_impl_fn_ptr_t;
@@ -111,6 +112,9 @@ static binary_inplace_strided_impl_fn_ptr_t
                                               [td_ns::num_types];
 static binary_inplace_row_matrix_broadcast_impl_fn_ptr_t
     true_divide_inplace_row_matrix_dispatch_table[td_ns::num_types]
+                                                 [td_ns::num_types];
+static binary_inplace_col_matrix_broadcast_impl_fn_ptr_t
+    true_divide_inplace_col_matrix_dispatch_table[td_ns::num_types]
                                                  [td_ns::num_types];
 
 void populate_true_divide_dispatch_tables(void)
@@ -183,6 +187,15 @@ void populate_true_divide_dispatch_tables(void)
                          TrueDivideInplaceRowMatrixBroadcastFactory, num_types>
         dtb9;
     dtb9.populate_dispatch_table(true_divide_inplace_row_matrix_dispatch_table);
+
+    // function pointers for the in-place c-contig matrix and column
+    // broadcast operation
+    using fn_ns::TrueDivideInplaceColMatrixBroadcastFactory;
+    DispatchTableBuilder<binary_inplace_col_matrix_broadcast_impl_fn_ptr_t,
+                         TrueDivideInplaceColMatrixBroadcastFactory, num_types>
+        dtb10;
+    dtb10.populate_dispatch_table(
+        true_divide_inplace_col_matrix_dispatch_table);
 };
 
 template <typename T>
@@ -465,6 +478,7 @@ void init_divide(py::module_ m)
               py::arg("depends") = py::list());
         m.def("_divide_result_type", divide_result_type_pyapi, "");
 
+        using impl::true_divide_inplace_col_matrix_dispatch_table;
         using impl::true_divide_inplace_contig_dispatch_table;
         using impl::true_divide_inplace_output_id_table;
         using impl::true_divide_inplace_row_matrix_dispatch_table;
@@ -484,7 +498,11 @@ void init_divide(py::module_ m)
                 // function pointers to handle inplace operation on
                 // c-contig matrix with c-contig row with broadcasting
                 // (may be nullptr)
-                true_divide_inplace_row_matrix_dispatch_table);
+                true_divide_inplace_row_matrix_dispatch_table,
+                // function pointers to handle inplace operation on
+                // c-contig matrix with c-contig column with broadcasting
+                // (may be nullptr)
+                true_divide_inplace_col_matrix_dispatch_table);
         };
         m.def("_divide_inplace", divide_inplace_pyapi, "", py::arg("lhs"),
               py::arg("rhs"), py::arg("sycl_queue"),
