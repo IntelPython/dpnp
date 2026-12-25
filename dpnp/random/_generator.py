@@ -3251,7 +3251,7 @@ class Generator:
 
         """
 
-        self._check_queues(colors)
+        self._check_queues(colors, nsample)
         validate_usm_type(usm_type, allow_none=True)
         if usm_type is None:
             usm_type = _usm_type_of(colors, nsample)

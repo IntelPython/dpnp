@@ -1109,6 +1109,7 @@ def _diff_queue_args(args, device):
     + [
         pytest.param("integers", ["i"]),
         pytest.param("multivariate_hypergeometric", ["i", 2]),
+        pytest.param("multivariate_hypergeometric", [[3, 4], "i"]),
         pytest.param("permuted", ["f"]),
         pytest.param("permuted", [[1.0, 2.0, 3.0, 4.0]], id="permuted-out"),
         pytest.param("random", [4, None], id="random-out"),
