@@ -2924,6 +2924,12 @@ class TestChoice:
             freq = numpy.bincount(res, minlength=4) / n
             assert (abs(freq - p) <= 5 * numpy.sqrt(p * (1 - p) / n)).all()
 
+    @pytest.mark.parametrize("replace", [True, False])
+    def test_complex_device_p(self, replace):
+        p = dpnp.asarray([0.5, 0.5 + 1j], dtype=dpnp.complex64)
+        with assert_raises_regex(TypeError, "Cannot cast"):
+            default_rng(0).choice(2, p=p, replace=replace)
+
     def test_small_sample_without_replacement(self, monkeypatch):
         # a few values of a large population are drawn without permuting it
         def _permuted(*args, **kwargs):

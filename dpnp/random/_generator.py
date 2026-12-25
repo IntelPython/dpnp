@@ -3623,7 +3623,9 @@ class Generator:
 
         p_host = p_check = log_p = None
         if p is not None:
+            ft = self._discrete_float_type()
             if dpnp.is_supported_array_type(p):
+                _check_device_cast(p, ft)
                 p_dev = dpnp.asarray(p)
             else:
                 atol = numpy.sqrt(numpy.finfo(numpy.float64).eps)
@@ -3647,7 +3649,6 @@ class Generator:
                     raise ValueError(msgs["p_neg"])
                 if abs(p_sum - 1.0) > atol:
                     raise ValueError(msgs["p_sum"])
-            ft = self._discrete_float_type()
             if p_host is None or replace:
                 p_dev = dpnp.asarray(
                     p_dev, dtype=ft, usm_type=usm_type, sycl_queue=queue
