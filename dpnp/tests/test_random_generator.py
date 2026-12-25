@@ -1345,6 +1345,12 @@ class TestFloatMethods:
         k = numpy.round((1 - x[x > 1 - 2.0**-20]) * 2**24).astype(numpy.int64)
         assert (numpy.bincount(k, minlength=7)[1:7] > 0).all()
 
+    def test_beta_bc_tail_float32(self):
+        # P(x < 1e-8) is 1e-9, but the rounding of the acceptance test of
+        # algorithm BC let about 2e-6 of the samples there
+        x = default_rng(0).beta(1.0000001, 0.1, size=10**7, dtype=dpnp.float32)
+        assert (x < 1e-8).sum() <= 2
+
     @pytest.mark.parametrize("dtype", float_dtypes)
     def test_beta_large(self, dtype):
         # the sum of the two gamma draws overflowed, giving 0

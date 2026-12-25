@@ -290,9 +290,13 @@ T beta_cheng_bc(BitGenT &bg, const T aa, const T bb)
         if (!(X <= std::numeric_limits<T>::max())) {
             continue;
         }
-        // alpha - (a*e + b) = -a*expm1(-v)
-        if (alpha * sycl::log1p(-a * sycl::expm1(-v) / X) - ln4 >=
-            sycl::log(z)) {
+        // log(alpha/X), where alpha - X = -a*expm1(-v). For X much larger than
+        // alpha, t rounds to -1 and its log1p would accept a draw from far out
+        // in the tail.
+        const T t = -a * sycl::expm1(-v) / X;
+        const T log_ratio =
+            (t < T(-0.5)) ? sycl::log(alpha / X) : sycl::log1p(t);
+        if (alpha * log_ratio - ln4 >= sycl::log(z)) {
             break;
         }
     }
