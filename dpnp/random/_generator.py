@@ -2945,6 +2945,7 @@ class Generator:
         k = len(alpha)
         if dpnp.is_supported_array_type(alpha):
             alpha = dpnp.asnumpy(alpha)
+        _check_host_cast(alpha)
         alpha = numpy.asarray(alpha, dtype=numpy.float64)
         if alpha.ndim != 1:
             raise ValueError(

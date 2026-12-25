@@ -2296,6 +2296,8 @@ class TestChecks:
             ("uniform", (numpy.array([1j]), 2.0)),
             ("uniform", (0.0, numpy.array(2j))),
             ("choice", (2, None, True, numpy.array([0.5, 0.5j]))),
+            ("dirichlet", (numpy.array([1.0, 1j]),)),
+            ("dirichlet", (numpy.array([1.0, 2.0], dtype=object),)),
             # above 1 only in float64, which NumPy's message tells of
             (
                 "multinomial",
@@ -2645,6 +2647,11 @@ class TestMultivariate:
         expected = numpy.random.default_rng(0).dirichlet(alpha)
         res = default_rng(0).dirichlet(alpha, size=3)
         assert_allclose(res, numpy.tile(expected, (3, 1)), rtol=1e-15)
+
+    def test_complex_device_dirichlet(self):
+        alpha = dpnp.asarray([1 + 1j, 2], dtype=dpnp.complex64)
+        with assert_raises_regex(TypeError, "Cannot cast"):
+            default_rng(0).dirichlet(alpha)
 
     def test_dirichlet_shapes(self):
         rng = default_rng(0)
