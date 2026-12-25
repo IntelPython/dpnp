@@ -562,6 +562,7 @@ class TestPCG64DXSM:
         assert ri.halves_per_item == {
             "_random_raw": {u4: 1, u8: 2},
             "_uniform": {f4: 1, f8: 2},
+            "_permutation_keys": {u4: 1, u8: 2},
         }
 
     def test_jumped_streams_differ(self):
@@ -1334,6 +1335,36 @@ class TestFloatMethods:
         res = dpnp.asnumpy(res)
         assert numpy.isin(res, (0.0, 1.0)).all()
         assert abs(res.mean() - 0.5) < 0.01
+
+    # Cheng's algorithms BC and BB
+    @pytest.mark.parametrize("a, b", [(2.0, 0.5), (1000.0, 1.1)])
+    def test_beta_next_to_one_float32(self, a, b):
+        # the rounding of the sum of the ratio skipped every other float
+        x = default_rng(0).beta(a, b, size=2 * 10**6, dtype=dpnp.float32)
+        x = dpnp.asnumpy(x).astype(numpy.float64)
+        k = numpy.round((1 - x[x > 1 - 2.0**-20]) * 2**24).astype(numpy.int64)
+        assert (numpy.bincount(k, minlength=7)[1:7] > 0).all()
+
+    def test_beta_bc_tail_float32(self):
+        # P(x < 1e-8) is 1e-9, but the rounding of the acceptance test of
+        # algorithm BC let about 2e-6 of the samples there
+        x = default_rng(0).beta(1.0000001, 0.1, size=10**7, dtype=dpnp.float32)
+        assert (x < 1e-8).sum() <= 2
+
+    def test_beta_gamma_ratio_next_to_one_float32(self):
+        # 1 - x is close to an exponential of scale 2**-24, so x rounds to 1
+        # for 1 - exp(-1/2) of the samples, and was 1 for over half of them
+        x = default_rng(0).beta(2.0**24, 1, size=10**6, dtype=dpnp.float32)
+        assert abs(float((x == 1).mean()) - 0.39347) < 0.005
+
+    @pytest.mark.parametrize("dtype", float_dtypes)
+    @pytest.mark.parametrize(
+        "a, b", [(numpy.inf, 2.0), (2.0, numpy.inf), (numpy.inf, numpy.inf)]
+    )
+    def test_beta_infinite_param(self, a, b, dtype):
+        res = default_rng(0).beta(a, b, size=5, dtype=dtype)
+        expected = numpy.random.default_rng(0).beta(a, b, size=5)
+        assert_array_equal(res, expected.astype(dtype))
 
     @pytest.mark.parametrize("dtype", float_dtypes)
     def test_beta_large(self, dtype):
@@ -2310,7 +2341,7 @@ class TestDiscreteMethods:
     @pytest.mark.parametrize("device_p", [False, True])
     @pytest.mark.parametrize("n, p", [(100, 0.7), (1000, 0.9), (10**9, 0.7)])
     def test_binomial_reflection(self, n, p, device_p, discrete_precision):
-        # BTPE for 1 - p, which the host gives only for a p on the host
+        # BTRS for 1 - p, which the host gives only for a p on the host
         size = 10**6
         if device_p:
             single = discrete_precision == "single"
@@ -3161,21 +3192,19 @@ class TestMultivariate:
         assert_raises(ValueError, rng.multinomial, [3, 5], [0.2, 0.8], size=3)
 
     def test_multinomial_usm_type_of_params(self, monkeypatch):
-        # parameters of another USM type were copied for every category
-        sample = Generator._discrete_sample
+        bitgen = Philox4x3210(0)
+        fill = bitgen._fill
         usm_types = set()
 
-        def _recorded(self, *args, **kwargs):
+        def _recorded(kernel, params, result, **kwargs):
             usm_types.update(
-                p.usm_type
-                for p in kwargs["kernel_params"]
-                if isinstance(p, dpnp.ndarray)
+                p.usm_type for p in params if isinstance(p, dpnp.ndarray)
             )
-            return sample(self, *args, **kwargs)
+            return fill(kernel, params, result, **kwargs)
 
-        monkeypatch.setattr(Generator, "_discrete_sample", _recorded)
+        monkeypatch.setattr(bitgen, "_fill", _recorded)
         pvals = numpy.full((2, 3), 1 / 3)
-        default_rng(0).multinomial([5, 6], pvals, usm_type="host")
+        Generator(bitgen).multinomial([5, 6], pvals, usm_type="host")
         assert usm_types == {"host"}
 
     @pytest.mark.parametrize("batched", [False, True])
@@ -3190,6 +3219,44 @@ class TestMultivariate:
         res = default_rng(0).multinomial(10**9, pvals, size=size)
         res = dpnp.asnumpy(res).reshape(n, 2)
         assert abs(res[:, 1].mean() - 10.0) < 5 * numpy.sqrt(10.0 / n)
+
+    @pytest.mark.skipif(
+        not has_support_aspect64(), reason="fp64 is required for 1e-16"
+    )
+    @pytest.mark.parametrize("on_device", [False, True])
+    def test_multinomial_p_close_to_1_float64(self, on_device):
+        # 1 - p of the rounded conditional p of the second category gave the
+        # last one 100 trials on average
+        n = 10**4
+        pvals = numpy.array([0.1, numpy.nextafter(0.9, 0), 1e-16])
+        mean = 10**18 * (0.9 - pvals[1])
+        if on_device:
+            pvals = dpnp.asarray(pvals)
+        res = default_rng(0).multinomial(10**18, pvals, size=n)
+        res = dpnp.asnumpy(res)
+        assert abs(res[:, 2].mean() - mean) < 5 * numpy.sqrt(mean / n)
+
+    @pytest.mark.parametrize("q_size", [2, 4])
+    def test_multinomial_complements_unlike_pvals(self, q_size):
+        p = dpnp.get_usm_ndarray(dpnp.full(4, 0.25, dtype=dpnp.float32))
+        q_dt = dpnp.float32 if q_size == 2 else dpnp.int64
+        qv = dpnp.get_usm_ndarray(dpnp.zeros(q_size, dtype=q_dt))
+        res = dpnp.get_usm_ndarray(dpnp.empty((2, 4), dtype=dpnp.int64))
+        q = res.sycl_queue
+        assert_raises_regex(
+            ValueError,
+            "size and type of pvals",
+            ri._multinomial,
+            q,
+            int(ri.engine_id.philox4x32x10),
+            [1],
+            0,
+            0,
+            [10, p, qv],
+            res,
+            double_precision=False,
+            depends=dpu.SequentialOrderManager[q].submitted_events,
+        )
 
     @pytest.mark.parametrize("method", ["marginals", "count"])
     @pytest.mark.parametrize("nsample", [0, 7, 25, 45, 60])
@@ -3295,6 +3362,27 @@ class TestPermutations:
         assert len(counts) == 6
         assert (abs(counts - n / 6) < 5 * numpy.sqrt(n / 6)).all()
 
+    def test_permutation_from_equal_random_bits(self):
+        # permutation's own keys have too many random bits to tie, so give
+        # the kernel rows of equal ones, which it has to shuffle
+        rows, n = 60000, 6
+        keys = dpnp.tile(dpnp.arange(n, dtype=dpnp.uint32), (rows, 1))
+        res = dpnp.empty((rows, n), dtype=dpnp.int64)
+        bitgen = Philox4x3210(0)
+        bitgen._fill(ri._permutation_from_keys, (keys, 3, n), res)
+        res = dpnp.asnumpy(res)
+        assert (numpy.sort(res, axis=1) == numpy.arange(n)).all()
+        for col in (0, n - 1):
+            counts = numpy.bincount(res[:, col], minlength=n)
+            assert (abs(counts - rows / n) < 5 * numpy.sqrt(rows / n)).all()
+
+    def test_permutation_radix_sort(self):
+        # rows of 2**16 elements and more take the radix sort
+        n = 2**16 + 1
+        res = dpnp.asnumpy(default_rng(13).permutation(n))
+        assert_array_equal(numpy.sort(res), numpy.arange(n))
+        assert (res != numpy.arange(n)).any()
+
     def test_shuffle(self):
         rng = default_rng(14)
         x = dpnp.arange(20)
@@ -3378,6 +3466,22 @@ class TestChoice:
         p = dpnp.asarray([0.5, 0.5 + 1j], dtype=dpnp.complex64)
         with assert_raises_regex(TypeError, "Cannot cast"):
             default_rng(0).choice(2, p=p, replace=replace)
+
+    @pytest.mark.skipif(
+        not has_support_aspect64(), reason="fp64 is required for the CDF"
+    )
+    def test_weighted_float32_small_p(self):
+        # a float32 CDF and uniform reach only 1 in 6 of the small categories
+        m = 2**20
+        p = dpnp.full(m + 1, 0.01 / m, dtype=dpnp.float32)
+        p[0] = 0.99
+        res = default_rng(21).choice(m + 1, size=2 * 10**6, p=p)
+        res = dpnp.asnumpy(res)
+        small = res[res > 0]
+        repeats = small.size - numpy.unique(small).size
+        # the expected number of pairs of equal draws
+        expected = small.size**2 / (2 * m)
+        assert abs(repeats - expected) <= 5 * numpy.sqrt(expected) + 5
 
     def test_small_sample_without_replacement(self, monkeypatch):
         # a few values of a large population are drawn without permuting it

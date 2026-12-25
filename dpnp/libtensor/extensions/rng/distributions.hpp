@@ -43,4 +43,5 @@ void init_integers(py::module_ m);
 void init_poisson(py::module_ m);
 void init_binomial(py::module_ m);
 void init_discrete(py::module_ m);
+void init_rows(py::module_ m);
 } // namespace dpnp::extensions::rng
