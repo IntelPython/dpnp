@@ -43,7 +43,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -91,8 +91,7 @@ struct SinFunctor
              * real and imaginary parts of input are finite.
              */
             if (in_re_finite && in_im_finite) {
-                resT res =
-                    exprm_ns::sin(exprm_ns::complex<realT>(in)); // sin(in);
+                resT res = complex_math::csin_finite(in);
                 if (in_re == realT(0)) {
                     res.real(sycl::copysign(realT(0), in_re));
                 }
