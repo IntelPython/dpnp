@@ -83,7 +83,6 @@ class TestDistributionsBeta(RandomDistributionsTestCase):
 )
 class TestDistributionsBinomial(RandomDistributionsTestCase):
 
-    @pytest.mark.skip("n and p params as arrays are not supported")
     @testing.for_signed_dtypes("n_dtype")
     @testing.for_float_dtypes("p_dtype")
     def test_binomial(self, n_dtype, p_dtype):
@@ -433,7 +432,6 @@ class TestDistributionsLogseries(RandomDistributionsTestCase):
         }
     )
 )
-@pytest.mark.skip("multivariate_normal is not fully supported yet")
 class TestDistributionsMultivariateNormal:
 
     def check_distribution(self, dist_func, mean_dtype, cov_dtype, dtype):
