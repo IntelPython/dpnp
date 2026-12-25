@@ -3188,9 +3188,15 @@ class Generator:
         if host_p:
             remaining = numpy.ones_like(pvals[..., 0])
         else:
-            pvals = dpnp.asarray(pvals, dtype=ft, sycl_queue=queue)
+            pvals = dpnp.asarray(
+                pvals, dtype=ft, usm_type=usm_type, sycl_queue=queue
+            )
             remaining = dpnp.ones_like(pvals[..., 0])
-        dn = dpnp.asarray(n, sycl_queue=queue) if _is_array(n) else n
+        dn = (
+            dpnp.asarray(n, usm_type=usm_type, sycl_queue=queue)
+            if _is_array(n)
+            else n
+        )
         for j in range(d - 1):
             pj = pvals[..., j]
             if host_p:

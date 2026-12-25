@@ -2711,6 +2711,24 @@ class TestMultivariate:
         assert_array_equal(res.sum(axis=-1), [4, 7])
         assert_raises(ValueError, rng.multinomial, [3, 5], [0.2, 0.8], size=3)
 
+    def test_multinomial_usm_type_of_params(self, monkeypatch):
+        # parameters of another USM type were copied for every category
+        sample = Generator._discrete_sample
+        usm_types = set()
+
+        def _recorded(self, *args, **kwargs):
+            usm_types.update(
+                p.usm_type
+                for p in kwargs["kernel_params"]
+                if isinstance(p, dpnp.ndarray)
+            )
+            return sample(self, *args, **kwargs)
+
+        monkeypatch.setattr(Generator, "_discrete_sample", _recorded)
+        pvals = numpy.full((2, 3), 1 / 3)
+        default_rng(0).multinomial([5, 6], pvals, usm_type="host")
+        assert usm_types == {"host"}
+
     @pytest.mark.parametrize("batched", [False, True])
     def test_multinomial_p_close_to_1(self, batched, discrete_precision):
         # the complement of a host p was taken after p rounded to float32,
