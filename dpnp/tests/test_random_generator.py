@@ -2296,6 +2296,8 @@ class TestChecks:
             ("uniform", (numpy.array([1j]), 2.0)),
             ("uniform", (0.0, numpy.array(2j))),
             ("choice", (2, None, True, numpy.array([0.5, 0.5j]))),
+            ("multinomial", (5, numpy.array([0.5, 0.5j]))),
+            ("multinomial", (5, numpy.array([0.5, 0.5], dtype=object))),
             ("dirichlet", (numpy.array([1.0, 1j]),)),
             ("dirichlet", (numpy.array([1.0, 2.0], dtype=object),)),
             # above 1 only in float64, which NumPy's message tells of
@@ -2680,6 +2682,11 @@ class TestMultivariate:
         assert_allclose(
             res.var(axis=0), 100 * p * (1 - p), rtol=0.05, atol=1e-12
         )
+
+    def test_complex_device_multinomial(self):
+        pvals = dpnp.asarray([0.5, 0.5 + 1j], dtype=dpnp.complex64)
+        with assert_raises_regex(TypeError, "Cannot cast"):
+            default_rng(0).multinomial(5, pvals)
 
     def test_multinomial_shapes(self, discrete_precision):
         rng = default_rng(9)

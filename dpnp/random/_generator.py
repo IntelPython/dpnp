@@ -3124,7 +3124,10 @@ class Generator:
         pvals_dtype = getattr(pvals, "dtype", None)
         on_host = not dpnp.is_supported_array_type(pvals)
         if on_host:
+            _check_host_cast(pvals)
             pvals = numpy.asarray(pvals, dtype=numpy.float64)
+        else:
+            _check_device_cast(pvals, ft)
         if pvals.ndim == 0 or pvals.shape[-1] == 0:
             raise ValueError(
                 "pvals must have at least 1 dimension and the last dimension "
