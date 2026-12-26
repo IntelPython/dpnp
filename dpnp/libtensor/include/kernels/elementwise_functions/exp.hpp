@@ -90,10 +90,14 @@ struct ExpFunctor
                     }
                     if (!std::isfinite(exp_x)) [[unlikely]] {
                         // exp(x) overflows, but exp(x) * cos(y) or
-                        // exp(x) * sin(y) can be finite
-                        const realT h = sycl::exp(x / realT(2));
-                        return resT{(h * sycl::cos(y)) * h,
-                                    (h * sycl::sin(y)) * h};
+                        // exp(x) * sin(y) can be finite, so multiply by
+                        // exp(k) * exp(x - 2 * k) * exp(k) instead
+                        static constexpr realT k =
+                            std::numeric_limits<realT>::max_exponent / 2;
+                        const realT exp_k = sycl::exp(k);
+                        const realT r = sycl::exp(x - 2 * k);
+                        return resT{((exp_k * sycl::cos(y)) * r) * exp_k,
+                                    ((exp_k * sycl::sin(y)) * r) * exp_k};
                     }
                     return resT{exp_x * sycl::cos(y), exp_x * sycl::sin(y)};
                 }

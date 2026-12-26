@@ -669,6 +669,23 @@ class TestUmath:
         assert_allclose(result.real, expected.real, rtol=1e-5)
         assert_allclose(result.imag, expected.imag, rtol=1e-5)
 
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    def test_exp_complex_overflow_subnormal_imag(self, step, dtype):
+        # exp(x / 2) overflows too, but exp(x) * sin(y) is finite
+        info = numpy.finfo(dtype)
+        x = 2 * numpy.log(info.max) + 0.5
+        y = info.smallest_subnormal * numpy.array([1000, -1000], info.dtype)
+        a = numpy.zeros(step * y.size, dtype=dtype)
+        a[::step].real, a[::step].imag = x, y
+        ia = dpnp.array(a)
+
+        # sin(y) == y, and numpy.exp depends on the C library here
+        expected = numpy.sign(y) * numpy.exp(x + numpy.log(abs(y)))
+        result = dpnp.exp(ia[::step])
+        assert dpnp.isposinf(result.real).all()
+        assert_allclose(result.imag, expected, rtol=1e-4)
+
 
 def test_trigonometric_hyperbolic_aliases():
     a = dpnp.array([-0.5, 0, 0.5])
