@@ -627,23 +627,47 @@ class TestUmath:
         a = xp.arange(10)
         assert_raises(TypeError, getattr(xp, func), a, out)
 
-    # contiguous arrays, so that oneMKL is called where it is supported
+    # step 2 makes a strided array, for which oneMKL is never called
     @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
     @pytest.mark.parametrize("dtype", get_complex_dtypes())
-    @pytest.mark.parametrize(
-        "func, values",
-        [
-            ("log", [0, complex(-0.0, 0), complex(0, -0.0), 1]),
-            ("exp", [complex(numpy.inf, 0), complex(-numpy.inf, 0), 0, 1]),
-        ],
-    )
-    def test_complex_special_values(self, func, values, dtype):
-        a = numpy.array(values, dtype=dtype)
+    @pytest.mark.parametrize("func, step", [("exp", 1), ("exp", 2), ("log", 1)])
+    def test_complex_special_values(self, func, step, dtype):
+        parts = [0.0, -0.0, 1.0, -1.0, numpy.inf, -numpy.inf, numpy.nan]
+        a = numpy.empty(step * len(parts) ** 2, dtype=dtype)
+        a[::step].real = numpy.repeat(parts, len(parts))
+        a[::step].imag = numpy.tile(parts, len(parts))
         ia = dpnp.array(a)
 
-        expected = getattr(numpy, func)(a)
-        result = getattr(dpnp, func)(ia)
-        assert_allclose(result, expected)
+        expected = getattr(numpy, func)(a[::step])
+        result = getattr(dpnp, func)(ia[::step]).asnumpy()
+
+        # signs of zeros and infinities are unspecified for a non-finite y
+        finite_y = numpy.isfinite(a[::step].imag)
+        for res, exp in (
+            (result.real, expected.real),
+            (result.imag, expected.imag),
+        ):
+            assert_allclose(res, exp, rtol=1e-6)
+            mask = finite_y & ~numpy.isnan(exp)
+            assert_array_equal(
+                numpy.signbit(res[mask]), numpy.signbit(exp[mask])
+            )
+
+    @pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    def test_exp_complex_overflow(self, step, dtype):
+        # exp(x) overflows, but a part of exp(x + 1j * y) can be finite
+        x = numpy.log(numpy.finfo(dtype).max) + 0.5
+        y = numpy.array([1.5, -1.5, numpy.pi, 1e-3, 1, 0.0, -0.0])
+        a = numpy.zeros(step * y.size, dtype=dtype)
+        a[::step].real, a[::step].imag = x, y
+        ia = dpnp.array(a)
+
+        expected = numpy.exp(a[::step])
+        result = dpnp.exp(ia[::step])
+        assert_allclose(result.real, expected.real, rtol=1e-5)
+        assert_allclose(result.imag, expected.imag, rtol=1e-5)
 
 
 def test_trigonometric_hyperbolic_aliases():

@@ -94,20 +94,13 @@ static sycl::event exp_contig_impl(sycl::queue &exec_q,
     using resTy = typename OutputType<T>::value_type;
     resTy *y = reinterpret_cast<resTy *>(out_y);
 
-    // On a GPU the default HA mode gives an infinite imaginary part for
-    // exp(inf+0j) in complex128, LA doesn't.
-    // TODO: remove once it is fixed in oneMKL (internal MKLD-20610)
-    const bool use_la =
-        std::is_same_v<T, std::complex<double>> && exec_q.get_device().is_gpu();
-    const auto mode = use_la ? mkl_vm::mode::la : mkl_vm::mode::not_defined;
-
     vm_gil_release lock{};
 
     return mkl_vm::exp(exec_q,
                        n, // number of elements to be calculated
                        a, // pointer `a` containing input vector of size n
                        y, // pointer `y` to the output vector of size n
-                       depends, mode);
+                       depends);
 }
 
 using ew_cmn_ns::unary_contig_impl_fn_ptr_t;
@@ -144,6 +137,18 @@ void init_exp(py::module_ m)
 
     auto exp_need_to_call_pyapi = [&](sycl::queue &exec_q, const arrayT &src,
                                       const arrayT &dst) {
+        // On a GPU oneMKL breaks special values of complex exp that C11 Annex G
+        // and the Array API require: in the default mode for complex64, in
+        // every mode for complex128 (internal MKLD-20610)
+        const int src_typeid =
+            td_ns::usm_ndarray_types().typenum_to_lookup_id(src.get_typenum());
+        const bool is_complex =
+            src_typeid == static_cast<int>(td_ns::typenum_t::CFLOAT) ||
+            src_typeid == static_cast<int>(td_ns::typenum_t::CDOUBLE);
+        if (is_complex && exec_q.get_device().is_gpu()) {
+            return false;
+        }
+
         return py_internal::need_to_call_unary_ufunc(
             exec_q, src, dst, output_typeid_vector, contig_dispatch_vector);
     };
