@@ -5194,6 +5194,16 @@ class TestSolve:
         assert_raises(numpy.linalg.LinAlgError, numpy.linalg.solve, a_np, b_np)
         assert_raises(dpnp.linalg.LinAlgError, dpnp.linalg.solve, a_dp, b_dp)
 
+    @pytest.mark.parametrize("xp", [dpnp, numpy])
+    @pytest.mark.parametrize("singular_id", [0, 1, 2])
+    def test_solve_singular_matrix_3D(self, xp, singular_id):
+        a = numpy.array([[[1, 2], [3, 5]]] * 3, dtype="float32")
+        a[singular_id] = [[1, 2], [2, 4]]
+        b = numpy.ones((3, 2, 1), dtype="float32")
+
+        with pytest.raises(xp.linalg.LinAlgError):
+            xp.linalg.solve(xp.asarray(a), xp.asarray(b))
+
     def test_solve_errors(self):
         a_dp = dpnp.array([[1, 0.5], [0.5, 1]], dtype="float32")
         b_dp = dpnp.array(a_dp, dtype="float32")
