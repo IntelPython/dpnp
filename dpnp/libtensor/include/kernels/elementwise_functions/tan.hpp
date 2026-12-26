@@ -43,7 +43,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -112,8 +112,10 @@ struct TanFunctor
                     return resT{tanh_im, -tanh_re};
                 }
                 const realT tanh_re = sycl::copysign(realT(1), x);
-                const realT tanh_im = sycl::copysign(
-                    realT(0), std::isinf(y) ? y : sycl::sin(y) * sycl::cos(y));
+                const realT tanh_im =
+                    sycl::copysign(realT(0), (y == realT(0) || std::isinf(y))
+                                                 ? y
+                                                 : sycl::sin(y) * sycl::cos(y));
                 return resT{tanh_im, -tanh_re};
             }
             /*
@@ -124,12 +126,13 @@ struct TanFunctor
              */
             if (!std::isfinite(y)) {
                 if (x == realT(0)) {
-                    return resT{q_nan, x};
+                    return resT{q_nan, -x};
                 }
                 return resT{q_nan, q_nan};
             }
             /* ordinary cases */
-            return exprm_ns::tan(exprm_ns::complex<realT>(in)); // tan(in);
+            const resT w = complex_math::ctanh_finite(resT{x, y});
+            return resT{std::imag(w), -std::real(w)};
         }
         else {
             static_assert(std::is_floating_point_v<argT> ||
