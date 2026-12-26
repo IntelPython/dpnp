@@ -17,6 +17,7 @@ from .helper import (
     generate_random_numpy_array,
     get_abs_array,
     get_all_dtypes,
+    get_complex_dtypes,
     get_float_complex_dtypes,
     get_float_dtypes,
     has_support_aspect16,
@@ -625,6 +626,24 @@ class TestUmath:
         func = func_params["func"]
         a = xp.arange(10)
         assert_raises(TypeError, getattr(xp, func), a, out)
+
+    # contiguous arrays, so that oneMKL is called where it is supported
+    @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "func, values",
+        [
+            ("log", [0, complex(-0.0, 0), complex(0, -0.0), 1]),
+            ("exp", [complex(numpy.inf, 0), complex(-numpy.inf, 0), 0, 1]),
+        ],
+    )
+    def test_complex_special_values(self, func, values, dtype):
+        a = numpy.array(values, dtype=dtype)
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(a)
+        result = getattr(dpnp, func)(ia)
+        assert_allclose(result, expected)
 
 
 def test_trigonometric_hyperbolic_aliases():
