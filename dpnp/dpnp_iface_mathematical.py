@@ -1924,6 +1924,11 @@ At least one of `x1` or `x2` must be an array.
 If ``x1.shape != x2.shape``, they must be broadcastable to a common shape
 (which becomes the shape of the output).
 
+For complex data types, the result differs from NumPy in two cases. A zero base
+with a negative exponent gives ``inf+nanj``, following the Python Array API
+standard, where NumPy returns ``nan+nanj``. For an integer exponent, NumPy
+returns NaN if an intermediate product overflows, while DPNP does not.
+
 Examples
 --------
 >>> import dpnp as np
@@ -4027,6 +4032,11 @@ At least one of `x1` or `x2` must be an array.
 
 If ``x1.shape != x2.shape``, they must be broadcastable to a common shape
 (which becomes the shape of the output).
+
+For complex data types, the result differs from NumPy in two cases. A zero base
+with a negative exponent gives ``inf+nanj``, following the Python Array API
+standard, where NumPy returns ``nan+nanj``. For an integer exponent, NumPy
+returns NaN if an intermediate product overflows, while DPNP does not.
 
 Examples
 --------

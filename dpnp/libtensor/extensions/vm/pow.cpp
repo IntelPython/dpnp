@@ -26,7 +26,6 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
 
-#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -67,22 +66,15 @@ namespace tu_ns = dpnp::tensor::type_utils;
  * @brief A factory to define pairs of supported types for which
  * MKL VM library provides support in oneapi::mkl::vm::pow<T> function.
  *
+ * Complex types are left to the libtensor kernel, as oneMKL returns NaN for a
+ * zero exponent with a zero, infinite or NaN base, and is slower.
+ *
  * @tparam T Type of input vectors `a` and `b` and of result vector `y`.
  */
 template <typename T1, typename T2>
 struct OutputType
 {
     using value_type = typename std::disjunction<
-        td_ns::BinaryTypeMapResultEntry<T1,
-                                        std::complex<double>,
-                                        T2,
-                                        std::complex<double>,
-                                        std::complex<double>>,
-        td_ns::BinaryTypeMapResultEntry<T1,
-                                        std::complex<float>,
-                                        T2,
-                                        std::complex<float>,
-                                        std::complex<float>>,
         td_ns::BinaryTypeMapResultEntry<T1, double, T2, double, double>,
         td_ns::BinaryTypeMapResultEntry<T1, float, T2, float, float>,
         td_ns::DefaultResultEntry<void>>::result_type;
