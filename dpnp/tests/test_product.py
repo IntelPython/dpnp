@@ -1599,7 +1599,8 @@ class TestGemv:
 class TestGemmLongReduction:
     # On Intel GPUs, a product with a tiny output, a reduction of 2**15 or more,
     # strided along the reduction in both operands (X.T @ G and G.T @ X for
-    # C-contiguous X and G), is a gemm_batch over chunks of it plus their sum
+    # C-contiguous X and G), is a gemm_batch over chunks of it plus their sum.
+    # In float32 only on GPUs with XMX.
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize("n", [2**15 - 1, 2**15, 2**17 + 5])
     @pytest.mark.parametrize("order_a", ["C", "F"])

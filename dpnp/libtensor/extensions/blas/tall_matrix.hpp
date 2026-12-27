@@ -195,10 +195,9 @@ struct real_of<std::complex<T>>
     using type = T;
 };
 
-// split a long reduction into about this many chunks of a fixed length
-inline constexpr std::int64_t target_chunks = 64;
-inline constexpr std::int64_t min_chunk = 256;
-inline constexpr std::int64_t max_chunk = 65536;
+// split a long reduction into chunks of this length; longer ones are slower,
+// up to 2x for float on Xe2
+inline constexpr std::int64_t chunk = 512;
 // only when the output is this small, so that the partials stay small
 inline constexpr std::int64_t max_tiny_output = 4096;
 inline constexpr std::int64_t min_long_reduction = 32768;
@@ -286,17 +285,20 @@ std::optional<sycl::event>
         reinterpret_cast<std::uintptr_t>(c) % 8 != 0) {
         return std::nullopt;
     }
+    if constexpr (std::is_same_v<T, float>) {
+        // without XMX a single gemm already runs close to the bandwidth limit
+        // for narrow outputs
+        if (!detail::has_xmx(q)) {
+            return std::nullopt;
+        }
+    }
     // On Intel Data Center GPU Max, oneMKL's gemm and gemm_batch give wrong
     // results with millions of contiguous elements along k in A or B, as in
     // X.T @ G for an F-contiguous X or G. Only k strided in both comes here.
     if (trans_a == transpose::N || trans_b != transpose::N) {
         return std::nullopt;
     }
-    std::int64_t chunk = detail::min_chunk;
-    while (4 * chunk <= detail::max_chunk &&
-           4 * chunk * detail::target_chunks <= k) {
-        chunk *= 4;
-    }
+    constexpr std::int64_t chunk = detail::chunk;
     const std::int64_t n_chunks = k / chunk;
     const std::int64_t tail = k - n_chunks * chunk;
     const std::int64_t n_parts = n_chunks + (tail > 0 ? 1 : 0);
