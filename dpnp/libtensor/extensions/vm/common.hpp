@@ -28,7 +28,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -60,14 +62,20 @@ using vm_gil_release = py::gil_scoped_release;
 namespace py_internal
 {
 // On a GPU, oneMKL returns +0 instead of -0 in double precision for tan and
-// expm1 of -0, and for ceil of -1 < x <= -0 (internal MKLD-20610)
+// expm1 of -0 and for ceil of -1 < x <= -0, in single precision for div of a
+// zero, and in both for mul by a zero (internal MKLD-20610)
 inline bool loses_zero_sign(const sycl::queue &exec_q,
-                            const dpnp::tensor::usm_ndarray &src)
+                            const dpnp::tensor::usm_ndarray &src,
+                            const std::initializer_list<td_ns::typenum_t>
+                                &wrong_types = {td_ns::typenum_t::DOUBLE})
 {
     const int src_typeid =
         td_ns::usm_ndarray_types().typenum_to_lookup_id(src.get_typenum());
-    return src_typeid == static_cast<int>(td_ns::typenum_t::DOUBLE) &&
-           exec_q.get_device().is_gpu();
+    return exec_q.get_device().is_gpu() &&
+           std::any_of(wrong_types.begin(), wrong_types.end(),
+                       [&](const td_ns::typenum_t type) {
+                           return src_typeid == static_cast<int>(type);
+                       });
 }
 
 template <typename output_typesT, typename contig_dispatchT>

@@ -88,6 +88,8 @@ struct OutputType
         td_ns::DefaultResultEntry<void>>::result_type;
 };
 
+class pow_zero_sign_krn;
+
 template <typename T1, typename T2>
 static sycl::event pow_contig_impl(sycl::queue &exec_q,
                                    std::size_t in_n,
@@ -115,12 +117,33 @@ static sycl::event pow_contig_impl(sycl::queue &exec_q,
 
     vm_gil_release lock{};
 
-    return mkl_vm::pow(exec_q,
-                       n, // number of elements to be calculated
-                       a, // pointer `a` containing 1st input vector of size n
-                       b, // pointer `b` containing 2nd input vector of size n
-                       y, // pointer `y` to the output vector of size n
-                       depends);
+    const sycl::event pow_ev =
+        mkl_vm::pow(exec_q,
+                    n, // number of elements to be calculated
+                    a, // pointer `a` containing 1st input vector of size n
+                    b, // pointer `b` containing 2nd input vector of size n
+                    y, // pointer `y` to the output vector of size n
+                    depends);
+
+    if constexpr (std::is_same_v<resTy, float>) {
+        // TODO: remove once it is fixed in oneMKL
+        // On a GPU, oneMKL returns +0 for -0 raised to a positive odd integer
+        // (internal MKLD-20610). Only the sign is set here, because sycl::pow
+        // is not exact even for small integers.
+        if (exec_q.get_device().is_gpu()) {
+            return exec_q.submit([&](sycl::handler &cgh) {
+                cgh.depends_on(pow_ev);
+                cgh.parallel_for<pow_zero_sign_krn>(
+                    sycl::range<1>(in_n), [=](sycl::id<1> id) {
+                        if (y[id] == 0.0f &&
+                            sycl::fmod(sycl::fabs(b[id]), 2.0f) == 1.0f) {
+                            y[id] = sycl::copysign(y[id], a[id]);
+                        }
+                    });
+            });
+        }
+    }
+    return pow_ev;
 }
 
 using ew_cmn_ns::binary_contig_impl_fn_ptr_t;
