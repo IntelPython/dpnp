@@ -943,7 +943,9 @@ class TestPower:
         result = dpnp.power(ia, ib, out=iout)
 
         assert result is iout
-        assert_dtype_allclose(result, expected)
+        # the error of exp(b * log(a)) grows with the exponent, in NumPy too
+        factor = 16 if dpnp.issubdtype(dtype, dpnp.complexfloating) else 8
+        assert_dtype_allclose(result, expected, factor=factor)
 
     @pytest.mark.parametrize(
         "dtype", get_all_dtypes(no_none=True, no_bool=True)
