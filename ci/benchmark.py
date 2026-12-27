@@ -33,8 +33,9 @@ Runs the asv suite in benchmarks/ against the package installed in this
 environment, from an empty working directory, without a build of its own, and
 records the results under the commit being tested, in $GH_CI_RESULTS. A pull
 request samples each benchmark once, enough to show that every one still runs;
-a tag measures them properly. A benchmark that fails fails the run; a slower one
-does not, as nothing compares the timings with a baseline yet.
+a tag or a push to the default branch measures them properly. A benchmark
+that fails fails the run; a slower one does not, as nothing compares the
+timings with a baseline yet.
 """
 
 import json
@@ -102,7 +103,8 @@ def main() -> int:
         "--show-stderr",
         "--launch-method=spawn",
     ]
-    if os.environ.get("GH_CI_EVENT") != "tag":
+    # A push to the default branch is "main", or "push" from ci/hooks.py.
+    if os.environ.get("GH_CI_EVENT") not in ("tag", "main", "push"):
         run.append("--quick")
     # asv exits 2 when a benchmark failed.
     return subprocess.run(asv + run, env=env).returncode
