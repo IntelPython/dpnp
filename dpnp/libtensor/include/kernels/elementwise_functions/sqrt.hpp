@@ -42,7 +42,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -76,8 +76,7 @@ struct SqrtFunctor
     resT operator()(const argT &in) const
     {
         if constexpr (is_complex<argT>::value) {
-            using realT = typename argT::value_type;
-            return exprm_ns::sqrt(exprm_ns::complex<realT>(in));
+            return complex_math::csqrt(in);
         }
         else {
             return sycl::sqrt(in);

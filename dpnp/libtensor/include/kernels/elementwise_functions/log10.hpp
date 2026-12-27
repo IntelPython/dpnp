@@ -40,7 +40,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -77,9 +77,11 @@ struct Log10Functor
     {
         if constexpr (is_complex<argT>::value) {
             using realT = typename argT::value_type;
-            // return (log(in) / log(realT{10}));
-            return exprm_ns::log(exprm_ns::complex<realT>(in)) /
-                   sycl::log(realT{10});
+            const realT x = std::real(in);
+            const realT y = std::imag(in);
+            const realT ln10 = sycl::log(realT{10});
+            return resT{complex_math::log_abs(x, y) / ln10,
+                        complex_math::arg(x, y) / ln10};
         }
         else {
             return sycl::log10(in);

@@ -42,6 +42,7 @@
 
 #include <sycl/sycl.hpp>
 
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -88,17 +89,14 @@ struct Log1pFunctor
             const realT y = std::imag(in);
 
             // imaginary part of result
-            const realT res_im = sycl::atan2(y, x + 1);
+            const realT res_im = complex_math::arg(x + 1, y);
 
             if (std::max(sycl::fabs(x), sycl::fabs(y)) < realT{.1}) {
                 const realT v = x * (2 + x) + y * y;
                 return resT{sycl::log1p(v) / 2, res_im};
             }
             else {
-                // when not close to zero,
-                // prevent overflow
-                const realT m = sycl::hypot(x + 1, y);
-                return resT{sycl::log(m), res_im};
+                return resT{complex_math::log_abs(x + 1, y), res_im};
             }
         }
         else {

@@ -17,6 +17,7 @@ from .helper import (
     generate_random_numpy_array,
     get_abs_array,
     get_all_dtypes,
+    get_complex_dtypes,
     get_float_complex_dtypes,
     get_float_dtypes,
     has_support_aspect16,
@@ -201,6 +202,132 @@ class TestCopySign:
         iout = dpnp.empty(shape)
         with pytest.raises(ValueError):
             dpnp.copysign(a, a, out=iout)
+
+
+class TestComplexAccuracy:
+    # (input, real part, imaginary part): the inputs are exact in complex64, and
+    # the results are computed with mpmath, as numpy depends on the C library
+    values = {
+        "arccos": [
+            (2.0**-30 * 1j, 1.5707963267948966, -9.3132257461547852e-10),
+            (1 + 2.0**-20 * 1j, 9.765624223897688e-4, -9.765625776101979e-4),
+            (300 - 300j, 0.78539955228633719, 6.7435032454990125),
+            (-1000 + 0.5j, 3.1410926533814598, -7.6009023345421605),
+        ],
+        "arccosh": [
+            (2.0**-30 * 1j, 9.3132257461547852e-10, 1.5707963267948966),
+            (1 + 2.0**-20 * 1j, 9.765625776101979e-4, 9.765624223897688e-4),
+            (300 - 300j, 6.7435032454990125, -0.78539955228633719),
+            (-1000 + 0.5j, 7.6009023345421605, 3.1410926533814598),
+        ],
+        "arcsin": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (1 + 2.0**-20 * 1j, 1.5698197643725069, 9.765625776101979e-4),
+            (300 - 300j, 0.78539677450855943, -6.7435032454990125),
+            (-1000 + 0.5j, -1.5702963265865632, 7.6009023345421605),
+        ],
+        "arcsinh": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (2.0**-20 + 1j, 9.765625776101979e-4, 1.5698197643725069),
+            (300 - 300j, 6.7435032454990125, -0.78539677450855943),
+            (0.5 - 1000j, 7.6009023345421605, -1.5702963265865632),
+        ],
+        "arctan": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (2.0**-20 + 1j, 0.78539840181602741, 7.2780453958794826),
+            (8192 - 3j, 1.5706742564993739, -4.4703476920205933e-8),
+            (2.0**30 * (1 + 1j), 1.5707963263292353, 2.0**-31),
+        ],
+        "arctanh": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (1 + 2.0**-20 * 1j, 7.2780453958794826, 0.78539840181602741),
+            (3 - 8192j, 4.4703476920205933e-8, -1.5706742564993739),
+            (2.0**30 * (1 + 1j), 2.0**-31, 1.5707963263292353),
+        ],
+        "log": [
+            (1 + 2.0**-12 * 1j, 2.9802321499516928e-8, 2.4414062014936176e-4),
+            (0.6015625 + 0.798828125j, 1.907344994842945e-6, 0.925342095485133),
+            (-1 + 2.0**-20 * 1j, 4.5474735088625732e-13, 3.1415916999154768),
+        ],
+        "log2": [
+            (1 + 2.0**-12 * 1j, 4.2995661434331608e-8, 3.5222046196904035e-4),
+            (0.6015625 + 0.798828125j, 2.751717165324302e-6, 1.334986452282204),
+            (-1 + 2.0**-20 * 1j, 6.560617479809968e-13, 4.5323587659659869),
+        ],
+        "log10": [
+            (1 + 2.0**-12 * 1j, 1.2942983775146847e-8, 1.0602892413930567e-4),
+            (0.6015625 + 0.798828125j, 8.283494063460772e-7, 0.401870965941985),
+            (-1 + 2.0**-20 * 1j, 1.9749426515002339e-13, 1.3643759396663482),
+        ],
+        "sqrt": [
+            (-4 + 0j, 0.0, 2.0),
+            (-4 + 2.0**-30 * 1j, 2.0**-32, 2.0),
+            (2.0**-30 - 1j, 0.70710678151581978, -0.70710678085727527),
+        ],
+        "tan": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (1.5 + 30j, 2.4714377388160941e-27, 1.0),
+            (1 - 89j, 9.0223190146655946e-78, -1.0),
+            (1 - 710j, 0.0, -1.0),
+        ],
+        "tanh": [
+            (2.0**-30 - 2.0**-31 * 1j, 2.0**-30, -(2.0**-31)),
+            (30 + 1.5j, 1.0, 2.4714377388160941e-27),
+            (-89 + 1j, -1.0, 9.0223190146655946e-78),
+            (-710 + 1j, -1.0, 0.0),
+        ],
+    }
+
+    def strided(self, a):
+        # strided input is computed by dpnp's own kernels on every device
+        return dpnp.array(numpy.repeat(a, 2))[::2]
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("func", list(values))
+    def test_accuracy(self, func, dtype):
+        z, re, im = zip(*self.values[func])
+        result = getattr(dpnp, func)(self.strided(numpy.array(z, dtype=dtype)))
+
+        real_dtype = numpy.finfo(dtype).dtype
+        rtol = 50 * numpy.finfo(dtype).eps
+        assert_allclose(result.real, numpy.array(re, real_dtype), rtol=rtol)
+        assert_allclose(result.imag, numpy.array(im, real_dtype), rtol=rtol)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("func", ["log", "log2", "log10", "sqrt"])
+    def test_abs_overflow(self, func, dtype):
+        # abs(z) overflows, the result doesn't
+        a = numpy.empty(2, dtype=dtype)
+        a.real = 0.75 * numpy.finfo(dtype).max
+        a.imag = [1, -1] * a.real
+
+        # abs(a / 4) is finite
+        expected = getattr(numpy, func)(a / 4)
+        if func == "sqrt":
+            expected = 2 * expected
+        else:
+            expected = expected + getattr(numpy, func)(a.real.dtype.type(4))
+        result = getattr(dpnp, func)(self.strided(a))
+        assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "func",
+        ["arcsin", "arcsinh", "arctan", "arctanh", "sqrt", "tan", "tanh"],
+    )
+    def test_zero_sign(self, func, dtype):
+        a = numpy.zeros(6, dtype=dtype)
+        a.real = [0.0, 0.0, -0.0, -0.0, 0.5, 0.5]
+        a.imag = [0.0, -0.0, 0.0, -0.0, 0.0, -0.0]
+
+        expected = getattr(numpy, func)(a)
+        result = getattr(dpnp, func)(self.strided(a)).asnumpy()
+        assert_array_equal(
+            numpy.signbit(result.real), numpy.signbit(expected.real)
+        )
+        assert_array_equal(
+            numpy.signbit(result.imag), numpy.signbit(expected.imag)
+        )
 
 
 class TestDegrees:
