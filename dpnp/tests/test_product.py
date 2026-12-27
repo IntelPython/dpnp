@@ -1628,10 +1628,13 @@ class TestGemmLongReduction:
             g += 1j
         ix, ig = dpnp.array(x), dpnp.array(g)
 
-        # whether a complex product with an infinity is inf or NaN depends on
-        # the BLAS, so compare with F-contiguous copies, which take one gemm
+        # compare with F-contiguous copies, which take one gemm; on some GPUs
+        # it gives NaN for a complex product with an infinity
+        result = ix.T @ ig
         expected = dpnp.asfortranarray(ix).T @ dpnp.asfortranarray(ig)
-        assert_dtype_allclose(ix.T @ ig, expected)
+        nan = dpnp.isnan(expected)
+        assert not dpnp.isfinite(result[nan]).any()
+        assert_dtype_allclose(result[~nan], expected[~nan])
 
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_out_f_contiguous(self, dtype):
