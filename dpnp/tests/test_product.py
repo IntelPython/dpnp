@@ -1560,16 +1560,14 @@ class TestGemv:
 
     @pytest.mark.slow
     @pytest.mark.parametrize(
-        "k, incx, incy",
+        "k, strides",
         [
-            (40, -2, 1),
-            (40, 1, -3),
-            (200, -2, -3),
-            (257, 1, 1),
-            (257, -2, -3),
+            (40, [(-2, 1), (1, -3)]),
+            (200, [(-2, -3)]),
+            (257, [(1, 1), (-2, -3)]),
         ],
     )
-    def test_2_24_rows(self, k, incx, incy):
+    def test_2_24_rows(self, k, strides):
         # oneMKL's gemv threw from 2**24 rows; negative strides go to dpnp's
         # kernel up to 128 columns, and to gemv on blocks of fewer rows past
         # that, as more than 256 columns do
@@ -1586,14 +1584,16 @@ class TestGemv:
         ia = dpnp.ones((m, k), dtype=dpnp.float32)
         # rows that differ, so that a misplaced block shows
         ia[:, 0] = dpnp.arange(m) % 1024
-        ix = dpnp.arange(1, abs(incx) * k + 1, dtype=dpnp.float32)[::incx]
-        Y = dpnp.full(abs(incy) * m, dpnp.nan, dtype=dpnp.float32)
-        iy = Y[::incy]
+        # one A for all strides: two of 17 GB may not fit
+        for incx, incy in strides:
+            ix = dpnp.arange(1, abs(incx) * k + 1, dtype=dpnp.float32)[::incx]
+            Y = dpnp.full(abs(incy) * m, dpnp.nan, dtype=dpnp.float32)
+            iy = Y[::incy]
 
-        self._gemv(ia, ix, iy, 0, 1.0, 0.0)
-        expected = (dpnp.arange(m) % 1024) * ix[0] + dpnp.sum(ix[1:])
-        assert dpnp.all(iy == expected.astype(dpnp.float32))
-        assert int(dpnp.isnan(Y).sum()) == (abs(incy) - 1) * m
+            self._gemv(ia, ix, iy, 0, 1.0, 0.0)
+            expected = (dpnp.arange(m) % 1024) * ix[0] + dpnp.sum(ix[1:])
+            assert dpnp.all(iy == expected.astype(dpnp.float32))
+            assert int(dpnp.isnan(Y).sum()) == (abs(incy) - 1) * m
 
 
 class TestGemmLongReduction:
