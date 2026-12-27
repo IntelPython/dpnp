@@ -204,7 +204,7 @@ class TestCopySign:
 
 
 class TestZeroSign:
-    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
     @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
     @pytest.mark.parametrize(
         "func",
