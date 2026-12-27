@@ -627,6 +627,38 @@ class TestUmath:
         assert_raises(TypeError, getattr(xp, func), a, out)
 
 
+class TestHostUsm:
+    # on a GPU, oneMKL VM can read host USM before the copy filling it is done
+    @staticmethod
+    def get_input(dtype, seed_value):
+        a = generate_random_numpy_array(
+            (64, 4, 9, 6), dtype, seed_value=seed_value, low=0.1, high=0.9
+        )
+        ia = dpnp.array(a, usm_type="host")
+        return a.swapaxes(-1, -2), ia.swapaxes(-1, -2)
+
+    @pytest.mark.parametrize(
+        "func", ["abs", "arccos", "conj", "cosh", "exp", "log", "sin", "sqrt"]
+    )
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_unary(self, func, dtype):
+        a, ia = self.get_input(dtype, 1)
+
+        result = getattr(dpnp, func)(ia.copy(order="C"))
+        assert_dtype_allclose(result, getattr(numpy, func)(a))
+
+    @pytest.mark.parametrize(
+        "func", ["add", "divide", "multiply", "power", "subtract"]
+    )
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_binary(self, func, dtype):
+        a, ia = self.get_input(dtype, 1)
+        b, ib = self.get_input(dtype, 2)
+
+        result = getattr(dpnp, func)(ia.copy(order="C"), ib.copy(order="C"))
+        assert_dtype_allclose(result, getattr(numpy, func)(a, b))
+
+
 def test_trigonometric_hyperbolic_aliases():
     a = dpnp.array([-0.5, 0, 0.5])
 
