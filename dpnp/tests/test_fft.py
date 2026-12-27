@@ -1,14 +1,16 @@
+import threading
 import weakref
 
 import dpctl
 import numpy
 import pytest
-from numpy.testing import assert_raises
+from numpy.testing import assert_array_equal, assert_raises
 
 import dpnp
 import dpnp.tensor as dpt
 from dpnp.dpnp_utils import map_dtype_to_device
 from dpnp.exceptions import ExecutionPlacementError
+from dpnp.fft.dpnp_utils_fft import _descriptor_cache, _DescriptorCache
 
 from .helper import (
     assert_dtype_allclose,
@@ -987,13 +989,15 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
     calls = []
 
     def _fft(dsc, *args, **kwargs):
-        ht_ev, fft_ev = fft_fn(dsc, *args, **kwargs)
+        fft_ev, args_ev = fft_fn(dsc, *args, **kwargs)
         calls.append((weakref.ref(dsc), fft_ev))
-        return ht_ev, fft_ev
+        return fft_ev, args_ev
 
     monkeypatch.setattr(fi, name, _fft)
     a = dpnp.ones(64, dtype=dpnp.complex64)
     dpnp.fft.fft(a, out=a if in_place else None)
+    # leaves the descriptor to the extension
+    _descriptor_cache.clear()
     dsc_ref, fft_ev = calls[0]
     # the extension keeps only the arrays alive while the FFT runs
     assert dsc_ref() is not None
@@ -1001,3 +1005,141 @@ def test_descriptor_outlives_its_fft(monkeypatch, in_place):
     fft_ev.wait()
     dpnp.fft.fft(a)
     assert dsc_ref() is None
+
+
+class TestDescriptorCache:
+    def test_reuse(self, monkeypatch):
+        import dpnp.libtensor._fft_impl as fi
+
+        fft_fn = fi._fft_out_of_place
+        calls = []
+
+        def _fft(dsc, *args, depends, **kwargs):
+            fft_ev, args_ev = fft_fn(dsc, *args, depends=depends, **kwargs)
+            calls.append((dsc, depends, fft_ev))
+            return fft_ev, args_ev
+
+        monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
+        a = generate_random_numpy_array(64, dtype=dpnp.complex64)
+        ia = dpnp.array(a)
+        expected = numpy.fft.fft(a)
+        flag = True if numpy_version() < "2.0.0" else False
+        for _ in range(2):
+            result = dpnp.fft.fft(ia)
+            assert_dtype_allclose(result, expected, check_only_type_kind=flag)
+        dpnp.fft.fft(dpnp.ones(32, dtype=dpnp.complex64))
+
+        assert calls[0][0] is calls[1][0]
+        # ordered after the previous transform with the descriptor
+        assert calls[0][2] in calls[1][1]
+        assert calls[2][0] is not calls[0][0]
+
+    def test_skips_large_transforms(self, monkeypatch):
+        import dpnp.fft.dpnp_utils_fft as fu
+
+        monkeypatch.setattr(fu, "_MAX_CACHED_BYTES", 40 * 8)
+        _descriptor_cache.clear()
+        a = generate_random_numpy_array(41, dtype=dpnp.complex64)
+        ia = dpnp.array(a)
+
+        result = dpnp.fft.fft(ia)
+        assert len(_descriptor_cache) == 0
+        flag = True if numpy_version() < "2.0.0" else False
+        expected = numpy.fft.fft(a)
+        assert_dtype_allclose(result, expected, check_only_type_kind=flag)
+
+        dpnp.fft.fft(ia[:40])
+        assert len(_descriptor_cache) == 1
+
+    def test_orders_transforms_of_other_threads(self, monkeypatch):
+        import dpnp.libtensor._fft_impl as fi
+
+        fft_fn = fi._fft_out_of_place
+        entered = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        def _fft(dsc, *args, depends, **kwargs):
+            call = {"depends": depends}
+            calls.append(call)
+            if len(calls) == 1:
+                entered.set()
+                release.wait(timeout=30)
+            call["event"], args_ev = fft_fn(
+                dsc, *args, depends=depends, **kwargs
+            )
+            return call["event"], args_ev
+
+        monkeypatch.setattr(fi, "_fft_out_of_place", _fft)
+        ia = dpnp.ones(48, dtype=dpnp.complex64)
+        threads = [
+            threading.Thread(target=dpnp.fft.fft, args=(ia,)) for _ in range(2)
+        ]
+        threads[0].start()
+        try:
+            assert entered.wait(timeout=30)
+            threads[1].start()
+            # the other thread waits while the descriptor is in use
+            threads[1].join(timeout=0.5)
+            assert len(calls) == 1
+        finally:
+            release.set()
+            for t in threads:
+                if t.ident is not None:
+                    t.join()
+
+        assert len(calls) == 2
+        assert calls[0]["event"] in calls[1]["depends"]
+
+    def test_concurrent_transforms(self):
+        ia = [
+            dpnp.array(
+                generate_random_numpy_array(
+                    (64, 4097), dtype=dpnp.float32, seed_value=i
+                )
+            )
+            for i in range(8)
+        ]
+        # oneMKL differs from NumPy by more than float32 resolution here
+        expected = [dpnp.asnumpy(dpnp.fft.rfft(x)) for x in ia]
+        results = [[] for _ in ia]
+
+        def work(i):
+            for _ in range(20):
+                results[i].append(dpnp.fft.rfft(ia[i]))
+
+        threads = [threading.Thread(target=work, args=(i,)) for i in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        for exp, res in zip(expected, results):
+            for r in res:
+                assert_array_equal(dpnp.asnumpy(r), exp)
+
+    def test_evicts_least_recently_used(self):
+        cache = _DescriptorCache(size=2)
+        a = cache.get("a", object)
+        cache.get("b", object)
+        assert cache.get("a", object) is a
+        cache.get("c", object)
+
+        assert len(cache) == 2
+        assert "a" in cache
+        assert "b" not in cache
+        cache.clear()
+        assert len(cache) == 0
+
+    def test_keeps_descriptor_committed_meanwhile(self):
+        cache = _DescriptorCache()
+        inner = []
+
+        def make_descriptor():
+            # as if another thread committed one for the key meanwhile
+            inner.append(cache.get("a", object))
+            return object()
+
+        entry = cache.get("a", make_descriptor)
+        assert entry is inner[0]
+        assert len(cache) == 1
