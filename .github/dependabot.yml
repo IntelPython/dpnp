@@ -15,8 +15,9 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-    # The dokimi pin is a main commit, not a release, so Dependabot would not move it;
-    # it is bumped by hand in agent-guidance.yml (a reusable workflow is named by its path)
+    # Dependabot would move the dokimi pin, a main commit, to the newest commit of dokimi's main.
+    # It is moved by hand in agent-guidance.yml instead, after a scan with the new version
+    # (a reusable workflow is named by its path)
     ignore:
       - dependency-name: "intel/dokimi/*"
 
