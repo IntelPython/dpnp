@@ -15,3 +15,8 @@ guidance:
     - README.md
     - ci/README.md
     - benchmarks/README.md
+    - changelog.d/README.md
+    - .github/pull_request_template.md
+
+  # The settings the scan must have read: without them it is incomplete, which fails the job
+  scan_config: .github/dokimi/scan.toml
