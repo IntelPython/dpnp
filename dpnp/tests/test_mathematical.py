@@ -398,6 +398,51 @@ class TestCumProdCumSum:
         result = getattr(dpnp, func)(ia, include_initial=True)
         assert_array_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "func", ["cumprod", "cumsum", "nancumprod", "nancumsum"]
+    )
+    @pytest.mark.parametrize("axis", [None, 0, -1])
+    def test_0d(self, func, axis):
+        a = numpy.array(3.0)
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(a, axis=axis)
+        result = getattr(dpnp, func)(ia, axis=axis)
+        assert_array_equal(result, expected)
+
+        iout = dpnp.empty(expected.shape, dtype=expected.dtype)
+        result = getattr(dpnp, func)(ia, axis=axis, out=iout)
+        assert result is iout
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize("func", ["cumulative_prod", "cumulative_sum"])
+    @pytest.mark.parametrize("axis", [None, 0, -1])
+    @pytest.mark.parametrize("include_initial", [False, True])
+    def test_0d_cumulative(self, func, axis, include_initial):
+        a = numpy.array(3.0)
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(
+            a, axis=axis, include_initial=include_initial
+        )
+        result = getattr(dpnp, func)(
+            ia, axis=axis, include_initial=include_initial
+        )
+        assert_array_equal(result, expected)
+
+        iout = dpnp.empty(expected.shape, dtype=expected.dtype)
+        result = getattr(dpnp, func)(
+            ia, axis=axis, out=iout, include_initial=include_initial
+        )
+        assert result is iout
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize("func", ["cumprod", "cumsum"])
+    def test_0d_axis_error(self, func):
+        for xp in [numpy, dpnp]:
+            with pytest.raises(AxisError):
+                getattr(xp, func)(xp.array(3.0), axis=1)
+
 
 class TestDiff:
     @pytest.mark.parametrize("n", list(range(0, 3)))
