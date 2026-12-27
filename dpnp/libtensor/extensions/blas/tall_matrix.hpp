@@ -292,9 +292,10 @@ std::optional<sycl::event>
             return std::nullopt;
         }
     }
-    // On Intel Data Center GPU Max, oneMKL's gemm and gemm_batch give wrong
-    // results with millions of contiguous elements along k in A or B, as in
-    // X.T @ G for an F-contiguous X or G. Only k strided in both comes here.
+    // On Intel Data Center GPU Max, oneMKL's gemm and gemm_batch before 2026.3
+    // give wrong results with over 16 MiB of contiguous elements along k in A
+    // or B (internal MKLD-20362), as in X.T @ G for an F-contiguous X or G.
+    // Only k strided in both comes here.
     if (trans_a == transpose::N || trans_b != transpose::N) {
         return std::nullopt;
     }
