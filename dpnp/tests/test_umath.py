@@ -659,12 +659,17 @@ class TestUmath:
     def test_exp_complex_overflow(self, step, dtype):
         # exp(x) overflows, but a part of exp(x + 1j * y) can be finite
         x = numpy.log(numpy.finfo(dtype).max) + 0.5
-        y = numpy.array([1.5, -1.5, numpy.pi, 1e-3, 1, 0.0, -0.0])
+        y = numpy.array([1.5, -1.5, numpy.pi, 1e-3, 1, 0.0, -0.0], x.dtype)
         a = numpy.zeros(step * y.size, dtype=dtype)
         a[::step].real, a[::step].imag = x, y
         ia = dpnp.array(a)
 
-        expected = numpy.exp(a[::step])
+        # numpy.exp returns infinity here with some C libraries
+        h = numpy.exp(x / 2)
+        expected = numpy.empty(y.size, dtype=dtype)
+        expected.real = h * numpy.cos(y) * h
+        expected.imag = h * numpy.sin(y) * h
+
         result = dpnp.exp(ia[::step])
         assert_allclose(result.real, expected.real, rtol=1e-5)
         assert_allclose(result.imag, expected.imag, rtol=1e-5)
