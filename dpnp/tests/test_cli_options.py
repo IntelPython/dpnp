@@ -21,6 +21,12 @@ def test_includes():
     assert res.stdout
     include_dir = res.stdout.decode("utf-8")
     assert flags == "-I " + include_dir
+    # also the header Cython generates, which dpnp4pybind11.hpp includes
+    include_dir = include_dir.strip()
+    assert os.path.isfile(os.path.join(include_dir, "dpnp4pybind11.hpp"))
+    assert os.path.isfile(
+        os.path.join(include_dir, "dpnp", "tensor", "_usmarray.h")
+    )
 
 
 def test_tensor_includes():

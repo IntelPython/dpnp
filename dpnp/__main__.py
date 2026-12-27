@@ -27,16 +27,18 @@
 # *****************************************************************************
 
 import argparse
-import importlib
+import importlib.util
 import os
 import os.path
 import sys
 
 
 def _dpnp_dir() -> str:
-    dpnp_dir = importlib.util.find_spec("dpnp").submodule_search_locations[0]
-    abs_dpnp_dir = os.path.abspath(dpnp_dir)
-    return abs_dpnp_dir
+    # Not dpnp's own directory: an editable install keeps the Python files in
+    # the source tree, and the headers and CMake files next to the compiled
+    # modules, in site-packages
+    origin = importlib.util.find_spec("dpnp.libtensor._tensor_impl").origin
+    return os.path.dirname(os.path.dirname(os.path.abspath(origin)))
 
 
 def get_include_dir() -> str:

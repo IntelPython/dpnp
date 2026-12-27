@@ -1,4 +1,6 @@
 import copy
+import io
+import pickle
 import tempfile
 
 import dpctl
@@ -224,11 +226,48 @@ def test_copy_method(device_x, device_y):
     assert_array_equal(y, x)
 
 
+@pytest.mark.parametrize(
+    "func", [copy.copy, copy.deepcopy], ids=["copy", "deepcopy"]
+)
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
-def test_copy_operation(device):
+def test_copy_operation(func, device):
     x = dpnp.array([[1, 2, 3], [4, 5, 6]], device=device)
-    y = copy.copy(x)
+    y = func(x)
     assert_sycl_queue_equal(y.sycl_queue, x.sycl_queue)
+
+
+@pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
+def test_pickle(device):
+    x = dpnp.array([[1, 2, 3], [4, 5, 6]], device=device)
+    y = pickle.loads(pickle.dumps(x))
+    # a queue with default properties comes back as its device's cached queue
+    q = dpnp.empty(0, device=x.sycl_device).sycl_queue
+    assert_sycl_queue_equal(y.sycl_queue, q)
+    assert_array_equal(y, x)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_in_order_queue(device):
+    q = dpctl.SyclQueue(device, property="in_order")
+    x = dpnp.arange(3, sycl_queue=q)
+    y = dpnp.ones(3, sycl_queue=q)
+
+    x1, y1 = pickle.loads(pickle.dumps((x, y)))
+    assert x1.sycl_queue.is_in_order
+    assert x1.sycl_device == q.sycl_device
+    assert_sycl_queue_equal(x1.sycl_queue, y1.sycl_queue)
+    assert_array_equal(x1 + y1, x + y)
+
+
+@pytest.mark.parametrize("device", valid_dev, ids=dev_ids)
+def test_pickle_non_default_context(device):
+    q = dpctl.SyclQueue(dpctl.SyclContext([device]), device)
+    # data over the 64 KiB pickle frame size goes to the file at once
+    x = dpnp.ones(2**17, dtype="u1", sycl_queue=q)
+    f = io.BytesIO()
+    with pytest.raises(pickle.PicklingError, match="default context"):
+        pickle.dump(x, f, protocol=5)
+    assert f.tell() < x.nbytes  # failed before the data was written
 
 
 @pytest.mark.parametrize("device", valid_queues, ids=dev_ids)
@@ -944,16 +983,25 @@ def test_random_state(func, args, kwargs, device, usm_type):
 
 _generator_methods = [
     pytest.param("beta", [0.5, 2.0], {"size": (3, 4)}),
+    pytest.param("binomial", [10, 0.3], {"size": (3, 4)}),
     pytest.param("chisquare", [3.0], {"size": (3, 4)}),
     pytest.param("exponential", [2.0], {"size": (3, 4)}),
     pytest.param("f", [2.0, 3.0], {"size": (3, 4)}),
     pytest.param("gamma", [2.0], {"size": (3, 4)}),
+    pytest.param("geometric", [0.3], {"size": (3, 4)}),
     pytest.param("gumbel", [], {"size": (3, 4)}),
+    pytest.param("hypergeometric", [5, 7, 4], {"size": (3, 4)}),
+    pytest.param("integers", [0, 10], {"size": (3, 4)}),
     pytest.param("laplace", [], {"size": (3, 4)}),
     pytest.param("logistic", [], {"size": (3, 4)}),
     pytest.param("lognormal", [], {"size": (3, 4)}),
+    pytest.param("logseries", [0.5], {"size": (3, 4)}),
+    pytest.param("negative_binomial", [3, 0.4], {"size": (3, 4)}),
+    pytest.param("noncentral_chisquare", [3.0, 1.0], {"size": (3, 4)}),
+    pytest.param("noncentral_f", [2.0, 3.0, 1.0], {"size": (3, 4)}),
     pytest.param("normal", [], {"size": (3, 4)}),
     pytest.param("pareto", [2.0], {"size": (3, 4)}),
+    pytest.param("poisson", [3.0], {"size": (3, 4)}),
     pytest.param("power", [2.0], {"size": (3, 4)}),
     pytest.param("random", [], {"size": (3, 4)}),
     pytest.param("rayleigh", [], {"size": (3, 4)}),
@@ -967,6 +1015,7 @@ _generator_methods = [
     pytest.param("vonmises", [0.0, 1.0], {"size": (3, 4)}),
     pytest.param("wald", [1.0, 2.0], {"size": (3, 4)}),
     pytest.param("weibull", [2.0], {"size": (3, 4)}),
+    pytest.param("zipf", [2.0], {"size": (3, 4)}),
 ]
 
 
@@ -1000,10 +1049,17 @@ def test_bit_generator(bit_generator, device):
 # "f", "i" and "p" stand for float, integer and probability arrays on another
 # queue than the generator's
 _diff_queue_methods = [
+    pytest.param("binomial", ["i", 0.5]),
+    pytest.param("geometric", ["p"]),
+    pytest.param("hypergeometric", ["i", "i", 1]),
+    pytest.param("logseries", ["p"]),
+    pytest.param("negative_binomial", ["f", 0.5]),
     pytest.param("normal", ["f"]),
+    pytest.param("poisson", ["f"]),
     pytest.param("standard_gamma", ["f"]),
     pytest.param("triangular", [0.0, "f", 5.0]),
     pytest.param("uniform", ["f", 5.0]),
+    pytest.param("zipf", ["f"]),
 ]
 
 
@@ -1021,6 +1077,7 @@ def _diff_queue_args(args, device):
     "func, args",
     _diff_queue_methods
     + [
+        pytest.param("integers", ["i"]),
         pytest.param("random", [4, None], id="random-out"),
     ],
 )

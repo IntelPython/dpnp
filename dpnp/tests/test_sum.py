@@ -92,6 +92,19 @@ def test_sum_float(dtype):
         assert_dtype_allclose(result, expected)
 
 
+@pytest.mark.parametrize("axis", [None, 0, 1])
+@pytest.mark.parametrize("dtype", get_float_dtypes())
+def test_sum_subnormal(axis, dtype):
+    # every partial sum is an exact multiple of the smallest subnormal
+    sub = numpy.finfo(dtype).smallest_subnormal
+    a = numpy.resize(numpy.arange(1, 8, dtype=dtype), (250, 400)) * sub
+    ia = dpnp.array(a)
+
+    result = dpnp.sum(ia, axis=axis)
+    expected = numpy.sum(a, axis=axis)
+    assert_array_equal(result, expected)
+
+
 def test_sum_int():
     a = numpy.array([1, 0, 2, -3, -1, 2, 21, -9])
     ia = dpnp.array(a)

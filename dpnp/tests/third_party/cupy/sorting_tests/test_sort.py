@@ -7,7 +7,7 @@ import pytest
 
 import dpnp as cupy
 from dpnp.exceptions import AxisError
-from dpnp.tests.helper import has_support_aspect64
+from dpnp.tests.helper import has_support_aspect16, has_support_aspect64
 from dpnp.tests.third_party.cupy import testing
 
 
@@ -553,6 +553,49 @@ class TestArgsort(unittest.TestCase):
             cupy.argsort(a, -1, None, None, True)
         with pytest.raises(TypeError):
             a.argsort(-1, None, None, True)
+
+
+@pytest.mark.parametrize(
+    "dtype, uint_dtype",
+    [
+        (numpy.float16, numpy.uint16),
+        (numpy.float32, numpy.uint32),
+        (numpy.float64, numpy.uint64),
+    ],
+)
+@pytest.mark.parametrize("descending", [False, True])
+@pytest.mark.parametrize("size", [9, 3001, 200001])
+# @pytest.mark.xfail(
+#     cupy.cuda.runtime.is_hip,
+#     reason="NaN-last radix sort is only implemented for CUDA",
+# )
+def test_sort_signed_nans_bits(dtype, uint_dtype, descending, size):
+    if dtype == numpy.float16 and not has_support_aspect16():
+        pytest.skip("No fp16 support by device")
+    if dtype == numpy.float64 and not has_support_aspect64():
+        pytest.skip("fp64 is not supported")
+
+    # NaNs of both signs with payloads, signed zeros, infinities and ties.
+    # Compare raw bits against NumPy's stable sort: all NaNs last, in input
+    # order, and no element's bits changed.
+    rng = numpy.random.default_rng(size)
+    a = rng.choice(
+        numpy.array(
+            [numpy.nan, -numpy.nan, 0.0, -0.0, numpy.inf, -numpy.inf, 1, -1, 2],
+            dtype=dtype,
+        ),
+        size,
+    )
+    bits = a.view(uint_dtype)
+    nan = numpy.isnan(a)
+    bits[nan] |= rng.integers(0, 8, int(nan.sum()), dtype=uint_dtype)
+    # Negating keeps NaNs last and ties in input order (NumPy >= 2.5).
+    order = numpy.argsort(-a if descending else a, kind="stable")
+    d = cupy.asarray(a)
+    testing.assert_array_equal(cupy.argsort(d, descending=descending), order)
+    testing.assert_array_equal(
+        cupy.sort(d, descending=descending).view(uint_dtype), bits[order]
+    )
 
 
 class TestSort_complex(unittest.TestCase):

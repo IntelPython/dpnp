@@ -1382,7 +1382,6 @@ def mask_indices(
 
 
 # pylint: disable=invalid-name
-# pylint: disable=too-few-public-methods
 class ndindex:
     """
     An N-dimensional iterator object to index arrays.

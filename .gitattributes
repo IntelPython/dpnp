@@ -4,4 +4,4 @@
 # *.bat   text eol=crlf
 * text=auto eol=lf
 
-dpnp/_version.py export-subst
+.git_archival.txt export-subst

@@ -36,6 +36,8 @@ static sample_dispatch_table_t normal_dispatch_table;
 static sample_dispatch_table_t lognormal_dispatch_table;
 static sample_dispatch_table_t standard_cauchy_dispatch_table;
 static sample_dispatch_table_t wald_dispatch_table;
+static discrete_dispatch_table_t geometric_dispatch_table;
+static discrete_dispatch_table_t zipf_dispatch_table;
 
 void init_normal(py::module_ m)
 {
@@ -59,5 +61,16 @@ void init_normal(py::module_ m)
         m, "_wald",
         "Fill the result with Wald samples of mean mean and shape scale",
         wald_dispatch_table);
+
+    // in the first source, as the CMake list explains: float64 geometric
+    // and zipf are about 2x faster on CPUs here
+    def_discrete_sampler<rng_ns::GeometricSampler>(
+        m, "_geometric",
+        "Fill the result with geometric samples of probability p",
+        geometric_dispatch_table);
+
+    def_discrete_sampler<rng_ns::ZipfSampler>(
+        m, "_zipf", "Fill the result with Zipf samples of exponent a",
+        zipf_dispatch_table);
 }
 } // namespace dpnp::extensions::rng

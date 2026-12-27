@@ -27,7 +27,7 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 # *****************************************************************************
 
-cmake_minimum_required(VERSION 3.21...3.27 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.24...3.27 FATAL_ERROR)
 
 project(
     use_dpnp_array
@@ -65,5 +65,3 @@ target_include_directories(
 )
 
 install(TARGETS ${py_module_name} DESTINATION use_dpnp_array)
-
-set(ignoreMe "${SKBUILD}")

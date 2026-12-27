@@ -14,9 +14,15 @@ cardinalis
 cauchy
 chisquare
 Cholesky
+CMake
+Cython
 combinatorially
 conda
 cubically
+cuBLAS
+cuFFT
+cuSOLVER
+cuSPARSE
 Decompositions
 diag
 dimensionality
@@ -45,6 +51,7 @@ Hadamard
 Hanning
 histogrammed
 Hypergeometric
+hypergeometric
 kwargs
 iaxis
 iinfo
@@ -55,6 +62,7 @@ iterable
 Lanczos
 laplace
 lognormal
+logseries
 Lomax
 Mersenne
 meshgrid
@@ -73,6 +81,7 @@ ndarrays
 ndim
 Nj
 Nk
+noncentral
 normed
 nuc
 numiter
@@ -81,9 +90,11 @@ nx
 ny
 Nyquist
 oneAPI
+oneMath
 ord
 orthonormal
 pareto
+poisson
 radix
 rayleigh
 Penrose
@@ -98,6 +109,9 @@ reentrant
 representable
 resampling
 rng
+rocBLAS
+rocFFT
+rocSOLVER
 runtimes
 scikit
 se
@@ -118,6 +132,7 @@ th
 tril
 triu
 Tukey
+ulp
 ufunc
 ufuncs
 Unary
@@ -137,3 +152,4 @@ weibull
 whitespace
 ziggurat
 Zipf
+zipf

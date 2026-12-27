@@ -74,7 +74,7 @@ using radix_utils::ceil_log2;
 using radix_utils::get_bucket_id;
 using radix_utils::number_of_bits_in_type;
 using radix_utils::number_of_buckets_in_type;
-using radix_utils::order_preserving_cast;
+using radix_utils::ordered_radix_key;
 
 using radix_utils::IdentityProj;
 using radix_utils::IndexedProj;
@@ -149,9 +149,8 @@ sycl::event
                      val_id += wg_size) {
                     // get the bucket for the bit-ordered input value,
                     // applying the offset and mask for radix bits
-                    const auto val =
-                        order_preserving_cast</*is_ascending*/ true>(
-                            proj_op(vals_ptr[val_iter_offset + val_id]));
+                    const auto val = ordered_radix_key</*is_ascending*/ true>(
+                        proj_op(vals_ptr[val_iter_offset + val_id]));
                     const std::uint32_t bucket_id =
                         get_bucket_id<radix_mask>(val, radix_offset);
 
@@ -164,9 +163,8 @@ sycl::event
                      val_id += wg_size) {
                     // get the bucket for the bit-ordered input value,
                     // applying the offset and mask for radix bits
-                    const auto val =
-                        order_preserving_cast</*is_ascending*/ false>(
-                            proj_op(vals_ptr[val_iter_offset + val_id]));
+                    const auto val = ordered_radix_key</*is_ascending*/ false>(
+                        proj_op(vals_ptr[val_iter_offset + val_id]));
                     const std::uint32_t bucket_id =
                         get_bucket_id<radix_mask>(val, radix_offset);
 
@@ -631,7 +629,7 @@ sycl::event
                     // get the bucket for the bit-ordered input value, applying
                     // the offset and mask for radix bits
                     const auto mapped_val =
-                        order_preserving_cast</*is_ascending*/ true>(
+                        ordered_radix_key</*is_ascending*/ true>(
                             proj_op(in_val));
                     std::uint32_t bucket_id =
                         get_bucket_id<radix_mask>(mapped_val, radix_offset);
@@ -659,7 +657,7 @@ sycl::event
                     // get the bucket for the bit-ordered input value, applying
                     // the offset and mask for radix bits
                     const auto mapped_val =
-                        order_preserving_cast</*is_ascending*/ false>(
+                        ordered_radix_key</*is_ascending*/ false>(
                             proj_op(in_val));
                     std::uint32_t bucket_id =
                         get_bucket_id<radix_mask>(mapped_val, radix_offset);
@@ -690,9 +688,8 @@ sycl::event
                     const auto proj_val = proj_op(in_val);
                     const auto mapped_val =
                         (is_ascending)
-                            ? order_preserving_cast</*is_ascending*/ true>(
-                                  proj_val)
-                            : order_preserving_cast</*is_ascending*/ false>(
+                            ? ordered_radix_key</*is_ascending*/ true>(proj_val)
+                            : ordered_radix_key</*is_ascending*/ false>(
                                   proj_val);
                     bucket_id =
                         get_bucket_id<radix_mask>(mapped_val, radix_offset);
@@ -1187,7 +1184,7 @@ private:
                                         const std::uint16_t bin =
                                             (id < n)
                                                 ? get_bucket_id<bin_mask>(
-                                                      order_preserving_cast<
+                                                      ordered_radix_key<
                                                           /* is_ascending */
                                                           true>(
                                                           proj_op(values[i])),
@@ -1224,7 +1221,7 @@ private:
                                         const std::uint16_t bin =
                                             (id < n)
                                                 ? get_bucket_id<bin_mask>(
-                                                      order_preserving_cast<
+                                                      ordered_radix_key<
                                                           /* is_ascending */
                                                           false>(
                                                           proj_op(values[i])),

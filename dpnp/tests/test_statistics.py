@@ -297,6 +297,25 @@ class TestConvolve:
 
         assert_dtype_allclose(result, expected, factor=20)
 
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("mode", ["full", "same", "valid"])
+    @pytest.mark.parametrize("v_size", [3, 70])
+    @pytest.mark.parametrize("pos", [0, -1])
+    @pytest.mark.parametrize("val", [numpy.inf, numpy.nan])
+    def test_convolve_non_finite(self, dtype, mode, v_size, pos, val):
+        # the zero padding of "full" and "same" must not meet the inf or nan
+        an = numpy.ones(200, dtype=dtype)
+        vn = numpy.ones(v_size, dtype=dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            val = complex(1, val)  # in the imaginary part only
+        vn[pos] = val
+
+        expected = numpy.convolve(an, vn, mode=mode)
+        result = dpnp.convolve(
+            dpnp.array(an), dpnp.array(vn), mode=mode, method="direct"
+        )
+        assert_array_equal(result, expected)
+
     def test_convolve_another_sycl_queue(self):
         a = dpnp.arange(5, sycl_queue=dpctl.SyclQueue())
         v = dpnp.arange(3, sycl_queue=dpctl.SyclQueue())
@@ -519,6 +538,25 @@ class TestCorrelate:
         result = dpnp.correlate(ad, vd, method="direct")
 
         assert_dtype_allclose(result, expected, factor=20)
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("mode", ["full", "same", "valid"])
+    @pytest.mark.parametrize("v_size", [3, 70])
+    @pytest.mark.parametrize("pos", [0, -1])
+    @pytest.mark.parametrize("val", [numpy.inf, numpy.nan])
+    def test_correlate_non_finite(self, dtype, mode, v_size, pos, val):
+        # the zero padding of "full" and "same" must not meet the inf or nan
+        an = numpy.ones(200, dtype=dtype)
+        vn = numpy.ones(v_size, dtype=dtype)
+        if dpnp.issubdtype(dtype, dpnp.complexfloating):
+            val = complex(1, val)  # in the imaginary part only
+        vn[pos] = val
+
+        expected = numpy.correlate(an, vn, mode=mode)
+        result = dpnp.correlate(
+            dpnp.array(an), dpnp.array(vn), mode=mode, method="direct"
+        )
+        assert_array_equal(result, expected)
 
     def test_correlate_another_sycl_queue(self):
         a = dpnp.arange(5, sycl_queue=dpctl.SyclQueue())
@@ -854,6 +892,20 @@ class TestMaxMin:
         # initial is not supported
         with pytest.raises(NotImplementedError):
             getattr(dpnp, func)(ia, initial=6)
+
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    def test_subnormal(self, func, axis, dtype):
+        sub = numpy.finfo(dtype).smallest_subnormal
+        # a permutation of -5000..4999, so the extremes are not at the ends
+        n = 10**4
+        a = ((numpy.arange(n) * 7919 + 1) % n - n // 2).astype(dtype) * sub
+        a = a.reshape(100, 100)
+        ia = dpnp.array(a)
+
+        result = getattr(dpnp, func)(ia, axis=axis)
+        expected = getattr(numpy, func)(a, axis=axis)
+        assert_array_equal(result, expected)
 
 
 class TestMinMax:

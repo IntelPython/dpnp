@@ -45,7 +45,6 @@ import dpnp.libtensor._tensor_elementwise_impl as ti
 from dpnp.dpnp_algo.dpnp_elementwise_common import DPNPUnaryFunc
 
 
-# pylint: disable=too-few-public-methods
 class DPNPErf(DPNPUnaryFunc):
     """Class that implements a family of erf functions."""
 

@@ -22,7 +22,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # versioneer needs the tags to compute the package version
+          # setuptools-scm needs the tags to compute the package version
           fetch-depth: 0
           # Blobless: all commits and tags for git describe, no gh-pages blobs
           filter: blob:none
@@ -112,7 +112,7 @@ jobs:
         run: |
           set -o pipefail
           source "${ONEAPI_ROOT}/setvars.sh"
-          # --skip-editable: build_ext --inplace already compiled everything
+          # --skip-editable: a regular install, as nothing imports the build
           cov-build --dir cov-int \
               python scripts/build_locally.py --oneapi --skip-editable --verbose \
               2>&1 | tee cov-build.log

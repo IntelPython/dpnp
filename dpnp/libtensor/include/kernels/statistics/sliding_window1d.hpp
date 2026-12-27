@@ -29,11 +29,15 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
+#include <complex>
 #include <cstdint>
+#include <type_traits>
 
 #include <sycl/sycl.hpp>
 
 #include "ext/common.hpp"
+#include "utils/type_utils.hpp"
 
 namespace dpnp::tensor::kernels::sliding_window1d
 {
@@ -67,7 +71,68 @@ std::uint32_t get_results_num(const std::uint32_t wpi,
     return std::min(SizeT(wpi), CeilDiv(size_, sbg_size));
 }
 
+// whether any lane reads out of a: one value per sub-group, as shuffles need
+template <typename SizeT>
+bool sub_group_reads_padding(const sycl::sub_group &sbgroup,
+                             const SizeT glid,
+                             const std::uint32_t results_num,
+                             const SizeT sg_size,
+                             const SizeT pad,
+                             const SizeT a_size,
+                             const SizeT v_size)
+{
+    const bool lane_reads =
+        (results_num > 0) &&
+        (glid < pad ||
+         glid + (results_num - 1) * sg_size + v_size > pad + a_size);
+    return sycl::any_of_group(sbgroup, lane_reads);
+}
+
+// whether any lane's v is inf or nan, for which 0 * v isn't 0
+template <typename T>
+bool sub_group_any_non_finite(const sycl::sub_group &sbgroup, const T &v)
+{
+    if constexpr (dpnp::tensor::type_utils::is_complex_v<T>) {
+        return sycl::any_of_group(sbgroup, !(std::isfinite(std::real(v)) &&
+                                             std::isfinite(std::imag(v))));
+    }
+    else if constexpr (std::is_floating_point_v<T>) {
+        return sycl::any_of_group(sbgroup, !std::isfinite(v));
+    }
+    else {
+        return false;
+    }
+}
+
 template <typename Results,
+          typename AData,
+          typename VData,
+          typename Op,
+          typename Red,
+          typename InA>
+void process_block(Results &results,
+                   std::uint32_t r_size,
+                   AData &a_data,
+                   VData &v_data,
+                   std::uint32_t block_size,
+                   Op op,
+                   Red red,
+                   InA in_a)
+{
+    for (std::uint32_t i = 0; i < block_size; ++i) {
+        auto v_val = v_data.broadcast(i);
+        for (std::uint32_t r = 0; r < r_size; ++r) {
+            if (in_a(r, i)) {
+                results[r] = red(results[r], op(a_data[r], v_val));
+            }
+        }
+        a_data.advance_left();
+    }
+}
+
+// if check, skips the zero padding of "full"/"same", as v has an inf or nan
+template <typename SizeT,
+          typename Results,
           typename AData,
           typename VData,
           typename Op,
@@ -78,14 +143,22 @@ void process_block(Results &results,
                    VData &v_data,
                    std::uint32_t block_size,
                    Op op,
-                   Red red)
+                   Red red,
+                   const bool check,
+                   const SizeT a_pos,
+                   const SizeT a_size)
 {
-    for (std::uint32_t i = 0; i < block_size; ++i) {
-        auto v_val = v_data.broadcast(i);
-        for (std::uint32_t r = 0; r < r_size; ++r) {
-            results[r] = red(results[r], op(a_data[r], v_val));
-        }
-        a_data.advance_left();
+    if (check) {
+        const SizeT sg_size = a_data.size_x();
+        process_block(
+            results, r_size, a_data, v_data, block_size, op, red,
+            [a_pos, a_size, sg_size](std::uint32_t r, std::uint32_t i) {
+                return a_pos + r * sg_size + i < a_size;
+            });
+    }
+    else {
+        process_block(results, r_size, a_data, v_data, block_size, op, red,
+                      [](std::uint32_t, std::uint32_t) { return true; });
     }
 }
 } // namespace detail
@@ -152,6 +225,10 @@ public:
         const auto *v_ptr = &v.begin()[sbgroup.get_local_linear_id()];
         auto v_size = v.size();
 
+        const SizeT sg_size = sbgroup.get_max_local_range()[0];
+        const bool reads_padding = detail::sub_group_reads_padding(
+            sbgroup, glid, results_num, sg_size, a.pad(), a.size(), v.size());
+
         for (std::uint32_t b = 0; b < chunks_count; ++b) {
             auto v_data = RegistryDataT<typename KernelT::value_type,
                                         default_reg_data_size>(item);
@@ -159,8 +236,12 @@ public:
 
             std::uint32_t chunk_size_ =
                 std::min(v_size, SizeT(v_data.total_size()));
+            const SizeT a_pos = glid + b * SizeT(v_data.total_size()) - a.pad();
+            const bool check =
+                reads_padding &&
+                detail::sub_group_any_non_finite(sbgroup, v_data.value());
             detail::process_block(results, results_num, a_data, v_data,
-                                  chunk_size_, op, red);
+                                  chunk_size_, op, red, check, a_pos, a.size());
 
             if (b != chunks_count - 1) {
                 a_ptr = a_data.load_lane(a_data.size_y() - 1, a_ptr,
@@ -252,8 +333,14 @@ public:
         auto results_num =
             detail::get_results_num<SizeT>(WorkPI, out.size(), glid, item);
 
+        const bool reads_padding = detail::sub_group_reads_padding(
+            sbgroup, glid, results_num, SizeT(sg_size), a.pad(), a.size(),
+            v.size());
+
+        const bool check = reads_padding && detail::sub_group_any_non_finite(
+                                                sbgroup, v_data.value());
         detail::process_block(results, results_num, a_data, v_data, v_size, op,
-                              red);
+                              red, check, glid - a.pad(), a.size());
 
         auto *const out_ptr = out.begin();
         // auto *const out_end = out.end();

@@ -420,7 +420,7 @@ def get_dpnp_descriptor(
             ext_obj = dpnp.array(ext_obj, sycl_queue=default_queue)
 
     dpnp_desc = dpnp_descriptor(ext_obj)
-    if dpnp_desc.is_valid:  # pylint: disable=using-constant-test
+    if dpnp_desc.is_valid:
         return dpnp_desc
 
     return False
@@ -438,7 +438,9 @@ def get_include():
 
     """
 
-    return os.path.join(os.path.dirname(__file__), "libtensor", "include")
+    # Not __file__: an editable install keeps the Python files in the source
+    # tree, and the headers next to the compiled modules, in site-packages
+    return os.path.join(os.path.dirname(ti.__file__), "include")
 
 
 def get_normalized_queue_device(obj=None, device=None, sycl_queue=None):

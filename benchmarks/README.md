@@ -186,9 +186,9 @@ which is what CI installs into the benchmarking environment. Keep that file and
 the `benchmark` extra in `pyproject.toml` in step.
 
 Do **not** use `pip install ".[benchmark]"` for an environment that already has
-dpnp: dpnp is a scikit-build project, so pip reinstalls the `dpnp` package
-itself and triggers a full oneAPI/DPC++ rebuild of the backend just to pull in
-two pure-Python dependencies. The `benchmark` extra in `pyproject.toml` records
+dpnp: dpnp is a scikit-build-core project, so pip reinstalls the `dpnp` package
+itself and builds it with oneAPI/DPC++ again just to pull in two pure-Python
+dependencies. The `benchmark` extra in `pyproject.toml` records
 those two dependencies for the case where dpnp is being built from source
 anyway; note that the usual editable-install invocation passes `--no-deps`, so
 it does *not* install them:

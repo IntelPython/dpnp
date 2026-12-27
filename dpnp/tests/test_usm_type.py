@@ -1,4 +1,5 @@
 import copy
+import pickle
 import tempfile
 from math import prod
 
@@ -270,10 +271,15 @@ def test_copy_method(usm_type_x, usm_type_y):
     assert y.usm_type == usm_type_y
 
 
+@pytest.mark.parametrize(
+    "func",
+    [copy.copy, copy.deepcopy, lambda x: pickle.loads(pickle.dumps(x))],
+    ids=["copy", "deepcopy", "pickle"],
+)
 @pytest.mark.parametrize("usm_type", list_of_usm_types)
-def test_copy_operation(usm_type):
+def test_copy_operation(func, usm_type):
     x = dpnp.array([[1, 2, 3], [4, 5, 6]], usm_type=usm_type)
-    y = copy.copy(x)
+    y = func(x)
     assert x.usm_type == y.usm_type == usm_type
 
 
@@ -1929,16 +1935,25 @@ class TestLinAlgebra:
     "func, args, kwargs",
     [
         pytest.param("beta", [2.0, 3.0], {"size": 3, "dtype": "f4"}),
+        pytest.param("binomial", [[10, 20], 0.3], {}),
         pytest.param("chisquare", [2.0], {"size": 3}),
         pytest.param("exponential", [], {"size": 3}),
         pytest.param("f", [2.0, 3.0], {"size": 3}),
         pytest.param("gamma", [2.0], {"size": 3}),
+        pytest.param("geometric", [0.3], {"size": 3}),
         pytest.param("gumbel", [], {"size": 3}),
+        pytest.param("hypergeometric", [5, 7, 4], {"size": 3}),
+        pytest.param("integers", [[3, 5], [7, 9]], {}),
         pytest.param("laplace", [], {"size": 3}),
         pytest.param("logistic", [], {"size": 3}),
         pytest.param("lognormal", [], {"size": 3}),
+        pytest.param("logseries", [0.5], {"size": 3}),
+        pytest.param("negative_binomial", [3, 0.4], {"size": 3}),
+        pytest.param("noncentral_chisquare", [3.0, 1.0], {"size": 3}),
+        pytest.param("noncentral_f", [2.0, 3.0, 1.0], {"size": 3}),
         pytest.param("normal", [[1.0, 2.0]], {}),
         pytest.param("pareto", [2.0], {"size": 3}),
+        pytest.param("poisson", [3.0], {"size": 3}),
         pytest.param("power", [2.0], {"size": 3}),
         pytest.param("random", [3], {}),
         pytest.param("rayleigh", [], {"size": 3}),
@@ -1951,6 +1966,7 @@ class TestLinAlgebra:
         pytest.param("vonmises", [0.0, 1.0], {"size": 3}),
         pytest.param("wald", [1.0, 2.0], {"size": 3}),
         pytest.param("weibull", [2.0], {"size": 3}),
+        pytest.param("zipf", [[2.0, 3.0]], {}),
     ],
 )
 @pytest.mark.parametrize("usm_type", list_of_usm_types)

@@ -276,7 +276,7 @@ static sycl::event gesv_batch_impl(sycl::queue &exec_q,
                 scratchpad_size, current_dep);
         } catch (mkl_lapack::exception const &e) {
             is_exception_caught = true;
-            gesv_utils::handle_lapack_exc(exec_q, lda, a, scratchpad_size,
+            gesv_utils::handle_lapack_exc(exec_q, lda, a_batch, scratchpad_size,
                                           scratchpad, ipiv, e, error_msg);
         } catch (sycl::exception const &e) {
             is_exception_caught = true;

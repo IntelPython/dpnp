@@ -1,13 +1,11 @@
 cmake==4.5.1
 cython==3.3.2
 cython-cmake==0.3.0
-mkl-devel-dpcpp==2026.2.2
+mkl-devel-dpcpp==2026.3.0
 ninja==1.13.2
 numpy==2.5.5
 pytest==9.2.0
-scikit-build==0.19.1
-scikit-build-core==1.1.2
+scikit-build-core==1.2.1
 scipy==1.18.1
 setuptools==84.2.1
 setuptools-scm==10.3.4
-versioneer[toml]==0.29

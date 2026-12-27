@@ -90,17 +90,15 @@ private:
             static_cast<argT2>(sizeof(argT1) * 8);
         static constexpr resT zero = resT(0);
 
-        // bitshift op with second operand negative, or >= bitwidth(argT1) is UB
-        // array API spec mandates 0
+        // a shift by a negative count or by bitwidth(argT1) or more is UB in
+        // C++; as in NumPy, it shifts out every bit, keeping the sign
         if constexpr (std::is_unsigned_v<argT2>) {
             return (in2 < in1_bitsize) ? (in1 >> in2) : zero;
         }
         else {
-            return (in2 < argT2(0))
-                       ? zero
-                       : ((in2 < in1_bitsize)
-                              ? (in1 >> in2)
-                              : (in1 < argT1(0) ? resT(-1) : zero));
+            return (in2 >= argT2(0) && in2 < in1_bitsize)
+                       ? (in1 >> in2)
+                       : (in1 < argT1(0) ? resT(-1) : zero);
         }
     }
 };
@@ -327,16 +325,15 @@ private:
         static constexpr argT res_bitsize = static_cast<argT>(sizeof(resT) * 8);
         static constexpr resT zero = resT(0);
 
-        // bitshift op with second operand negative, or >= bitwidth(argT1) is UB
-        // array API spec mandates 0
+        // a shift by a negative count or by bitwidth(resT) or more is UB in
+        // C++; as in NumPy, it shifts out every bit, keeping the sign
         if constexpr (std::is_unsigned_v<argT>) {
             (in < res_bitsize) ? (res >>= in) : res = zero;
         }
         else {
-            (in < argT(0)) ? res = zero
-                           : ((in < res_bitsize) ? (res >>= in)
-                              : (res < resT(0))  ? res = resT(-1)
-                                                 : res = zero);
+            (in >= argT(0) && in < res_bitsize)
+                ? (res >>= in)
+                : (res = (res < resT(0)) ? resT(-1) : zero);
         }
     }
 };

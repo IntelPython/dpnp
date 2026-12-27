@@ -65,9 +65,10 @@ conda install dpnp -c dppy/label/dev -c conda-forge --override-channels
 
 # Building
 
-Refer to our [Documentation](https://intelpython.github.io/dpnp/quick_start_guide.html)
-for more information on setting up a development environment and building `dpnp`
-from the source.
+See the [quick start guide](https://intelpython.github.io/dpnp/quick_start_guide.html)
+for installation instructions, and the
+[source-build guide](https://intelpython.github.io/dpnp/building_from_source.html)
+for development installs and custom SYCL targets.
 
 
 # Running Tests

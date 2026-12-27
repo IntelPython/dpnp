@@ -252,7 +252,6 @@ def test_2args(func, dtype):
 )
 @pytest.mark.parametrize("dtype", get_integer_dtypes())
 def test_bitwise(func, dtype):
-    # negative values for shift is not supported
     low = 0 if func in ["left_shift", "right_shift"] else -10
     a = generate_random_numpy_array((3, 3), dtype=dtype, low=low)
     ia = dpnp.array(a)

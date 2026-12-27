@@ -32,17 +32,18 @@ import subprocess
 import sys
 
 from _build_helper import (
-    build_extension,
+    build_and_install,
     capture_cmd_output,
     clean_build_dir,
     err,
     get_dpctl_cmake_dir,
-    install_editable,
     log_cmake_args,
     make_cmake_args,
     resolve_compilers,
     run,
 )
+
+_BUILD_DIR = os.path.join("build", "coverage")
 
 # in the order they are run, see --stage option
 _STAGES = ("build", "dpnp-tests", "tensor-tests", "report")
@@ -188,7 +189,7 @@ def build_dpnp(args, setup_dir, env, c_compiler, cxx_compiler):
     print(f"[gen_coverage] Found DPCTL CMake dir: {dpctl_cmake_dir}")
 
     if args.clean:
-        clean_build_dir(setup_dir)
+        clean_build_dir(setup_dir, _BUILD_DIR)
 
     cmake_args = make_cmake_args(
         c_compiler=c_compiler,
@@ -204,15 +205,15 @@ def build_dpnp(args, setup_dir, env, c_compiler, cxx_compiler):
 
     log_cmake_args(cmake_args, "gen_coverage")
 
-    build_extension(
+    build_and_install(
         setup_dir,
         env,
         cmake_args,
+        build_dir=_BUILD_DIR,
         cmake_executable=args.cmake_executable,
         generator=args.generator,
         build_type="Coverage",
     )
-    install_editable(setup_dir, env)
 
 
 def run_pytest(args, setup_dir, env, tensor_tests):
@@ -281,13 +282,15 @@ def export_coverage(args, setup_dir, env, bin_llvm):
 
     def find_objects():
         objects = []
-        search_path = os.path.join(setup_dir, "dpnp")
+        # the editable install copied them from there into site-packages
+        search_path = os.path.join(setup_dir, _BUILD_DIR, "dpnp")
         for root, _, files in os.walk(search_path):
+            # dpnp/libtensor/source and dpnp/libtensor/extensions/*
+            in_libtensor = os.path.relpath(root, search_path).startswith(
+                "libtensor" + os.sep
+            )
             for file in files:
-                is_impl_obj = (
-                    os.path.basename(root) == "libtensor"
-                    and file.find("_impl.cpython") != -1
-                )
+                is_impl_obj = in_libtensor and file.find("_impl.cpython") != -1
                 # modules with libtensor functions only are instrumented with
                 # --tensor-cpp-coverage only
                 is_tensor_obj = file.startswith(_TENSOR_ONLY_OBJS)

@@ -498,6 +498,24 @@ def test_from_dlpack_capsule_null_data(versioned):
 
 
 @pytest.mark.parametrize(
+    "versioned", [True, False], ids=["versioned", "legacy"]
+)
+def test_from_dlpack_capsule_foreign_data(versioned):
+    q = get_queue_or_skip()
+    device = dpt.empty(0, sycl_queue=q).__dlpack_device__()
+    x = np.arange(4, dtype="i4")
+    # host memory is not a USM allocation of the device's default context
+    mt = make_managed_tensor(
+        make_dl_tensor(
+            (4,), (kDLInt, 32, 1), device, data=x.ctypes.data, strides=(1,)
+        ),
+        versioned=versioned,
+    )
+    with pytest.raises(BufferError, match="not bound to default sycl context"):
+        _dlp.from_dlpack_capsule(make_dlpack_capsule(mt))
+
+
+@pytest.mark.parametrize(
     "shape, strides",
     [((0, 3), (3, 1)), ((3, 0), (1, 3)), ((2, 0, 4), (0, 4, 1))],
 )

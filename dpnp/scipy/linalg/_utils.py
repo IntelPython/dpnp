@@ -129,7 +129,7 @@ def _apply_permutation_to_rows(mat, perm_indices):
     return dpnp.take_along_axis(mat, idx, axis=-2)
 
 
-def _batched_lu_factor_scipy(a, res_type):  # pylint: disable=too-many-locals
+def _batched_lu_factor_scipy(a, res_type):
     """SciPy-compatible LU factorization for batched inputs."""
 
     # TODO: Find out at which array sizes the best performance is obtained
