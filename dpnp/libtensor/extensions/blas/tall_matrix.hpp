@@ -66,6 +66,12 @@ inline bool is_intel_gpu(const sycl::queue &q)
            dev.get_info<sycl::info::device::vendor_id>() == 0x8086;
 }
 
+// oneMKL's single precision gemm behaves differently on GPUs without XMX
+inline bool has_xmx(const sycl::queue &q)
+{
+    return q.get_device().has(sycl::aspect::ext_intel_matrix);
+}
+
 // below this many rows gemv costs little more than its launch, and the
 // alternatives only add to it
 inline constexpr std::int64_t min_rows = 32768;
@@ -221,8 +227,12 @@ std::optional<sycl::event> gemv_short_rows(sycl::queue &q,
 
     const bool as_gemm = cols <= detail::max_cols_as_gemm<T>();
     const bool negative_stride = incx <= 0 || incy <= 0;
+    // in complex64 the kernel beats gemm at any width on GPUs without XMX
+    const bool slow_gemm =
+        std::is_same_v<T, std::complex<float>> && !detail::has_xmx(q);
     // gemm takes neither negative strides nor, reading A, alpha zero
-    if (cols <= detail::max_cols_per_item || (as_gemm && alpha == T(0)) ||
+    if (cols <= detail::max_cols_per_item ||
+        (as_gemm && (alpha == T(0) || slow_gemm)) ||
         (negative_stride && cols <= detail::max_cols_negative_stride<T>())) {
         return detail::gemv_row_per_work_item<T>(q, rows, cols, alpha, a, lda,
                                                  x, incx, beta, y, incy, deps);
