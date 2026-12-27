@@ -2313,16 +2313,6 @@ def test_op_with_scalar(array, val, func, dtype, val_type):
     ia = dpnp.array(a)
     val_ = val_type(val)
 
-    if func == "power":
-        if (
-            val_ == 0
-            and numpy.issubdtype(dtype, numpy.complexfloating)
-            and not dpnp.all(ia)
-        ):
-            pytest.skip(
-                "(0j ** 0) is different: (NaN + NaNj) in dpnp and (1 + 0j) in numpy"
-            )
-
     if func == "subtract" and val_type == bool and dtype == dpnp.bool:
         with pytest.raises(TypeError):
             result = getattr(dpnp, func)(ia, val_)

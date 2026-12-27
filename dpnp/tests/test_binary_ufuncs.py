@@ -943,7 +943,9 @@ class TestPower:
         result = dpnp.power(ia, ib, out=iout)
 
         assert result is iout
-        assert_dtype_allclose(result, expected)
+        # the error of exp(b * log(a)) grows with the exponent, in NumPy too
+        factor = 16 if dpnp.issubdtype(dtype, dpnp.complexfloating) else 8
+        assert_dtype_allclose(result, expected, factor=factor)
 
     @pytest.mark.parametrize(
         "dtype", get_all_dtypes(no_none=True, no_bool=True)
@@ -1024,6 +1026,83 @@ class TestPower:
         func = lambda x: x**2
 
         assert_dtype_allclose(func(ia), func(a))
+
+    @staticmethod
+    def _complex_powers(a, exp):
+        # contiguous, strided and in-place input, and a scalar exponent
+        ia = dpnp.array(a)
+        ib = dpnp.full_like(ia, exp)
+        yield dpnp.power(ia, ib)
+        yield dpnp.power(ia[::-1], ib[::-1])[::-1]
+        yield dpnp.power(ia, exp)
+        yield dpnp.float_power(ia, ib)
+        ia **= ib
+        yield ia
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("exp", [0.0, -0.0])
+    def test_complex_zero_exponent(self, dtype, exp):
+        inf, nan = numpy.inf, numpy.nan
+        a = [0, 1 + 2j, inf, complex(-inf, inf), nan, complex(1, nan)]
+        a = numpy.array(a, dtype=dtype)
+
+        expected = numpy.power(a, numpy.full_like(a, exp))
+        for result in self._complex_powers(a, exp):
+            assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("exp", [1, 2, 3, 7, 20, -1, -2, -7])
+    def test_complex_integer_exponent(self, dtype, exp):
+        a = generate_random_numpy_array(100, dtype, low=-2, high=2)
+
+        expected = numpy.power(a, numpy.full_like(a, exp))
+        rtol = 1.5 * (abs(exp) + 1) * numpy.finfo(dtype).eps
+        for result in self._complex_powers(a, exp):
+            assert_allclose(result, expected, rtol=rtol)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    def test_complex_base_near_one(self, dtype):
+        a = numpy.full(4, 1 + 2.0**-12 * 1j, dtype=dtype)
+
+        # computed with mpmath
+        expected = numpy.full_like(a, 0.9703743337025399 + 0.2417297228533199j)
+        rtol = 20 * numpy.finfo(dtype).eps
+        for result in self._complex_powers(a, 1000):
+            assert_allclose(result, expected, rtol=rtol)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    def test_complex_abs_overflow(self, dtype):
+        # abs(a) overflows, the result doesn't
+        a = numpy.full(4, 0.75 + 0.75j, dtype=dtype) * numpy.finfo(dtype).max
+
+        expected = 2 * numpy.sqrt(a / 4)
+        rtol = 1000 * numpy.finfo(dtype).eps
+        for result in self._complex_powers(a, 0.5):
+            assert_allclose(result, expected, rtol=rtol)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    def test_complex_product_overflow(self, dtype):
+        a = numpy.full(4, 1 + 1j, dtype=dtype) * numpy.finfo(dtype).max ** 0.5
+
+        # NumPy returns NaN, as a**4 overflows
+        for result in self._complex_powers(a, -4):
+            assert_array_equal(result, numpy.zeros_like(a))
+        for result in self._complex_powers(a, 4):
+            assert dpnp.isinf(result.real).all()
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    def test_complex_zero_base(self, dtype):
+        a = numpy.zeros(4, dtype=dtype)
+
+        for exp in [2, 0.5, 1 + 1j]:
+            for result in self._complex_powers(a, exp):
+                assert_array_equal(result, a)
+
+        # NumPy returns nan+nanj, the Array API requires exp(exp * log(0))
+        for exp in [-1, -0.5]:
+            for result in self._complex_powers(a, exp):
+                assert dpnp.isposinf(result.real).all()
+                assert dpnp.isnan(result.imag).all()
 
     @pytest.mark.parametrize("val", [0, 1], ids=["0", "1"])
     @pytest.mark.parametrize("dtype", get_integer_dtypes())

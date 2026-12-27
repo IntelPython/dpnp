@@ -42,7 +42,7 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
+#include "complex_math.hpp"
 #include "vec_size_util.hpp"
 
 #include "utils/offset_utils.hpp"
@@ -52,6 +52,7 @@
 #include "kernels/dpnp_tensor_types.hpp"
 #include "kernels/elementwise_functions/common.hpp"
 #include "kernels/elementwise_functions/common_inplace.hpp"
+#include "kernels/elementwise_functions/exp.hpp"
 
 namespace dpnp::tensor::kernels::pow
 {
@@ -59,6 +60,91 @@ namespace dpnp::tensor::kernels::pow
 using dpnp::tensor::ssize_t;
 namespace td_ns = dpnp::tensor::type_dispatch;
 namespace tu_ns = dpnp::tensor::type_utils;
+
+namespace pow_detail
+{
+
+// x * y without the recovery of infinities that std::complex does
+template <typename T>
+T mul(const T &x, const T &y)
+{
+#pragma clang fp contract(off)
+    return T{std::real(x) * std::real(y) - std::imag(x) * std::imag(y),
+             std::real(x) * std::imag(y) + std::imag(x) * std::real(y)};
+}
+
+// 1 / x by Smith's algorithm
+template <typename T>
+T inverse(const T &x)
+{
+    using realT = typename T::value_type;
+
+    const realT re = std::real(x);
+    const realT im = std::imag(x);
+    if (sycl::fabs(re) >= sycl::fabs(im)) {
+        const realT r = im / re;
+        const realT d = realT(1) / (re + im * r);
+        return T{d, -r * d};
+    }
+    const realT r = re / im;
+    const realT d = realT(1) / (re * r + im);
+    return T{r * d, -d};
+}
+
+template <typename T>
+bool is_finite(const T &x)
+{
+    return std::isfinite(std::real(x)) && std::isfinite(std::imag(x));
+}
+
+template <typename T>
+T cpow(const T &x, const T &y)
+{
+    using realT = typename T::value_type;
+
+    const realT y_re = std::real(y);
+    const realT y_im = std::imag(y);
+    const realT abs_n = sycl::fabs(y_re);
+
+    // multiply for small integer exponents, as NumPy does
+    static constexpr int n_bits = 7;
+    static constexpr realT n_limit = 100;
+    if (y_im == realT(0) && abs_n < n_limit && abs_n == sycl::floor(abs_n)) {
+        if (abs_n == realT(0)) {
+            return T{1, 0};
+        }
+
+        // the same steps for every n, without branches, as a CPU vectorizes
+        // them
+        const int n = static_cast<int>(abs_n);
+        T x_pow = x;
+        T res = x;
+        bool has_res = n & 1;
+        for (int i = 1; i < n_bits; ++i) {
+            x_pow = mul(x_pow, x_pow);
+            const bool bit = (n >> i) & 1;
+            const T prod = has_res ? mul(res, x_pow) : x_pow;
+            res = bit ? prod : res;
+            has_res = has_res || bit;
+        }
+        if (y_re < realT(0)) {
+            res = inverse(res);
+        }
+
+        // a product can overflow or underflow where x**y doesn't, and NumPy
+        // returns NaN then
+        if (!is_finite(x) || (is_finite(res) && res != T{0, 0})) {
+            return res;
+        }
+    }
+
+    const realT log_re = complex_math::log_abs(std::real(x), std::imag(x));
+    const realT log_im = complex_math::arg(std::real(x), std::imag(x));
+    return exp::ExpFunctor<T, T>{}(
+        T{y_re * log_re - y_im * log_im, y_re * log_im + y_im * log_re});
+}
+
+} // namespace pow_detail
 
 template <typename argT1, typename argT2, typename resT>
 struct PowFunctor
@@ -95,11 +181,7 @@ struct PowFunctor
         }
         else if constexpr (tu_ns::is_complex<argT1>::value &&
                            tu_ns::is_complex<argT2>::value) {
-            using realT1 = typename argT1::value_type;
-            using realT2 = typename argT2::value_type;
-
-            return exprm_ns::pow(exprm_ns::complex<realT1>(in1),
-                                 exprm_ns::complex<realT2>(in2));
+            return pow_detail::cpow<resT>(in1, in2);
         }
         else {
             return sycl::pow(in1, in2);
@@ -399,11 +481,7 @@ struct PowInplaceFunctor
         }
         else if constexpr (tu_ns::is_complex<argT>::value &&
                            tu_ns::is_complex<resT>::value) {
-            using r_resT = typename resT::value_type;
-            using r_argT = typename argT::value_type;
-
-            res = exprm_ns::pow(exprm_ns::complex<r_resT>(res),
-                                exprm_ns::complex<r_argT>(in));
+            res = pow_detail::cpow<resT>(res, in);
         }
         else {
             res = sycl::pow(res, in);
