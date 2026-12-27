@@ -203,38 +203,6 @@ class TestCopySign:
             dpnp.copysign(a, a, out=iout)
 
 
-class TestZeroSign:
-    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
-    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
-    @pytest.mark.parametrize(
-        "func",
-        [
-            "arcsin",
-            "arcsinh",
-            "arctan",
-            "arctanh",
-            "cbrt",
-            "ceil",
-            "expm1",
-            "log1p",
-            "rint",
-            "sin",
-            "sinh",
-            "tan",
-            "tanh",
-            "trunc",
-        ],
-    )
-    def test_negative_zero(self, func, step, dtype):
-        a = numpy.tile(numpy.array([-0.0, 0.0, -0.25, 0.25], dtype=dtype), 8)
-        ia = dpnp.array(numpy.repeat(a, step))[::step]
-
-        expected = getattr(numpy, func)(a)
-        result = getattr(dpnp, func)(ia)
-        assert_dtype_allclose(result, expected)
-        assert_array_equal(dpnp.signbit(result), numpy.signbit(expected))
-
-
 class TestDegrees:
     @pytest.mark.parametrize(
         "dtype", get_all_dtypes(no_none=True, no_complex=True)
@@ -317,6 +285,38 @@ class TestFloatPower:
         expected = numpy.float_power(a, exp_val)
         # numpy and dpnp promote the result differently
         assert_allclose(result, expected, strict=False)
+
+
+class TestZeroSign:
+    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    @pytest.mark.parametrize(
+        "func",
+        [
+            "arcsin",
+            "arcsinh",
+            "arctan",
+            "arctanh",
+            "cbrt",
+            "ceil",
+            "expm1",
+            "log1p",
+            "rint",
+            "sin",
+            "sinh",
+            "tan",
+            "tanh",
+            "trunc",
+        ],
+    )
+    def test_negative_zero(self, func, step, dtype):
+        a = numpy.tile(numpy.array([-0.0, 0.0, -0.25, 0.25], dtype=dtype), 8)
+        ia = dpnp.array(numpy.repeat(a, step))[::step]
+
+        expected = getattr(numpy, func)(a)
+        result = getattr(dpnp, func)(ia)
+        assert_dtype_allclose(result, expected)
+        assert_array_equal(dpnp.signbit(result), numpy.signbit(expected))
 
 
 class TestLogAddExp:
