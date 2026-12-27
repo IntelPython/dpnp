@@ -95,6 +95,23 @@ def _get_unwrapped_index_key(key):
     return _unwrap_index_element(key)
 
 
+def _get_fast_power_func(x, exp):
+    """
+    Get the function that NumPy calls for ``x ** exp`` instead of `power`.
+
+    Returns ``None`` if NumPy calls `power`. It also calls `sqrt` for ``0.5``,
+    but `sqrt` breaks the Array API for ``-0.0`` and ``-inf``.
+
+    """
+
+    if isinstance(exp, int):
+        if exp == 2:
+            return dpnp.square
+        if exp == -1 and dpnp.issubdtype(x.dtype, dpnp.inexact):
+            return dpnp.reciprocal
+    return None
+
+
 def _reconstruct_from_usm_ndarray(array_class, usm_ary):
     """
     Rebuild an unpickled array of type `array_class` from `usm_ary`.
@@ -485,7 +502,11 @@ class dpnp_array:
 
     def __ipow__(self, other, /):
         """Return ``self **= value``."""
-        dpnp.power(self, other, out=self)
+        fast_func = _get_fast_power_func(self, other)
+        if fast_func is not None:
+            fast_func(self, out=self)
+        else:
+            dpnp.power(self, other, out=self)
         return self
 
     def __irshift__(self, other, /):
@@ -564,6 +585,9 @@ class dpnp_array:
         """Return ``self ** value``."""
         if mod is not None:
             return NotImplemented
+        fast_func = _get_fast_power_func(self, other)
+        if fast_func is not None:
+            return fast_func(self)
         return dpnp.power(self, other)
 
     def __radd__(self, other, /):
