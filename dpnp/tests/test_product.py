@@ -1512,7 +1512,7 @@ class TestGemv:
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     @pytest.mark.parametrize("k", [1, 3, 32, 33, 65, 129, 257])
     @pytest.mark.parametrize("order, trans_op", [("C", 0), ("F", 1)])
-    @pytest.mark.parametrize("incx, incy", [(1, 1), (2, -3), (-2, 3)])
+    @pytest.mark.parametrize("incx, incy", [(1, 1), (2, 3), (2, -3), (-2, 3)])
     def test_tall(self, dtype, k, order, trans_op, incx, incy):
         # 2**15 + 37 rows: not a multiple of the work-group size
         self._check(dtype, 2**15 + 37, k, order, trans_op, incx, incy)
