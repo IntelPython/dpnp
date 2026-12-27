@@ -39,6 +39,7 @@
 #include "utils/type_utils.hpp"
 
 #include "gemv.hpp"
+#include "tall_matrix.hpp"
 #include "types_matrix.hpp"
 
 namespace dpnp::extensions::blas
@@ -102,6 +103,20 @@ static sycl::event gemv_impl(sycl::queue &exec_q,
                 const std::int64_t lda, const T *x, const std::int64_t incx,
                 T beta, T *y, const std::int64_t incy,
                 const std::vector<sycl::event> &deps) -> sycl::event {
+#if !defined(USE_ONEMATH_CUBLAS)
+            // rows of a row-major A, and columns of a column-major A under
+            // transpose, are contiguous
+            if (is_row_major == (transA == oneapi::mkl::transpose::N) &&
+                transA != oneapi::mkl::transpose::C) {
+                const std::int64_t rows = is_row_major ? m : n;
+                const std::int64_t cols = is_row_major ? n : m;
+                if (const auto ev = tall_matrix::gemv_short_rows<T>(
+                        q, rows, cols, alpha, a, lda, x, incx, beta, y, incy,
+                        deps)) {
+                    return *ev;
+                }
+            }
+#endif // USE_ONEMATH_CUBLAS
             if (is_row_major) {
                 return mkl_blas::row_major::gemv(q, transA, m, n, alpha, a, lda,
                                                  x, incx, beta, y, incy, deps);
