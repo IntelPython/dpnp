@@ -269,8 +269,11 @@ std::optional<sycl::event>
                         const std::vector<sycl::event> &deps)
 {
     const std::int64_t out_size = m * n;
+    // oneMKL's float gemv, which sums the partials, writes past a y that isn't
+    // 8-byte aligned
     if (out_size > detail::max_tiny_output || k < detail::min_long_reduction ||
-        ldc != n || !detail::is_intel_gpu(q)) {
+        ldc != n || !detail::is_intel_gpu(q) ||
+        reinterpret_cast<std::uintptr_t>(c) % 8 != 0) {
         return std::nullopt;
     }
     // On Intel Data Center GPU Max, oneMKL's gemm and gemm_batch give wrong

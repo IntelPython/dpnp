@@ -1643,6 +1643,20 @@ class TestGemmLongReduction:
         assert result is out
         assert_dtype_allclose(result, x.T @ g)
 
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    @pytest.mark.parametrize("offset", [0, 1, 2, 3])
+    def test_out_offset(self, dtype, offset):
+        # the elements around `out` must stay, whatever its alignment
+        x = numpy.ones((2**15, 4), dtype=dtype)
+        g = numpy.ones((2**15, 3), dtype=dtype)
+        ix, ig = dpnp.array(x), dpnp.array(g)
+        expected = numpy.full(16, 7, dtype=dtype)
+        buf = dpnp.array(expected)
+        expected[offset : offset + 12] = (x.T @ g).ravel()
+
+        dpnp.matmul(ix.T, ig, out=buf[offset : offset + 12].reshape(4, 3))
+        assert_dtype_allclose(buf, expected)
+
 
 class TestMatmulInplace:
     ALL_DTYPES = get_all_dtypes(no_none=True)
