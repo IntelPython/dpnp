@@ -77,10 +77,8 @@ struct CeilFunctor
             return in;
         }
         else {
-            if (in == 0) {
-                return in;
-            }
-            return sycl::ceil(in);
+            // sycl::ceil can return +0 for -1 < in <= -0 on a device
+            return sycl::copysign(sycl::ceil(in), in);
         }
     }
 };
