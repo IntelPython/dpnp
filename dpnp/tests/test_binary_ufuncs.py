@@ -22,6 +22,7 @@ from .helper import (
     get_integer_dtypes,
     get_integer_float_dtypes,
     has_support_aspect16,
+    is_gpu_device,
     is_old_gpu_driver,
     numpy_version,
 )
@@ -204,6 +205,24 @@ class TestDivide:
         assert result is iout
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("kind", ["contiguous", "strided", "scalar"])
+    def test_rounding(self, dtype, kind):
+        if kind == "contiguous" and not is_gpu_device():
+            pytest.skip("oneMKL doesn't round correctly on every CPU")
+
+        # each quotient has to be the floating-point number nearest to it
+        a = numpy.repeat(numpy.arange(1, 101, dtype=dtype), 100)
+        b = numpy.tile(numpy.arange(1, 101, dtype=dtype), 100)
+        if kind == "contiguous":
+            result, expected = dpnp.array(a) / dpnp.array(b), a / b
+        elif kind == "strided":
+            result = dpnp.array(a)[::-1] / dpnp.array(b)[::-1]
+            expected = a[::-1] / b[::-1]
+        else:
+            result, expected = dpnp.array(a) / 3, a / 3
+        assert_array_equal(result, expected)
+
     @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
     @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
     def test_out_overlap(self, dtype):
@@ -302,6 +321,15 @@ class TestFloorDivideRemainder:
 
         assert result is iout
         assert_dtype_allclose(result, expected)
+
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    def test_exact_multiples(self, func, dtype):
+        b = numpy.tile(numpy.arange(1, 101, dtype=dtype), 100)
+        a = numpy.repeat(numpy.arange(1, 101, dtype=dtype), 100) * b
+        expected = getattr(numpy, func)(a, b)
+
+        result = getattr(dpnp, func)(dpnp.array(a), dpnp.array(b))
+        assert_array_equal(result, expected)
 
     @pytest.mark.parametrize("dtype", ALL_DTYPES)
     def test_out_overlap(self, func, dtype):

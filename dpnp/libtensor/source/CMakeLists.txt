@@ -387,6 +387,11 @@ if(DPNP_GENERATE_COVERAGE)
     )
 endif()
 
+# Round float32 division on a device correctly, as on the host: by default it is
+# up to 2.5 ULP off on a GPU, where floor_divide(14, 7) is 1 then
+target_compile_options(_tensor_elementwise_impl PRIVATE -foffload-fp32-prec-div)
+target_link_options(_tensor_elementwise_impl PRIVATE -foffload-fp32-prec-div)
+
 set(_linker_options "LINKER:${DPNP_LDFLAGS}")
 foreach(python_module_name ${_py_trgts})
     target_compile_options(

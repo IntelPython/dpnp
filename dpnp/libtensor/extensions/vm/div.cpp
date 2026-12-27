@@ -169,6 +169,12 @@ void init_div(py::module_ m)
 
     auto div_need_to_call_pyapi = [&](sycl::queue &exec_q, const arrayT &src1,
                                       const arrayT &src2, const arrayT &dst) {
+        // TODO: remove once it is fixed in oneMKL
+        if (py_internal::loses_zero_sign(exec_q, src1,
+                                         {td_ns::typenum_t::FLOAT})) {
+            return false;
+        }
+
         return py_internal::need_to_call_binary_ufunc(exec_q, src1, src2, dst,
                                                       output_typeid_vector,
                                                       contig_dispatch_vector);

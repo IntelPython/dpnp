@@ -318,6 +318,29 @@ class TestZeroSign:
         assert_dtype_allclose(result, expected)
         assert_array_equal(dpnp.signbit(result), numpy.signbit(expected))
 
+    @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_float_dtypes(no_float16=False))
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    @pytest.mark.parametrize(
+        "func", ["add", "divide", "multiply", "power", "subtract"]
+    )
+    def test_binary(self, func, step, dtype):
+        v = [0.0, 0.5, 1, 2, 3, numpy.inf]
+        v = numpy.array(v + [-x for x in v], dtype=dtype)
+        a, b = numpy.repeat(v, v.size), numpy.tile(v, v.size)
+        ia = dpnp.array(numpy.repeat(a, step))[::step]
+        ib = dpnp.array(numpy.repeat(b, step))[::step]
+
+        expected = getattr(numpy, func)(a, b)
+        result = getattr(dpnp, func)(ia, ib)
+        assert_dtype_allclose(result, expected)
+
+        # the sign of NaN is not specified
+        mask = ~numpy.isnan(expected)
+        assert_array_equal(
+            dpnp.signbit(result).asnumpy()[mask], numpy.signbit(expected)[mask]
+        )
+
 
 class TestLogAddExp:
     @pytest.mark.parametrize(
