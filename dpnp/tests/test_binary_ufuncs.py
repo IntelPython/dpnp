@@ -1041,6 +1041,7 @@ class TestPower:
         zeros = dpnp.zeros(8, dtype=dtype)
         ones = dpnp.ones(8, dtype=dtype)
 
+        assert_array_equal(a ** (-1), zeros)
         assert_array_equal(ones ** (-2), zeros)
         assert_equal(
             a ** (-3), zeros
@@ -1048,6 +1049,69 @@ class TestPower:
         assert_equal(
             b ** (-4), zeros
         )  # negative integer to negative integer power
+
+    @pytest.mark.parametrize("dtype", ALL_DTYPES)
+    def test_scalar_2(self, dtype):
+        a = generate_random_numpy_array((3, 4), dtype)
+        ia = dpnp.array(a)
+
+        # NumPy calls `square` for `a**2`, for all dtypes since 2.3.2
+        assert_dtype_allclose(ia**2, numpy.square(a))
+        assert_dtype_allclose(ia[::2, ::-1] ** 2, numpy.square(a[::2, ::-1]))
+
+        if dtype != dpnp.bool:
+            ia[1:] **= 2
+            a[1:] **= 2
+            assert_dtype_allclose(ia, a)
+
+    @pytest.mark.parametrize("xp", [dpnp, numpy])
+    def test_scalar_2_inplace_bool(self, xp):
+        a = xp.ones(3, dtype="?")
+        with pytest.raises((TypeError, ValueError)):
+            a **= 2
+
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_scalar_minus_1(self, dtype):
+        a = generate_random_numpy_array((3, 4), dtype, low=1, high=5)
+        ia = dpnp.array(a)
+
+        assert_dtype_allclose(ia**-1, a**-1)
+        assert_dtype_allclose(ia[::2, ::-1] ** -1, a[::2, ::-1] ** -1)
+
+        ia[1:] **= -1
+        a[1:] **= -1
+        assert_dtype_allclose(ia, a)
+
+    @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_float_dtypes())
+    @pytest.mark.parametrize("exp", [2, -1])
+    def test_scalar_special_values(self, dtype, exp):
+        a = numpy.array([0.0, -0.0, numpy.inf, -numpy.inf, numpy.nan], dtype)
+        expected = a**exp
+        result = dpnp.array(a) ** exp
+
+        assert_array_equal(result, expected)
+        assert_array_equal(dpnp.signbit(result), numpy.signbit(expected))
+
+    @pytest.mark.usefixtures("suppress_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize(
+        "val, exp",
+        [
+            (complex(1, numpy.inf), 2),
+            (complex(2.0**-40, 1), 2),
+            (complex(2.0**-40, 1), -1),
+        ],
+    )
+    def test_scalar_complex_parts(self, dtype, val, exp):
+        a = numpy.array([val], dtype=dtype)
+        ia = dpnp.array(a)
+        expected = a**exp
+
+        # `power` gives NaN for the infinity and loses the small part
+        for result in (ia**exp, ia.__ipow__(exp)):
+            assert_allclose(result.real, expected.real, rtol=1e-6)
+            assert_allclose(result.imag, expected.imag, rtol=1e-6)
 
     def test_float_to_inf(self):
         a = numpy.array(
