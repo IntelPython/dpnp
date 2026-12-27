@@ -1,3 +1,5 @@
+import operator
+
 import numpy
 import pytest
 from numpy.testing import (
@@ -479,6 +481,52 @@ class TestHeavside:
     def test_complex_dtype(self, xp, dt):
         a = xp.array([-1.5, 0, 2.0], dtype=dt)
         assert_raises((TypeError, ValueError), xp.heaviside, a, 0.5)
+
+
+class TestInplaceMatrixVector:
+    # C-contiguous matrix <op>= row or column, which have their own kernels.
+    # The larger shapes span several work-groups.
+    SHAPES = [(4, 4), (3, 5), (100, 37), (513, 256)]
+
+    @staticmethod
+    def _check(op, shape, vec_shape, dtype, vec_dtype):
+        a = (numpy.arange(numpy.prod(shape)).reshape(shape) % 7 + 1).astype(
+            dtype
+        )
+        vec = (numpy.arange(max(vec_shape)) % 3 + 1).reshape(vec_shape)
+        vec = vec.astype(vec_dtype)
+        ia, ivec = dpnp.array(a), dpnp.array(vec)
+
+        a = op(a, vec)
+        result = op(ia, ivec)
+        assert result is ia
+        assert_dtype_allclose(ia, a)
+
+    @pytest.mark.parametrize("axis", ["row", "column"])
+    @pytest.mark.parametrize("shape", SHAPES)
+    @pytest.mark.parametrize(
+        "dtype", get_all_dtypes(no_none=True, no_bool=True)
+    )
+    @pytest.mark.parametrize(
+        "op",
+        [operator.iadd, operator.isub, operator.imul, operator.itruediv],
+    )
+    def test_same_dtype(self, op, dtype, shape, axis):
+        if op is operator.itruediv and not dpnp.issubdtype(dtype, dpnp.inexact):
+            pytest.skip("in-place true division needs an inexact dtype")
+        vec_shape = (1, shape[1]) if axis == "row" else (shape[0], 1)
+        self._check(op, shape, vec_shape, dtype, dtype)
+
+    # the vector is cast to a temporary, which has to outlive the kernel
+    @pytest.mark.parametrize("axis", ["row", "column"])
+    @pytest.mark.parametrize("shape", SHAPES)
+    @pytest.mark.parametrize(
+        "op",
+        [operator.iadd, operator.isub, operator.imul, operator.itruediv],
+    )
+    def test_mixed_dtype(self, op, shape, axis):
+        vec_shape = (1, shape[1]) if axis == "row" else (shape[0], 1)
+        self._check(op, shape, vec_shape, dpnp.float32, dpnp.int32)
 
 
 class TestLdexp:
