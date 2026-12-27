@@ -97,7 +97,7 @@ extern std::tuple<std::uintptr_t, int, sycl::event>
  * becomes complex(d, 0). This API cannot express a complex-valued
  * alpha/beta. Solvers use alpha=1, beta=0, which is exact.
  *
- * Returns (host_task_event, gemv_event)
+ * Returns (cleanup_event, gemv_event)
  */
 extern std::pair<sycl::event, sycl::event>
     sparse_gemv_compute(sycl::queue &exec_q,

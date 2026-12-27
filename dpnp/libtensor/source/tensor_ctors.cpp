@@ -199,21 +199,21 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           &copy_usm_ndarray_into_usm_ndarray,
           "Copies from usm_ndarray `src` into usm_ndarray `dst` of the same "
           "shape. "
-          "Returns a tuple of events: (host_task_event, compute_task_event)",
+          "Returns a tuple of events: (cleanup_event, compute_task_event)",
           py::arg("src"), py::arg("dst"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
 
     m.def("_as_c_contig", &py_as_c_contig,
           "Copies from usm_ndarray `src` into C-contiguous usm_ndarray "
           "`dst` of the same shape and the same data type. "
-          "Returns a tuple of events: (host_task_event, compute_task_event)",
+          "Returns a tuple of events: (cleanup_event, compute_task_event)",
           py::arg("src"), py::arg("dst"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
 
     m.def("_as_f_contig", &py_as_f_contig,
           "Copies from usm_ndarray `src` into F-contiguous usm_ndarray "
           "`dst` of the same shape and the same data type. "
-          "Returns a tuple of events: (host_task_event, compute_task_event)",
+          "Returns a tuple of events: (cleanup_event, compute_task_event)",
           py::arg("src"), py::arg("dst"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
 
@@ -284,7 +284,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "Copies from usm_ndarray `src` into usm_ndarray `dst` with the same "
           "number of elements using underlying 'C'-contiguous order for flat "
           "traversal. "
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("src"), py::arg("dst"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
 
@@ -292,7 +292,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "Copies from usm_ndarray `src` into usm_ndarray `dst` with the same "
           "shapes using underlying 'C'-contiguous order for flat "
           "traversal with shift. "
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("src"), py::arg("dst"), py::arg("shift"),
           py::arg("sycl_queue"), py::arg("depends") = py::list());
 
@@ -300,7 +300,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "Copies from usm_ndarray `src` into usm_ndarray `dst` with the same "
           "shapes using underlying 'C'-contiguous order for "
           "traversal with shifts along each axis. "
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("src"), py::arg("dst"), py::arg("shifts"),
           py::arg("sycl_queue"), py::arg("depends") = py::list());
 
@@ -308,7 +308,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "Fills input 1D contiguous usm_ndarray `dst` with linear sequence "
           "specified by "
           "starting point `start` and step `dt`. "
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("start"), py::arg("dt"), py::arg("dst"),
           py::arg("sycl_queue"), py::arg("depends") = py::list());
 
@@ -316,7 +316,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "Fills input 1D contiguous usm_ndarray `dst` with linear sequence "
           "specified by "
           "starting point `start` and end point `end`. "
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("start"), py::arg("end"), py::arg("dst"),
           py::arg("include_endpoint"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
@@ -360,7 +360,7 @@ PYBIND11_MODULE(_tensor_impl, m, py::mod_gil_not_used())
           "specified by "
           "the diagonal index `k` "
           "which is filled with ones."
-          "Returns a tuple of events: (ht_event, comp_event)",
+          "Returns a tuple of events: (cleanup_event, comp_event)",
           py::arg("k"), py::arg("dst"), py::arg("sycl_queue"),
           py::arg("depends") = py::list());
 

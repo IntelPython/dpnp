@@ -323,7 +323,7 @@ class subtract_row_matrix_broadcast_sg_krn;
 template <typename argT1, typename argT2, typename resT>
 sycl::event subtract_contig_matrix_contig_row_broadcast_impl(
     sycl::queue &exec_q,
-    std::vector<sycl::event> &host_tasks,
+    std::vector<sycl::event> &cleanup_events,
     std::size_t n0,
     std::size_t n1,
     const char *mat_p, // typeless pointer to (n0, n1) C-contiguous matrix
@@ -337,9 +337,9 @@ sycl::event subtract_contig_matrix_contig_row_broadcast_impl(
 {
     return elementwise_common::binary_contig_matrix_contig_row_broadcast_impl<
         argT1, argT2, resT, SubtractContigMatrixContigRowBroadcastingFunctor,
-        subtract_matrix_row_broadcast_sg_krn>(exec_q, host_tasks, n0, n1, mat_p,
-                                              mat_offset, vec_p, vec_offset,
-                                              res_p, res_offset, depends);
+        subtract_matrix_row_broadcast_sg_krn>(
+        exec_q, cleanup_events, n0, n1, mat_p, mat_offset, vec_p, vec_offset,
+        res_p, res_offset, depends);
 }
 
 template <typename fnT, typename T1, typename T2>
@@ -372,7 +372,7 @@ struct SubtractContigMatrixContigRowBroadcastFactory
 template <typename argT1, typename argT2, typename resT>
 sycl::event subtract_contig_row_contig_matrix_broadcast_impl(
     sycl::queue &exec_q,
-    std::vector<sycl::event> &host_tasks,
+    std::vector<sycl::event> &cleanup_events,
     std::size_t n0,
     std::size_t n1,
     const char *vec_p, // typeless pointer to (n1,) contiguous row
@@ -386,9 +386,9 @@ sycl::event subtract_contig_row_contig_matrix_broadcast_impl(
 {
     return elementwise_common::binary_contig_row_contig_matrix_broadcast_impl<
         argT1, argT2, resT, SubtractContigRowContigMatrixBroadcastingFunctor,
-        subtract_row_matrix_broadcast_sg_krn>(exec_q, host_tasks, n0, n1, vec_p,
-                                              vec_offset, mat_p, mat_offset,
-                                              res_p, res_offset, depends);
+        subtract_row_matrix_broadcast_sg_krn>(
+        exec_q, cleanup_events, n0, n1, vec_p, vec_offset, mat_p, mat_offset,
+        res_p, res_offset, depends);
 }
 
 template <typename fnT, typename T1, typename T2>
@@ -598,7 +598,7 @@ using SubtractInplaceRowMatrixBroadcastingFunctor =
 template <typename argT, typename resT>
 sycl::event subtract_inplace_row_matrix_broadcast_impl(
     sycl::queue &exec_q,
-    std::vector<sycl::event> &host_tasks,
+    std::vector<sycl::event> &cleanup_events,
     std::size_t n0,
     std::size_t n1,
     const char *vec_p, // typeless pointer to (n1,) contiguous row
@@ -610,7 +610,7 @@ sycl::event subtract_inplace_row_matrix_broadcast_impl(
     return elementwise_common::binary_inplace_row_matrix_broadcast_impl<
         argT, resT, SubtractInplaceRowMatrixBroadcastingFunctor,
         subtract_inplace_row_matrix_broadcast_sg_krn>(
-        exec_q, host_tasks, n0, n1, vec_p, vec_offset, mat_p, mat_offset,
+        exec_q, cleanup_events, n0, n1, vec_p, vec_offset, mat_p, mat_offset,
         depends);
 }
 

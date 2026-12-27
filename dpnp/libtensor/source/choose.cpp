@@ -230,28 +230,6 @@ std::vector<sycl::event> batched_copy(sycl::queue &exec_q,
     return copy_evs;
 }
 
-/* This function takes as input a queue, sycl::event dependencies,
-   and a non-trivial number of shared_ptrs and moves them into
-   a host_task lambda capture, ensuring their lifetime until the
-   host_task executes.
-*/
-template <typename... Shps>
-sycl::event async_shp_free(sycl::queue &exec_q,
-                           const std::vector<sycl::event> &depends,
-                           Shps &&...shps)
-{
-    constexpr std::size_t n = sizeof...(Shps);
-    static_assert(n > 0, "async_shp_free requires at least one argument");
-
-    const sycl::event &shared_ptr_cleanup_ev =
-        exec_q.submit([&](sycl::handler &cgh) {
-            cgh.depends_on(depends);
-            cgh.host_task([capture = std::tuple(std::move(shps)...)]() {});
-        });
-
-    return shared_ptr_cleanup_ev;
-}
-
 // was copied from dpctl
 // TODO: remove by consolidating with tensor post-migration
 std::vector<dpnp::tensor::usm_ndarray> parse_py_chcs(const sycl::queue &q,
@@ -433,8 +411,8 @@ std::pair<sycl::event, sycl::event>
         dpnp::tensor::alloc_utils::smart_malloc_device<py::ssize_t>(n_chcs,
                                                                     exec_q);
 
-    std::vector<sycl::event> host_task_events;
-    host_task_events.reserve(2);
+    std::vector<sycl::event> cleanup_events;
+    cleanup_events.reserve(2);
 
     std::vector<sycl::event> pack_deps;
     std::vector<py::ssize_t> common_shape;
@@ -464,9 +442,9 @@ std::pair<sycl::event, sycl::event>
         std::make_pair(packed_chc_offsets.get(), host_chc_offsets),
         std::make_pair(packed_shapes_strides.get(), host_shape_strides));
 
-    host_task_events.push_back(
-        detail::async_shp_free(exec_q, pack_deps, host_chc_ptrs,
-                               host_chc_offsets, host_shape_strides));
+    cleanup_events.push_back(dpnp::tensor::alloc_utils::async_release(
+        exec_q, pack_deps, std::move(host_chc_ptrs),
+        std::move(host_chc_offsets), std::move(host_shape_strides)));
 
     std::vector<sycl::event> all_deps;
     all_deps.reserve(depends.size() + pack_deps.size());
@@ -485,11 +463,11 @@ std::pair<sycl::event, sycl::event>
             exec_q, {choose_generic_ev}, packed_chc_ptrs, packed_shapes_strides,
             packed_chc_offsets);
 
-    host_task_events.push_back(temporaries_cleanup_ev);
+    cleanup_events.push_back(temporaries_cleanup_ev);
 
     using dpnp::utils::keep_args_alive;
     sycl::event arg_cleanup_ev =
-        keep_args_alive(exec_q, {src, py_chcs, dst}, host_task_events);
+        keep_args_alive(exec_q, {src, py_chcs, dst}, cleanup_events);
 
     return std::make_pair(arg_cleanup_ev, choose_generic_ev);
 }

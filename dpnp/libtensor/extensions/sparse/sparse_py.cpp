@@ -107,7 +107,7 @@ PYBIND11_MODULE(_sparse_impl, m, py::mod_gil_not_used())
     // dtype match val_type_id from init, and that shapes agree with
     // op(A) dimensions (swapped for trans != N).
     //
-    // Returns (host_task_event, gemv_event); the host_task_event keeps
+    // Returns (cleanup_event, gemv_event); the cleanup_event keeps
     // x / y alive until the gemv kernel completes.
     // ------------------------------------------------------------------
     m.def(
@@ -127,7 +127,7 @@ PYBIND11_MODULE(_sparse_impl, m, py::mod_gil_not_used())
         py::arg("y"), py::arg("num_rows"), py::arg("num_cols"),
         py::arg("depends"),
         "Execute sparse::gemv using a pre-built handle. "
-        "Returns (host_task_event, gemv_event).");
+        "Returns (cleanup_event, gemv_event).");
 
     // ------------------------------------------------------------------
     // _sparse_gemv_release(exec_q, handle, depends) -> event

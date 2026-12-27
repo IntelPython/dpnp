@@ -26,6 +26,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //*****************************************************************************
 
+#include <memory>
 #include <stdexcept>
 
 #include <pybind11/pybind11.h>
@@ -38,6 +39,7 @@
 #include "ext/common.hpp"
 
 // dpnp tensor headers
+#include "utils/sycl_alloc_utils.hpp"
 #include "utils/type_utils.hpp"
 
 namespace dpnp::extensions::lapack
@@ -114,15 +116,12 @@ static sycl::event syevd_impl(sycl::queue &exec_q,
         throw std::runtime_error(error_msg.str());
     }
 
-    sycl::event ht_ev = exec_q.submit([&](sycl::handler &cgh) {
-        cgh.depends_on(syevd_event);
-        auto ctx = exec_q.get_context();
-        cgh.host_task([ctx, scratchpad]() {
-            dpnp::tensor::alloc_utils::sycl_free_noexcept(scratchpad, ctx);
-        });
-    });
+    using dpnp::tensor::alloc_utils::USMDeleter;
+    sycl::event cleanup_ev = dpnp::tensor::alloc_utils::async_smart_free(
+        exec_q, {syevd_event},
+        std::unique_ptr<T, USMDeleter>(scratchpad, USMDeleter(exec_q)));
 
-    return ht_ev;
+    return cleanup_ev;
 }
 
 template <typename fnT, typename T, typename RealT>
