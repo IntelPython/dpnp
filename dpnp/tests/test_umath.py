@@ -17,6 +17,7 @@ from .helper import (
     generate_random_numpy_array,
     get_abs_array,
     get_all_dtypes,
+    get_complex_dtypes,
     get_float_complex_dtypes,
     get_float_dtypes,
     has_support_aspect16,
@@ -625,6 +626,70 @@ class TestUmath:
         func = func_params["func"]
         a = xp.arange(10)
         assert_raises(TypeError, getattr(xp, func), a, out)
+
+    # step 2 makes a strided array, for which oneMKL is never called
+    @pytest.mark.usefixtures("suppress_divide_invalid_numpy_warnings")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("func, step", [("exp", 1), ("exp", 2), ("log", 1)])
+    def test_complex_special_values(self, func, step, dtype):
+        parts = [0.0, -0.0, 1.0, -1.0, numpy.inf, -numpy.inf, numpy.nan]
+        a = numpy.empty(step * len(parts) ** 2, dtype=dtype)
+        a[::step].real = numpy.repeat(parts, len(parts))
+        a[::step].imag = numpy.tile(parts, len(parts))
+        ia = dpnp.array(a)
+
+        expected = getattr(numpy, func)(a[::step])
+        result = getattr(dpnp, func)(ia[::step]).asnumpy()
+
+        # signs of zeros and infinities are unspecified for a non-finite y
+        finite_y = numpy.isfinite(a[::step].imag)
+        for res, exp in (
+            (result.real, expected.real),
+            (result.imag, expected.imag),
+        ):
+            assert_allclose(res, exp, rtol=1e-6)
+            mask = finite_y & ~numpy.isnan(exp)
+            assert_array_equal(
+                numpy.signbit(res[mask]), numpy.signbit(exp[mask])
+            )
+
+    @pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    def test_exp_complex_overflow(self, step, dtype):
+        # exp(x) overflows, but a part of exp(x + 1j * y) can be finite
+        x = numpy.log(numpy.finfo(dtype).max) + 0.5
+        y = numpy.array([1.5, -1.5, numpy.pi, 1e-3, 1, 0.0, -0.0], x.dtype)
+        a = numpy.zeros(step * y.size, dtype=dtype)
+        a[::step].real, a[::step].imag = x, y
+        ia = dpnp.array(a)
+
+        # numpy.exp returns infinity here with some C libraries
+        h = numpy.exp(x / 2)
+        expected = numpy.empty(y.size, dtype=dtype)
+        expected.real = h * numpy.cos(y) * h
+        expected.imag = h * numpy.sin(y) * h
+
+        result = dpnp.exp(ia[::step])
+        assert_allclose(result.real, expected.real, rtol=1e-5)
+        assert_allclose(result.imag, expected.imag, rtol=1e-5)
+
+    @pytest.mark.parametrize("dtype", get_complex_dtypes())
+    @pytest.mark.parametrize("step", [1, 2], ids=["contiguous", "strided"])
+    def test_exp_complex_overflow_subnormal_imag(self, step, dtype):
+        # exp(x / 2) overflows too, but exp(x) * sin(y) is finite
+        info = numpy.finfo(dtype)
+        x = 2 * numpy.log(info.max) + 0.5
+        y = info.smallest_subnormal * numpy.array([1000, -1000], info.dtype)
+        a = numpy.zeros(step * y.size, dtype=dtype)
+        a[::step].real, a[::step].imag = x, y
+        ia = dpnp.array(a)
+
+        # sin(y) == y, and numpy.exp depends on the C library here
+        expected = numpy.sign(y) * numpy.exp(x + numpy.log(abs(y)))
+        result = dpnp.exp(ia[::step])
+        assert dpnp.isposinf(result.real).all()
+        assert_allclose(result.imag, expected, rtol=1e-4)
 
 
 def test_trigonometric_hyperbolic_aliases():

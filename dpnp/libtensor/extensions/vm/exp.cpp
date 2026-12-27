@@ -137,6 +137,18 @@ void init_exp(py::module_ m)
 
     auto exp_need_to_call_pyapi = [&](sycl::queue &exec_q, const arrayT &src,
                                       const arrayT &dst) {
+        // On a GPU oneMKL breaks special values of complex exp that C11 Annex G
+        // and the Array API require: in the default mode for complex64, in
+        // every mode for complex128 (internal MKLD-20610)
+        const int src_typeid =
+            td_ns::usm_ndarray_types().typenum_to_lookup_id(src.get_typenum());
+        const bool is_complex =
+            src_typeid == static_cast<int>(td_ns::typenum_t::CFLOAT) ||
+            src_typeid == static_cast<int>(td_ns::typenum_t::CDOUBLE);
+        if (is_complex && exec_q.get_device().is_gpu()) {
+            return false;
+        }
+
         return py_internal::need_to_call_unary_ufunc(
             exec_q, src, dst, output_typeid_vector, contig_dispatch_vector);
     };

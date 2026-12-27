@@ -94,13 +94,20 @@ static sycl::event ln_contig_impl(sycl::queue &exec_q,
     using resTy = typename OutputType<T>::value_type;
     resTy *y = reinterpret_cast<resTy *>(out_y);
 
+    // On a GPU the default HA mode gives -354.6 for the real part of log(0)
+    // in complex128, LA doesn't.
+    // TODO: remove once it is fixed in oneMKL (internal MKLD-20610)
+    const bool use_la =
+        std::is_same_v<T, std::complex<double>> && exec_q.get_device().is_gpu();
+    const auto mode = use_la ? mkl_vm::mode::la : mkl_vm::mode::not_defined;
+
     vm_gil_release lock{};
 
     return mkl_vm::ln(exec_q,
                       n, // number of elements to be calculated
                       a, // pointer `a` containing input vector of size n
                       y, // pointer `y` to the output vector of size n
-                      depends);
+                      depends, mode);
 }
 
 using ew_cmn_ns::unary_contig_impl_fn_ptr_t;

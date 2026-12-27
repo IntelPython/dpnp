@@ -43,7 +43,6 @@
 
 #include <sycl/sycl.hpp>
 
-#include "sycl_complex.hpp"
 #include "vec_size_util.hpp"
 
 #include "kernels/dpnp_tensor_types.hpp"
@@ -85,8 +84,22 @@ struct ExpFunctor
             const realT y = std::imag(in);
             if (std::isfinite(x)) {
                 if (std::isfinite(y)) {
-                    return exprm_ns::exp(
-                        exprm_ns::complex<realT>(in)); // exp(in);
+                    const realT exp_x = sycl::exp(x);
+                    if (y == realT(0)) {
+                        return resT{exp_x, y};
+                    }
+                    if (!std::isfinite(exp_x)) [[unlikely]] {
+                        // exp(x) overflows, but exp(x) * cos(y) or
+                        // exp(x) * sin(y) can be finite, so multiply by
+                        // exp(k) * exp(x - 2 * k) * exp(k) instead
+                        static constexpr realT k =
+                            std::numeric_limits<realT>::max_exponent / 2;
+                        const realT exp_k = sycl::exp(k);
+                        const realT r = sycl::exp(x - 2 * k);
+                        return resT{((exp_k * sycl::cos(y)) * r) * exp_k,
+                                    ((exp_k * sycl::sin(y)) * r) * exp_k};
+                    }
+                    return resT{exp_x * sycl::cos(y), exp_x * sycl::sin(y)};
                 }
                 else {
                     return resT{q_nan, q_nan};
@@ -116,8 +129,10 @@ struct ExpFunctor
                 }
                 else { /* x is -inf */
                     if (std::isfinite(y)) {
-                        realT exp_x = sycl::exp(x);
-                        return resT{exp_x * sycl::cos(y), exp_x * sycl::sin(y)};
+                        // sin(-0.0) can lose its sign on a device
+                        const realT sin_y = (y == realT(0)) ? y : sycl::sin(y);
+                        return resT{sycl::copysign(realT(0), sycl::cos(y)),
+                                    sycl::copysign(realT(0), sin_y)};
                     }
                     else {
                         /* x = -inf, y = +-inf || nan */
