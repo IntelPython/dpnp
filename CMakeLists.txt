@@ -382,15 +382,38 @@ else()
     message(FATAL_ERROR "Unsupported system.")
 endif()
 
-# install dpnp-config.cmake for find_package() support; lib/cmake/dpnp goes
-# into the environment's prefix, not into site-packages
+# full Python package version, e.g. 0.22.0.dev4+7.g192dabe4a
+if(NOT DEFINED DPNP_FULL_VERSION)
+    if(DEFINED SKBUILD_PROJECT_VERSION_FULL)
+        set(DPNP_FULL_VERSION ${SKBUILD_PROJECT_VERSION_FULL})
+    else()
+        set(DPNP_FULL_VERSION ${PROJECT_VERSION})
+    endif()
+endif()
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+    ${CMAKE_BINARY_DIR}/dpnp-config-version.cmake
+    VERSION ${DPNP_FULL_VERSION}
+    COMPATIBILITY AnyNewerVersion
+    ARCH_INDEPENDENT
+)
+
+# install dpnp-config.cmake for find_package() support:
+# <site-packages>/dpnp/cmake is found with site-packages as the prefix, which
+# scikit-build-core adds to CMAKE_PREFIX_PATH; lib/cmake/dpnp goes into the
+# environment's prefix, not into site-packages
 if(DEFINED SKBUILD_DATA_DIR)
     set(_dpnp_config_dest ${SKBUILD_DATA_DIR}/lib/cmake/dpnp)
 else()
     set(_dpnp_config_dest lib/cmake/dpnp)
 endif()
-foreach(_dest IN ITEMS dpnp/resources/cmake ${_dpnp_config_dest})
-    install(FILES ${CMAKE_SOURCE_DIR}/cmake/dpnp-config.cmake DESTINATION ${_dest})
+foreach(_dest IN ITEMS dpnp/cmake ${_dpnp_config_dest})
+    install(
+        FILES
+            ${CMAKE_SOURCE_DIR}/cmake/dpnp-config.cmake
+            ${CMAKE_BINARY_DIR}/dpnp-config-version.cmake
+        DESTINATION ${_dest}
+    )
 endforeach()
 
 # install dpnp4pybind11.hpp and usm_ndarray_constants.h into include folder

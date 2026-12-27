@@ -30,7 +30,7 @@
 # Builds the pybind11 modules of libtensor. All of them are installed into
 # dpnp/libtensor, next to the MKL-based extensions.
 
-include(${CMAKE_SOURCE_DIR}/dpnp/cmake/tensor_build_flags.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/tensor_build_flags.cmake)
 
 get_filename_component(
     _libtensor_include_dir

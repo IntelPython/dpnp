@@ -27,7 +27,7 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 # *****************************************************************************
 
-include(${CMAKE_SOURCE_DIR}/dpnp/cmake/tensor_build_flags.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/tensor_build_flags.cmake)
 
 file(GLOB _cython_sources *.pyx)
 foreach(_cy_file ${_cython_sources})
