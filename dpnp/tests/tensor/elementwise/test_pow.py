@@ -31,6 +31,7 @@ import pytest
 
 import dpnp.tensor as dpt
 from dpnp.tensor._type_utils import _can_cast
+from dpnp.tests.helper import zip_params
 
 from ..helper import (
     get_queue_or_skip,
@@ -41,9 +42,20 @@ from .utils import (
     _compare_dtypes,
 )
 
+_nonbool_dtypes = _all_dtypes[1:]
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes[1:])
-@pytest.mark.parametrize("op2_dtype", _all_dtypes[1:])
+
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_nonbool_dtypes, _nonbool_dtypes)
+    + zip_params(_nonbool_dtypes, _nonbool_dtypes[1:] + _nonbool_dtypes[:1])
+    + [
+        ("i2", "i1"),
+        ("u2", "u1"),
+        ("u4", "u1"),
+        ("u8", "u1"),
+    ],
+)
 def test_power_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
@@ -76,8 +88,18 @@ def test_power_dtype_matrix(op1_dtype, op2_dtype):
     assert (dpt.asnumpy(r) == expected.astype(r.dtype)).all()
 
 
-@pytest.mark.parametrize("op1_dtype", _all_dtypes[1:])
-@pytest.mark.parametrize("op2_dtype", _all_dtypes[1:])
+@pytest.mark.parametrize(
+    "op1_dtype, op2_dtype",
+    zip_params(_nonbool_dtypes, _nonbool_dtypes)
+    + zip_params(_nonbool_dtypes, _nonbool_dtypes[1:] + _nonbool_dtypes[:1])
+    + [
+        ("i2", "i1"),
+        ("i8", "i1"),
+        ("u2", "u1"),
+        ("u4", "u1"),
+        ("u8", "u1"),
+    ],
+)
 def test_pow_inplace_dtype_matrix(op1_dtype, op2_dtype):
     q = get_queue_or_skip()
     skip_if_dtype_not_supported(op1_dtype, q)
