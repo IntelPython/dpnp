@@ -137,6 +137,11 @@ void init_tan(py::module_ m)
 
     auto tan_need_to_call_pyapi = [&](sycl::queue &exec_q, const arrayT &src,
                                       const arrayT &dst) {
+        // TODO: remove once it is fixed in oneMKL
+        if (py_internal::loses_zero_sign(exec_q, src)) {
+            return false;
+        }
+
         return py_internal::need_to_call_unary_ufunc(
             exec_q, src, dst, output_typeid_vector, contig_dispatch_vector);
     };

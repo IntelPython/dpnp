@@ -82,7 +82,8 @@ struct AtanFunctor
         else {
             static_assert(std::is_floating_point_v<argT> ||
                           std::is_same_v<argT, sycl::half>);
-            return sycl::atan(in);
+            // sycl::atan can return +0 for -0 on a device
+            return sycl::copysign(sycl::atan(in), in);
         }
     }
 };
