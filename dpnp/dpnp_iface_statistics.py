@@ -1624,6 +1624,15 @@ def ptp(
     return dpnp.subtract(a_max, a_min, out=out)
 
 
+def _integer_result(dtype, out):
+    """Check whether the requested reduction and its output are integral."""
+    return (
+        dtype is not None
+        and dpnp.dtype(dtype).kind in "biu"
+        and (out is None or out.dtype.kind in "biu")
+    )
+
+
 # pylint: disable=redefined-outer-name
 def std(
     a,
@@ -1797,17 +1806,25 @@ def std(
             f"An integer or float is required, but got {type(ddof)}"
         )
 
-    if dpnp.issubdtype(a.dtype, dpnp.complexfloating) or mean is not None:
+    integer_result = _integer_result(dtype, out)
+    if (
+        integer_result
+        or dpnp.issubdtype(a.dtype, dpnp.complexfloating)
+        or mean is not None
+    ):
         result = dpnp.var(
             a,
             axis=axis,
-            dtype=None,
+            dtype=dtype if integer_result else None,
             out=out,
             ddof=ddof,
             keepdims=keepdims,
             where=where,
             mean=mean,
         )
+        if integer_result and out is None and result.ndim == 0:
+            # Like in NumPy, only a scalar result is converted back to dtype.
+            return dpnp.sqrt(result).astype(dtype)
         dpnp.sqrt(result, out=result)
     else:
         usm_a = dpnp.get_usm_ndarray(a)
@@ -1985,13 +2002,23 @@ def var(
             f"An integer or float is required, but got {type(ddof)}"
         )
 
-    if dpnp.issubdtype(a.dtype, dpnp.complexfloating) or mean is not None:
+    integer_result = _integer_result(dtype, out)
+    if (
+        integer_result
+        or dpnp.issubdtype(a.dtype, dpnp.complexfloating)
+        or mean is not None
+    ):
         # cast bool and integer types to default floating type
         if dtype is None and not dpnp.issubdtype(a.dtype, dpnp.inexact):
             dtype = dpnp.default_float_type(device=a.device)
 
+        cnt = _count_reduce_items(a, axis, where)
         if mean is not None:
             arrmean = mean
+        elif integer_result:
+            # NumPy accumulates in dtype before dividing back into it.
+            total = dpnp.sum(a, axis=axis, dtype=dtype, keepdims=True)
+            arrmean = (total / cnt).astype(dtype)
         else:
             # Compute the mean.
             # Note that if dtype is not of inexact type
@@ -2018,7 +2045,10 @@ def var(
         )
 
         # compute degrees of freedom and make sure it is not negative
-        cnt = _count_reduce_items(a, axis, where)
+        if integer_result:
+            return dpnp.get_result_array(
+                result / numpy.maximum(cnt - ddof, 0), result, casting="unsafe"
+            )
         cnt = numpy.max(cnt - ddof, 0).astype(result.dtype, casting="same_kind")
         if not cnt:
             cnt = dpnp.nan
