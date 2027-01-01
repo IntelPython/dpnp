@@ -1794,6 +1794,53 @@ class TestStdVar:
         result = getattr(dpnp, func)(ia, axis=axis)
         assert_dtype_allclose(result, expected)
 
+    @pytest.mark.parametrize(
+        "dtype", get_integer_dtypes(all_int_types=True) + [dpnp.bool_]
+    )
+    def test_integer_dtype(self, func, dtype):
+        # With an integral mean, both results are 1 instead of 0.
+        a = numpy.array([0, 0, 2], dtype=numpy.int32)
+        expected = getattr(numpy, func)(a, dtype=dtype)
+        result = getattr(dpnp, func)(dpnp.array(a), dtype=dtype)
+        assert_array_equal(result, expected)
+
+    @pytest.mark.usefixtures("suppress_complex_warning")
+    @pytest.mark.parametrize("dtype", get_float_complex_dtypes())
+    def test_integer_accumulation(self, func, dtype):
+        a = numpy.array([0.75, 0.75, 4.5], dtype=dtype)
+        if numpy.issubdtype(dtype, numpy.complexfloating):
+            a += 1j
+        expected = getattr(a, func)(dtype="i2", ddof=1)
+        result = getattr(dpnp.array(a), func)(dtype="i2", ddof=1)
+        assert_array_equal(result, expected)
+
+    @with_requires("numpy>=2.0")
+    def test_integer_mean(self, func):
+        a = numpy.array([0, 1, 6], dtype=numpy.float32)
+        mean = a.mean(keepdims=True)
+        expected = getattr(numpy, func)(a, dtype="i2", mean=mean, ddof=0.5)
+        result = getattr(dpnp, func)(
+            dpnp.array(a), dtype="i2", mean=dpnp.array(mean), ddof=0.5
+        )
+        assert_array_equal(result, expected)
+
+    @pytest.mark.parametrize("use_out", [False, True])
+    def test_integer_axis(self, func, use_out):
+        a = numpy.array([[0, 0, 2], [2, 3, 6]])
+        opts = dict(axis=1, dtype="i2", keepdims=True)
+        out = numpy.empty((2, 1), dtype="i2") if use_out else None
+        iout = dpnp.empty(out.shape, dtype=out.dtype) if use_out else None
+        if func == "std":
+            # NumPy can't write the square root into an integer array either.
+            assert_raises(TypeError, numpy.std, a, out=out, **opts)
+            assert_raises(ValueError, dpnp.std, dpnp.array(a), out=iout, **opts)
+        else:
+            expected = numpy.var(a, out=out, **opts)
+            result = dpnp.var(dpnp.array(a), out=iout, **opts)
+            if use_out:
+                assert result is iout
+            assert_array_equal(result, expected)
+
     @pytest.mark.usefixtures("suppress_complex_warning")
     @pytest.mark.parametrize("dt_in", get_all_dtypes(no_bool=True))
     @pytest.mark.parametrize("dt_out", get_float_complex_dtypes())
